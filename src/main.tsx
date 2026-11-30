@@ -11,6 +11,7 @@ import {
 } from './model';
 import { loadPack, type TeachingPack } from './teaching';
 import { GameHelp } from './game-help';
+import { activateC05 } from './c05';
 import { Pharmacy } from './pharmacy';
 import { exportShare } from './share';
 import './style.css';
@@ -25,9 +26,12 @@ const titles = {
   scene: '',
 };
 
+const startsInC05 = new URLSearchParams(window.location.search).get('layout') === 'c05';
+const startingGame = () => startsInC05 ? activateC05(initialGame()) : initialGame();
+
 function App() {
-  const [page, setPage] = useState<Page>('home');
-  const [game, setGame] = useState(initialGame);
+  const [page, setPage] = useState<Page>(startsInC05 ? 'scene' : 'home');
+  const [game, setGame] = useState(startingGame);
   const [edit, setEdit] = useState<Medicine>();
   const [pack, setPack] = useState<TeachingPack>();
   const [result, setResult] = useState<ReturnType<typeof previewSupply>>();
@@ -75,7 +79,7 @@ function App() {
                 )
                   return;
                 navigate('home');
-                setGame(initialGame());
+                setGame(startingGame());
               }}
             >
               重新開始遊戲
@@ -293,6 +297,11 @@ function App() {
                 game={game}
                 editing={{
                   setGame,
+                  onLayout: () => setGame((current) =>
+                    current.layout === 'c05'
+                      ? { ...current, layout: 'legacy' }
+                      : activateC05(current),
+                  ),
                   onShare: () => exportShare(game),
                 }}
               />

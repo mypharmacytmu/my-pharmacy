@@ -14,6 +14,7 @@ import {
   type DirectionalLight,
   type InstancedMesh,
 } from 'three';
+import { c05Plan, c05Positions, c05Room, c05View, planPoint, type PlanBox } from './c05';
 import { displayFor } from './display';
 import { Packaging } from './packaging';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -23,6 +24,7 @@ import {
   type Medicine,
   type Rack,
   type RackId,
+  type Position,
   shelf,
   shelfView,
   slotHitArea,
@@ -268,6 +270,68 @@ const Room = memo(function Room({ overlay }: { overlay: Overlay }) {
   );
 });
 
+function PlanBlock({ bounds, bottom = 0, height, color }: {
+  bounds: PlanBox;
+  bottom?: number;
+  height: number;
+  color: string;
+}) {
+  const [west, north, east, south] = bounds;
+  return <Block size={[east - west, height, south - north]}
+    at={planPoint((west + east) / 2, (north + south) / 2, bottom + height / 2)}
+    color={color} />;
+}
+
+const C05Room = memo(function C05Room({ overlay }: { overlay: Overlay }) {
+  const { width, depth } = c05Room;
+  const [doorWest, doorEast] = c05Plan.entrance;
+  const rail = 0.12;
+  const cutaway = [
+    [-rail, 0, 0, depth],
+    [width, 0, width + rail, depth],
+    [0, -rail, width, 0],
+    [0, depth, doorWest, depth + rail],
+    [doorEast, depth, width, depth + rail],
+  ] satisfies PlanBox[];
+  return (
+    <>
+      <PlanBlock bounds={[0, 0, width, depth]} bottom={-0.14} height={0.14} color="#e4eee8" />
+      <PlanBlock bounds={[0, 0, 8, 3.10]} height={0.004} color="#e0dceb" />
+      <PlanBlock bounds={[0, 3.10, 3.2, 3.65]} height={0.004} color="#e0dceb" />
+      <PlanBlock bounds={[8, 0, 8.65, 1.45]} height={0.004} color="#e0dceb" />
+      {([[0, 1.60], [2.80, 3.20]] as const).map(([west, east]) => (
+        <PlanBlock key={west} bounds={[west, 3.63, east, 3.65]} height={0.005} color="#805998" />
+      ))}
+      <PlanBlock bounds={[4.30, 3.75, 6.70, 8.5]} height={0.004} color="#cce8df" />
+      <PlanBlock bounds={c05Plan.waiting} height={0.006} color="#e8cb8b" />
+      {cutaway.map((bounds) => <PlanBlock key={bounds.join(',')} bounds={bounds} height={0.20} color="#749789" />)}
+      <PlanBlock bounds={[doorWest - 0.08, depth, doorWest, depth + rail]} height={2.2} color="#2b8065" />
+      <PlanBlock bounds={[doorEast, depth, doorEast + 0.08, depth + rail]} height={2.2} color="#2b8065" />
+      <PlanBlock bounds={[doorWest - 0.08, depth, doorEast + 0.08, depth + rail]} bottom={2.2} height={0.08} color="#2b8065" />
+      {c05Plan.counter.map((bounds) => (
+        <group key={bounds.join(',')}>
+          <PlanBlock bounds={bounds} height={0.95} color="#286853" />
+          <PlanBlock bounds={bounds} bottom={0.95} height={0.05} color="#f6fcf9" />
+        </group>
+      ))}
+      <PlanBlock bounds={c05Plan.table} height={0.78} color="#76998d" />
+      <PlanBlock bounds={c05Plan.table} bottom={0.78} height={0.05} color="#f6fcf9" />
+      {([
+        ['顧客等候區', 3.48, 6.40, 0.10],
+        ['調劑桌', 2.20, 0.90, 0.90],
+        ['員工區', 6.75, 2.15, 0.17],
+        ['員工入口', 2.20, 3.65, 0.12],
+        ['L 型服務櫃檯', 4.42, 3.38, 1.07],
+        ['南側入口', 5.50, 8.50, 2.40],
+      ] as const).map(([label, x, south, height]) => (
+        <Html key={label} portal={overlay} position={planPoint(x, south, height)} center style={{ pointerEvents: 'none' }}>
+          <span className="zone-tag">{label}</span>
+        </Html>
+      ))}
+    </>
+  );
+});
+
 function SceneReady() {
   const rendered = useRef(false);
   useFrame(({ gl }) => {
@@ -279,7 +343,7 @@ function SceneReady() {
   return null;
 }
 
-function SceneCamera({ close }: { close: boolean }) {
+function SceneCamera({ close, c05 }: { close: boolean; c05: boolean }) {
   const { size, camera, invalidate } = useThree();
   const controls = useRef<OrbitControlsImpl>(null);
   function constrainPan() {
@@ -294,7 +358,7 @@ function SceneCamera({ close }: { close: boolean }) {
     target.copy(clamped);
   }
   const aspect = size.width / size.height;
-  const zoom = Math.min(1, aspect / (close ? shelfView.minAspect : 1.34));
+  const zoom = Math.min(1, aspect / (close ? shelfView.minAspect : c05 ? c05View.minAspect : 1.34));
   useEffect(() => {
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
@@ -302,8 +366,8 @@ function SceneCamera({ close }: { close: boolean }) {
   }, [camera, invalidate, zoom]);
   return (
     <OrbitControls
-      target={close ? [...shelfView.target] : [4.5, 0.45, 3.5]}
-      minDistance={close ? 0.48 : 6}
+      target={close ? [...shelfView.target] : c05 ? [...c05View.target] : [4.5, 0.45, 3.5]}
+      minDistance={close ? 0.48 : c05 ? 9 : 6}
       maxDistance={close ? 5 : 23}
       enablePan={close}
       zoomSpeed={close ? 2 : 1}
@@ -319,9 +383,11 @@ function SceneCamera({ close }: { close: boolean }) {
 
 function RoomPackages({
   game,
+  layoutPositions,
   onRack,
 }: {
   game: Game;
+  layoutPositions: readonly Position[];
   onRack: (id: RackId) => void;
 }) {
   const displays = useMemo(() => {
@@ -338,7 +404,8 @@ function RoomPackages({
       game.catalog.map((medicine) => [medicine.id, medicine]),
     );
     for (const rack of game.racks) {
-      const position = positions.find((entry) => entry.id === rack.id)!;
+      const position = layoutPositions.find((entry) => entry.id === rack.id);
+      if (!position) continue;
       const yaw = (position.degrees * Math.PI) / 180;
       const cosine = Math.cos(yaw);
       const sine = Math.sin(yaw);
@@ -367,7 +434,7 @@ function RoomPackages({
       }
     }
     return [...groups.values()];
-  }, [game]);
+  }, [game, layoutPositions]);
   return displays.map(({ medicine, offsets, angles, rackIds }) => (
     <Packaging
       key={medicine.id}
@@ -382,9 +449,11 @@ function RoomPackages({
 
 function SceneLight({
   close,
+  c05,
   rackLayout,
 }: {
   close: boolean;
+  c05: boolean;
   rackLayout: string;
 }) {
   const light = useRef<DirectionalLight>(null);
@@ -396,7 +465,7 @@ function SceneLight({
   return (
     <directionalLight
       ref={light}
-      position={close ? [1, 4, 3] : [3, 9, 1]}
+      position={close ? [1, 4, 3] : c05 ? [4, 11, 8] : [3, 9, 1]}
       intensity={2.1}
       castShadow
       shadow-autoUpdate={false}
@@ -414,6 +483,7 @@ export function Scene({
   game,
   rack,
   reset,
+  view = 'overview',
   onRack,
   onAdd,
   onSlot,
@@ -422,11 +492,14 @@ export function Scene({
   game: Game;
   rack?: Rack;
   reset: number;
+  view?: 'overview' | 'entrance';
   onRack: (id: RackId) => void;
   onAdd?: (id: RackId) => void;
   onSlot?: (i: number) => void;
   highlight?: boolean;
 }) {
+  const c05 = game.layout === 'c05';
+  const layoutPositions = c05 ? c05Positions : positions;
   // Canvas mounts after its sibling overlay. Keep that host stable across camera resets.
   const overlay = useRef<HTMLDivElement>(null) as Overlay;
   return (
@@ -437,11 +510,13 @@ export function Scene({
       <div className="scene-overlay" ref={overlay} />
       <Canvas
         frameloop="demand"
-        key={`${rack?.id ?? 'room'}-${reset}`}
+        key={`${c05 ? 'c05' : 'legacy'}-${rack?.id ?? view}-${reset}`}
         shadows
         dpr={rack ? [1, 2] : [1, 1.5]}
         camera={{
-          position: rack ? [...shelfView.position] : [8.9, 8.2, -6.4],
+          position: rack
+            ? [...shelfView.position]
+            : c05 ? [...c05View[view]] : [8.9, 8.2, -6.4],
           fov: shelfView.fov,
           near: shelfView.near,
         }}
@@ -457,9 +532,10 @@ export function Scene({
         <ambientLight intensity={1.65} />
         <SceneLight
           close={Boolean(rack)}
+          c05={c05}
           rackLayout={rack?.id ?? game.racks.map((item) => item.id).join(',')}
         />
-        <SceneCamera close={Boolean(rack)} />
+        <SceneCamera close={Boolean(rack)} c05={c05} />
         <SceneReady />
         {rack ? (
           <>
@@ -475,9 +551,9 @@ export function Scene({
           </>
         ) : (
           <>
-            <Room overlay={overlay} />
-            <RoomPackages game={game} onRack={onRack} />
-            {positions.map((position) => {
+            {c05 ? <C05Room overlay={overlay} /> : <Room overlay={overlay} />}
+            <RoomPackages game={game} layoutPositions={layoutPositions} onRack={onRack} />
+            {layoutPositions.map((position) => {
               const item = game.racks.find((r) => r.id === position.id);
               return (
                 <group
@@ -492,6 +568,12 @@ export function Scene({
                         onRack(item.id);
                       }}
                     >
+                      {c05 && (
+                        <mesh position={[0, shelf.height / 2, 0]}>
+                          <boxGeometry args={[shelf.width, shelf.height, shelf.depth]} />
+                          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+                        </mesh>
+                      )}
                       <Shelf
                         overlay={overlay}
                         rack={item}
