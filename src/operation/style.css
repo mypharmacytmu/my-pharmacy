@@ -7,6 +7,6 @@
 .operation aside li button { margin-inline-start: .4rem; }
 .operation-entry form, .operation-summary { display: grid; gap: .8rem; }
 .operation-entry form { max-width: 32rem; }
-.operation-review { overflow-wrap: anywhere; }
+.operation-review, .operation-summary { overflow-wrap: anywhere; }
 .operation-review > article { border-top: 1px solid var(--line); padding-block: .5rem; }
 @media (max-width: 900px) { .operation-grid { grid-template-columns: minmax(0,1fr); } }

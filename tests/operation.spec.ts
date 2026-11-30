@@ -85,7 +85,7 @@ async function startTeacher(page: Page, name: string) {
 const submit = (page: Page) => page.getByRole('button', { name: '提交答案', exact: true }).click();
 const shelf = (page: Page, name = 'OTC-01') => page.getByRole('button', { name, exact: true }).click();
 
-async function addInventory(page: Page, items = [first, second]) {
+async function addInventory(page: Page, items = [first, second], placements = [items[0], ...items]) {
   await page.goto('./');
   for (const medicine of items) {
     await page.getByRole('button', { name: '我要管理藥品' }).click();
@@ -99,7 +99,7 @@ async function addInventory(page: Page, items = [first, second]) {
   await page.getByRole('button', { name: '進入我的藥局' }).click();
   await page.getByRole('button', { name: '試玩 C-05 場景' }).click();
   await shelf(page);
-  for (const [index, medicine] of [items[0], ...items].entries()) {
+  for (const [index, medicine] of placements.entries()) {
     await page.getByLabel('搜尋學名或商品名').fill(medicine.genericName);
     await page.getByRole('button', { name: '選擇', exact: true }).click();
     await select3DSlot(page, index);
@@ -335,4 +335,167 @@ test('personal review separates the selected safety violation from the actual su
   await expect(page.getByText(/安全違規：Abstract Beta.*符合案例過敏分類/)).toBeVisible();
   await expect(page.getByText('可選合格庫存缺口：Abstract tag-c')).toBeVisible();
   await expect(page.getByText('藥局供應能力：無完整可行解。')).toBeVisible();
+});
+
+test('Beta: catalogue-only stock is unavailable, then a new run sees the shelf edit and charges redundancy', async ({ page }) => {
+  const question = { ...otc, requiredIndicationIds: ['tag-b'], maxDistinctMedicines: 2 };
+  await personalResource(page, [question]);
+  await addInventory(page, [first, second], [first, first]);
+  await page.getByRole('button', { name: '開始營業' }).click();
+  await shelf(page);
+  await select3DSlot(page, 2);
+  await expect(page.getByText('尚未選藥。')).toBeVisible();
+  await page.getByRole('button', { name: noSupply }).click();
+  await submit(page);
+  await expect(page.getByText('正確判斷無法供應。')).toBeVisible();
+  await page.getByRole('button', { name: '離開營業模式' }).click();
+
+  await shelf(page);
+  await page.getByLabel('搜尋學名或商品名').fill(second.genericName);
+  await page.getByRole('button', { name: '選擇', exact: true }).click();
+  await select3DSlot(page, 2);
+  await page.getByRole('button', { name: '返回藥局總覽' }).click();
+  await page.getByRole('button', { name: '開始營業' }).click();
+  await shelf(page);
+  await select3DSlot(page, 0);
+  await select3DSlot(page, 2);
+  await submit(page);
+  await expect(page.getByText(/^準確率 90.0%/)).toBeVisible();
+  await expect(page.getByText('冗餘品項：1')).toBeVisible();
+  await expect(page.getByText('藥局供應能力：可完整供應。')).toBeVisible();
+});
+
+test('Beta: teacher UI rejects unknown, disabled, colliding, invalid and unscorable payloads', async ({ page }) => {
+  const v2 = (code: string, active = true) => ({
+    schemaVersion: 2, codes: { [code]: { active, manifest: `versions/${version}.json` } },
+  });
+  let index: unknown = v2('DEMO01');
+  let publication: unknown = teacher;
+  let manifestReads = 0;
+  await page.route('**/simulation/index.json', (route) => route.fulfill({ json: index }));
+  await page.route(`**/simulation/versions/${version}.json`, (route) => {
+    manifestReads++;
+    return route.fulfill({ json: publication });
+  });
+  await page.goto('./');
+  await page.getByRole('button', { name: '教師指定藥局', exact: true }).click();
+  async function rejected(code: string, message: string) {
+    await page.getByLabel('教師代碼').fill(code);
+    await page.getByRole('button', { name: '載入教師藥局' }).click();
+    await expect(page.getByRole('alert')).toHaveText(message);
+    await expect(page.getByLabel('學生姓名')).toHaveCount(0);
+    await expect(page.locator('canvas')).toHaveCount(0);
+  }
+  const invalid = '教師評量資料未通過驗證，請聯絡教師。';
+  await rejected('NO', '請輸入六位英數混合的教師代碼。');
+  await rejected('NONE01', '找不到這組教師代碼。');
+  index = v2('DEMO01', false);
+  await rejected('DEMO01', '這組教師代碼已停用。');
+  index = v2('AP4444');
+  await rejected('AP4444', invalid);
+  expect(manifestReads).toBe(0);
+
+  index = v2('DEMO01');
+  publication = { ...teacher, edition: { ...teacher.edition, version: 'wrong' } };
+  await rejected('DEMO01', invalid);
+  publication = {
+    ...teacher, edition: { ...teacher.edition, cases: [{ ...otc, requiredIndicationIds: ['tag-c'] }, rx] },
+  };
+  await rejected('DEMO01', invalid);
+  publication = {
+    ...teacher, edition: {
+      ...teacher.edition,
+      taxonomy: { ...taxonomy, drugClasses: [{ id: 'class-fixture', label: 'Abstract class' }] },
+      cases: [{ ...otc, allergyDrugClassIds: ['class-fixture'] }, rx],
+    },
+  };
+  await rejected('DEMO01', invalid);
+  expect(manifestReads).toBe(3);
+});
+
+test('Beta: long Chinese results produce complete ordered nonblank PNG pages without leaking private data', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const student = '私密驗收姓名' + 'UnbrokenStudentName'.repeat(30) + '姓名尾端';
+  const explanation = '逐題說明測試'.repeat(210) + '解析尾端';
+  const publication = { ...teacher, edition: { ...teacher.edition, cases: [{ ...otc, explanation }, rx] } };
+  await teacherResource(page, publication);
+  const requests: { method: string; url: string; body: string | null }[] = [];
+  page.on('request', (request) => requests.push({ method: request.method(), url: request.url(), body: request.postData() }));
+  await page.addInitScript(() => {
+    const original = CanvasRenderingContext2D.prototype.fillText;
+    const records: string[] = [];
+    Object.assign(window, { betaPngLines: records });
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, width) {
+      records.push(text);
+      if (width === undefined) original.call(this, text, x, y);
+      else original.call(this, text, x, y, width);
+    };
+  });
+  await enterTeacher(page, student);
+  await shelf(page, 'RX-03');
+  await select3DSlot(page, 0);
+  await submit(page);
+  await expect(page.getByText('處方三欄完全符合。')).toBeVisible();
+  await page.getByRole('button', { name: '下一題' }).click();
+  await shelf(page, 'RX-03');
+  await select3DSlot(page, 0);
+  await submit(page);
+  await expect(page.getByText(/^準確率 0.0%/)).toBeVisible();
+  await page.getByRole('button', { name: '查看整場結果' }).click();
+  const summary = page.locator('.operation-summary');
+  await expect(summary.getByText('學生姓名：' + student, { exact: true })).toBeVisible();
+  const expected = await summary.locator(':scope > p, article h3, article p').allTextContents();
+
+  const pages = page.getByRole('button', { name: /下載 PNG 第/ });
+  const count = await pages.count();
+  expect(count).toBeGreaterThan(1);
+  const drawn: string[] = [];
+  for (let i = 0; i < count; i++) {
+    await page.evaluate(() => { (window as unknown as { betaPngLines: string[] }).betaPngLines.length = 0; });
+    const downloading = page.waitForEvent('download');
+    await pages.nth(i).click();
+    const file = await downloading;
+    expect(file.suggestedFilename()).toMatch(new RegExp(`-${i + 1}\\.png$`));
+    const png = sharp(await readFile((await file.path())!));
+    expect(await png.metadata()).toMatchObject({ format: 'png', width: 1800 });
+    expect((await png.stats()).channels[0].stdev).toBeGreaterThan(1);
+    const lines = await page.evaluate(() => (window as unknown as { betaPngLines: string[] }).betaPngLines);
+    expect(lines[0]).toBe('My Pharmacy｜營業成果');
+    expect(lines.at(-1)).toBe(`第 ${i + 1}／${count} 頁`);
+    expect(lines.length).toBeGreaterThan(2);
+    drawn.push(...lines.slice(1, -1));
+  }
+  expect(drawn.join('')).toBe(expected.join(''));
+  expect(requests.every(({ method, url, body }) =>
+    method === 'GET' && body === null && !decodeURIComponent(url).includes('私密驗收姓名'),
+  )).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(768);
+});
+
+test('Beta: every physical C-05 near-view slot can pick its stocked item without changing the shelf', async ({ page }) => {
+  const pharmacy = {
+    ...teacher.edition.pharmacy,
+    racks: [{ rackId: 'RX-03', placements: Array.from({ length: 10 }, (_, slotIndex) => ({
+      slotIndex, medicineId: second.id, selectable: true,
+    })) }],
+  } as const;
+  await teacherResource(page, {
+    edition: { ...teacher.edition, pharmacy, cases: [rx] },
+    schedule: { kind: 'fixed', caseIds: [rx.id] },
+    review: { taxonomyVersion: taxonomy.taxonomyVersion, approvedCaseIds: [rx.id] },
+  });
+  await enterTeacher(page, 'Fixture Slot Check');
+  await shelf(page, 'RX-03');
+  for (let slot = 0; slot < 10; slot++) {
+    await select3DSlot(page, slot);
+    await expect(page.getByRole('list', { name: '已選品項' })).toContainText(second.genericName);
+    await page.getByRole('button', { name: '移除 ' + second.genericName }).click();
+    await expect(page.getByText('尚未選藥。')).toBeVisible();
+  }
+  await select3DSlot(page, 9);
+  await submit(page);
+  await expect(page.getByText('處方三欄完全符合。')).toBeVisible();
+  await expect(page.getByRole('button', { name: /選取 Abstract Beta/ })).toHaveCount(10);
+  await expect(page.getByRole('button', { name: /第 10 格/ })).toBeDisabled();
 });
