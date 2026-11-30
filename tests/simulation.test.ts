@@ -324,3 +324,133 @@ test('T41 repeated evaluation and submission leave deep-frozen stock unchanged i
     expect(JSON.stringify(stock)).toBe(before);
   }
 });
+
+function exactSubsetMinimum(items: readonly MedicineReference[], wanted: readonly string[]): number {
+  let minimum = Infinity;
+  for (let subset = 0; subset < 2 ** items.length; subset++) {
+    const labels = new Set<string>();
+    let count = 0;
+    for (const [index, item] of items.entries()) {
+      if ((subset & (1 << index)) === 0) continue;
+      count++;
+      item.indicationIds?.forEach((label) => labels.add(label));
+    }
+    if (wanted.every((label) => labels.has(label))) minimum = Math.min(minimum, count);
+  }
+  return minimum;
+}
+
+test('T05 exact-cover oracle agrees on 128 small, densely overlapping catalogues', () => {
+  const labels = ['a', 'b', 'c', 'd', 'e', 'f'];
+  let state = 0x1357abc;
+  for (let sample = 0; sample < 128; sample++) {
+    const items = Array.from({ length: 8 }, (_, i) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return makeMedicine('item-' + i, labels.filter((_, index) => (state >>> (26 + index)) & 1));
+    });
+    const requiredIndicationIds = sample % 2 ? labels : [...labels, 'unavailable-label'];
+    const question = { ...otc, requiredIndicationIds, maxDistinctMedicines: items.length };
+    const stock = snapshot(items);
+    const ids = items.map(({ id }) => id);
+    const covered = requiredIndicationIds.filter((label) =>
+      items.some(({ indicationIds }) => indicationIds?.includes(label)),
+    );
+    const minimum = exactSubsetMinimum(items, covered);
+    const forward = scoreAnswer(question, stock, medicinesAnswer(...ids), 60);
+    expect(forward).toMatchObject({
+      accuracy: Math.max(0, (covered.length / requiredIndicationIds.length) * 100 - 10 * (items.length - minimum)),
+      detail: { minimumMedicines: minimum, redundantMedicines: items.length - minimum },
+    });
+    expect(scoreAnswer(question, stock, medicinesAnswer(...ids.reverse()), 60)).toEqual(forward);
+
+    const complete = exactSubsetMinimum(items, requiredIndicationIds);
+    for (const limit of [1, 2, 3, Number.MAX_SAFE_INTEGER]) {
+      expect(evaluateFeasibility({ ...question, maxDistinctMedicines: limit }, stock))
+        .toEqual(complete <= limit
+          ? { status: 'solvable', minimumMedicines: complete }
+          : { status: 'unsolvable' });
+    }
+  }
+});
+
+test('T05 all six overlapping pair covers have an exact, unattributed tie when coverage is partial', () => {
+  const labels = ['a', 'b', 'c', 'd'];
+  const items = labels.flatMap((left, index) =>
+    labels.slice(index + 1).map((right) => makeMedicine(left + right, [left, right])),
+  );
+  const stock = snapshot(items);
+  const question = { ...otc, requiredIndicationIds: [...labels, 'missing'], maxDistinctMedicines: items.length };
+  const ids = items.map(({ id }) => id);
+  const result = scored(scoreAnswer(question, stock, medicinesAnswer(...ids), 60));
+  expect(result.accuracy).toBe(40);
+  expect(result.detail).toEqual({
+    kind: 'otc', covered: labels, missing: ['missing'], ineligible: [],
+    baseAccuracy: 80, minimumMedicines: 2, redundantMedicines: 4,
+  });
+  for (let offset = 0; offset < ids.length; offset++) {
+    const rotated = [...ids.slice(offset), ...ids.slice(0, offset)];
+    expect(scoreAnswer(question, stock, medicinesAnswer(...rotated), 60)).toEqual(result);
+    expect(scoreAnswer(question, stock, medicinesAnswer(...rotated.reverse()), 60)).toEqual(result);
+  }
+});
+
+test('T12 an 80-slot overlapping ring respects the exact 39/40 limit boundary', () => {
+  const requiredIndicationIds = Array.from({ length: 80 }, (_, i) => 'ring-' + i);
+  const items = requiredIndicationIds.map((label, i) =>
+    makeMedicine('item-' + i, [label, requiredIndicationIds[(i + 1) % requiredIndicationIds.length]]),
+  );
+  const racks = ['OTC-01', 'OTC-02', 'OTC-03', 'OTC-04', 'OTC-05', 'RX-01', 'RX-02', 'RX-03'].map(
+    (rackId, i) => ({
+      rackId,
+      placements: items.slice(i * 10, (i + 1) * 10)
+        .map(({ id }, slotIndex) => ({ medicineId: id, slotIndex, selectable: true })),
+    }),
+  );
+  const stock = { ...snapshot(items, []), racks };
+  const question = { ...otc, requiredIndicationIds, maxDistinctMedicines: 40 };
+  expect(evaluateFeasibility({ ...question, maxDistinctMedicines: 39 }, stock)).toEqual({ status: 'unsolvable' });
+  expect(evaluateFeasibility(question, stock)).toEqual({ status: 'solvable', minimumMedicines: 40 });
+  const ids = items.map(({ id }) => id);
+  const result = scoreAnswer({ ...question, maxDistinctMedicines: 80 }, stock, medicinesAnswer(...ids), 60);
+  expect(result).toMatchObject({ accuracy: 0, detail: { baseAccuracy: 100, minimumMedicines: 40, redundantMedicines: 40 } });
+});
+
+test.each([
+  ['known solution even with unreviewed coverage', [x, y, makeMedicine('unmapped')], 'solvable'],
+  ['unreviewed coverage can change the outcome', [x, makeMedicine('unmapped')], 'indeterminate'],
+  ['unreviewed safety can change the outcome', [x, { ...y, drugClassId: undefined }], 'indeterminate'],
+  ['unreviewed safety cannot supply the missing tag', [x, { ...w, drugClassId: undefined }], 'unsolvable'],
+  ['a confirmed violation dominates missing coverage', [x, { ...makeMedicine('unmapped'), drugClassId: 'class-b' }], 'unsolvable'],
+] as const)('D04/D09 feasibility and scoring: %s', (_, items, expected) => {
+  const question = { ...otc, allergyDrugClassIds: ['class-b'] };
+  const stock = snapshot(items);
+  expect(evaluateFeasibility(question, stock).status).toBe(expected);
+  const result = scoreAnswer(question, stock, unavailable, 60);
+  if (expected === 'indeterminate') {
+    expect(result).toMatchObject({ status: 'blocked', reason: 'insufficient_data' });
+  } else {
+    expect(result).toMatchObject({ status: 'scored', accuracy: expected === 'solvable' ? 0 : 100 });
+  }
+});
+
+test('D09 teacher publication checks unscorable selectable alternatives even with a confirmed complete answer', () => {
+  const unmapped = makeMedicine('unmapped');
+  const stock = snapshot([x, y, unmapped], undefined, 'teacher');
+  const validAnswer = medicinesAnswer('x', 'y');
+  expect(evaluateFeasibility(otc, stock)).toEqual({ status: 'solvable', minimumMedicines: 2 });
+  expect(scoreAnswer(otc, stock, validAnswer, 60)).toMatchObject({ accuracy: 100 });
+  expect(scoreAnswer(otc, stock, medicinesAnswer('x', 'y', 'unmapped'), 60))
+    .toEqual({ status: 'blocked', reason: 'insufficient_data', medicineIds: ['unmapped'] });
+  expect(() => validateTeacherEdition(edition(stock)))
+    .toThrow(expect.objectContaining({ path: '$.cases[0]', code: 'insufficient_data' }));
+  const hiddenStock = {
+    ...stock,
+    racks: stock.racks.map((rack) => ({
+      ...rack,
+      placements: rack.placements.map((placement) =>
+        placement.medicineId === unmapped.id ? { ...placement, selectable: false } : placement,
+      ),
+    })),
+  };
+  expect(validateTeacherEdition(edition(hiddenStock))).toBeDefined();
+});
