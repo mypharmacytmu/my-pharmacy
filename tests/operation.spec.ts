@@ -413,7 +413,7 @@ test('Beta: teacher UI rejects unknown, disabled, colliding, invalid and unscora
   expect(manifestReads).toBe(3);
 });
 
-test('Beta: long Chinese results produce complete ordered nonblank PNG pages without leaking private data', async ({ page }) => {
+test('Beta: long Chinese results produce complete ordered nonblank PNG pages without leaking private data', async ({ page }, info) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   const student = '私密驗收姓名' + 'UnbrokenStudentName'.repeat(30) + '姓名尾端';
   const explanation = '逐題說明測試'.repeat(210) + '解析尾端';
@@ -456,7 +456,9 @@ test('Beta: long Chinese results produce complete ordered nonblank PNG pages wit
     await pages.nth(i).click();
     const file = await downloading;
     expect(file.suggestedFilename()).toMatch(new RegExp(`-${i + 1}\\.png$`));
-    const png = sharp(await readFile((await file.path())!));
+    const artifact = info.outputPath(`long-report-${i + 1}.png`);
+    await file.saveAs(artifact);
+    const png = sharp(await readFile(artifact));
     expect(await png.metadata()).toMatchObject({ format: 'png', width: 1800 });
     expect((await png.stats()).channels[0].stdev).toBeGreaterThan(1);
     const lines = await page.evaluate(() => (window as unknown as { betaPngLines: string[] }).betaPngLines);
