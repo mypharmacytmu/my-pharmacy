@@ -38,6 +38,7 @@ export function Operation({ initial, onExit }: { initial: OperationRun; onExit: 
     const result = operationTransition(latest.current, event);
     latest.current = result.run;
     setRun(result.run);
+    if (result.blocked === 'empty_answer' && result.run.mode === 'teacher') return '請先選取藥品。';
     return result.blocked ? blockedMessages[result.blocked] : '';
   }
   function leave() {

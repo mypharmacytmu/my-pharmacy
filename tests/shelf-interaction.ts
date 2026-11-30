@@ -2,7 +2,11 @@ import { expect, type Page } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { shelfView, slotHitArea, slots } from '../src/model';
 
-export async function selectFirst3DSlot(page: Page, touch = false) {
+export function selectFirst3DSlot(page: Page, touch = false) {
+  return select3DSlot(page, 0, touch);
+}
+
+export async function select3DSlot(page: Page, index: number, touch = false) {
   const canvas = page.locator('[aria-label$="3D 藥架"] canvas');
   // A visible canvas can precede the React Three Fiber scene and its hit meshes.
   await expect(canvas).toHaveAttribute('data-scene-ready', 'true');
@@ -19,7 +23,7 @@ export async function selectFirst3DSlot(page: Page, touch = false) {
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
 
-  const slot = slots[0];
+  const slot = slots[index];
   const point = new Vector3(
     slot.x,
     slot.y + slotHitArea.height / 2,
