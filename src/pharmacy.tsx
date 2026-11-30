@@ -23,7 +23,9 @@ interface Editing {
   onShare: () => Promise<void>;
 }
 
-export function Pharmacy({ game, editing }: { game: Game; editing?: Editing }) {
+export function Pharmacy({ game, editing, onStartOperation }: {
+  game: Game; editing?: Editing; onStartOperation?: () => void;
+}) {
   const isC05 = game.layout === 'c05';
   const layoutPositions = isC05 ? c05Positions : positions;
   const [view, setView] = useState<'overview' | 'entrance'>('overview');
@@ -110,6 +112,7 @@ export function Pharmacy({ game, editing }: { game: Game; editing?: Editing }) {
               editing.onLayout();
             }}>{isC05 ? '切換至舊版場景' : '試玩 C-05 場景'}</button>
           )}
+          {!rack && onStartOperation && <button onClick={onStartOperation}>開始營業</button>}
           {editing && (
             <PharmacyHelp
               hasMedicines={game.catalog.length > 0}

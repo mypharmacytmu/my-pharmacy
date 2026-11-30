@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Game } from '../model';
+import { loadTeacherVersion, type TeacherLoadResult } from '../simulation/teacher-loader';
+import { createPersonalSession } from '../simulation/personal-session';
+import { createTeacherSession } from '../simulation/teacher-session';
+import { browserTeacherReader, loadPersonalPractice, OperationReadError } from './data';
+import { snapshotScene, type OperationRun } from './run';
+
+export function PersonalStart({ game, onStart, onBack }: {
+  game: Game; onStart: (run: OperationRun) => void; onBack: () => void;
+}) {
+  const [message, setMessage] = useState('載入教師核准的個人練習案例…');
+  useEffect(() => {
+    const request = new AbortController();
+    loadPersonalPractice(game, request.signal).then(({ plan, taxonomy }) => {
+      if (request.signal.aborted) return;
+      if (plan.status === 'cannot_start') {
+        setMessage(plan.diagnostics.length
+          ? '無法開始：案例所需教學或安全資料不足，請教師檢查映射。這不代表庫存不足。'
+          : '無法開始：目前沒有符合設定、已開放的個人練習案例。');
+        return;
+      }
+      onStart({ mode: 'personal', session: createPersonalSession(plan), taxonomy, scene: snapshotScene(plan.snapshot, game) });
+    }).catch((error: unknown) => {
+      if (request.signal.aborted) return;
+      console.debug('Personal practice load failed', error);
+      setMessage(error instanceof OperationReadError && error.status === 404
+        ? '目前沒有發布教師核准的個人練習案例。'
+        : '無法載入個人練習。請教師確認案例版本與藥品映射。');
+    });
+    return () => request.abort();
+  }, [game, onStart]);
+  return <section className="panel">
+    <h1>個人藥局營業體驗</h1>
+    <p role="status">{message}</p>
+    <button onClick={onBack}>返回自由規劃</button>
+  </section>;
+}
+
+const teacherErrors = {
+  invalid_code: '請輸入六位英數混合的教師代碼。',
+  not_found: '找不到這組教師代碼。',
+  disabled: '這組教師代碼已停用。',
+  load_failed: '無法讀取教師評量資料，請稍後重試。',
+  validation_failed: '教師評量資料未通過驗證，請聯絡教師。',
+};
+
+export function TeacherStart({ onStart }: { onStart: (run: OperationRun) => void }) {
+  const [loaded, setLoaded] = useState<Extract<TeacherLoadResult, { status: 'loaded' }>>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const pending = useRef<AbortController>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  const publication = loaded?.publication;
+  return <section className="panel operation-entry">
+    <h1>教師指定藥局</h1>
+    {!publication ? <form onSubmit={async (event) => {
+      event.preventDefault();
+      if (pending.current) return;
+      const code = String(new FormData(event.currentTarget).get('code'));
+      const request = new AbortController();
+      pending.current = request;
+      setBusy(true);
+      setMessage('');
+      const result = await loadTeacherVersion(code, browserTeacherReader(request.signal));
+      if (request.signal.aborted) return;
+      pending.current = null;
+      setBusy(false);
+      if (result.status === 'loaded') {
+        if (result.publication.schedule.kind !== 'fixed') {
+          setMessage('此評量版本的出題方式目前不受支援。請向教師索取固定案例版本。');
+        } else setLoaded(result);
+      } else {
+        console.debug('Teacher operation load failed', result);
+        setMessage(result.status === 'load_failed' && result.stage === 'v2_index' &&
+          result.cause instanceof OperationReadError && result.cause.status === 404
+          ? '目前沒有發布教師評量。'
+          : teacherErrors[result.status]);
+      }
+    }}>
+      <label>教師代碼<input required name="code" autoComplete="off" /></label>
+      <button className="primary" disabled={busy}>{busy ? '載入中…' : '載入教師藥局'}</button>
+    </form> : <form onSubmit={(event) => {
+      event.preventDefault();
+      if (publication.schedule.kind !== 'fixed') return;
+      const name = String(new FormData(event.currentTarget).get('student')).trim();
+      if (!name) { setMessage('請輸入學生姓名。'); return; }
+      onStart({
+        mode: 'teacher',
+        session: createTeacherSession(publication, name, publication.schedule.caseIds),
+        scene: snapshotScene(publication.edition.pharmacy),
+      });
+    }}>
+      <p>已載入唯讀版本 {publication.edition.version}。依教師指定順序作答。</p>
+      <label>學生姓名<input required name="student" autoComplete="off" /></label>
+      <button className="primary">開始評量</button>
+      <button type="button" onClick={() => { setLoaded(undefined); setMessage(''); }}>更換代碼</button>
+    </form>}
+    {message && <p role="alert">{message}</p>}
+  </section>;
+}

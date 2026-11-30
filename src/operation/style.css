@@ -1,0 +1,12 @@
+.operation > button { margin-bottom: 1rem; }
+.operation h1 { margin-bottom: .5rem; }
+.operation-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); gap: 1rem; align-items: start; }
+.operation-tools { margin-bottom: .5rem; }
+.operation-prompt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.operation aside { min-width: 0; }
+.operation aside li button { margin-inline-start: .4rem; }
+.operation-entry form, .operation-summary { display: grid; gap: .8rem; }
+.operation-entry form { max-width: 32rem; }
+.operation-review { overflow-wrap: anywhere; }
+.operation-review > article { border-top: 1px solid var(--line); padding-block: .5rem; }
+@media (max-width: 900px) { .operation-grid { grid-template-columns: minmax(0,1fr); } }

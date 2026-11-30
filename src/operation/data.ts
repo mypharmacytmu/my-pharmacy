@@ -19,6 +19,7 @@ export class OperationReadError extends Error {
 async function read(path: string, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(import.meta.env.BASE_URL + path, { signal, cache: 'no-store' });
   if (!response.ok) throw new OperationReadError(response.status);
+  if (response.headers.get('content-type')?.includes('text/html')) throw new OperationReadError(404);
   return response.json();
 }
 
@@ -56,5 +57,5 @@ export function planPersonalResource(game: Game, resource: PersonalPracticeResou
 
 export async function loadPersonalPractice(game: Game, signal?: AbortSignal) {
   const resource = await read('simulation/personal.json', signal) as PersonalPracticeResource;
-  return planPersonalResource(game, resource);
+  return { plan: planPersonalResource(game, resource), taxonomy: structuredClone(resource.source.taxonomy) };
 }
