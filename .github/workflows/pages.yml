@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  C05_COMMIT: f07ddea37a27adecac601daa574fd48119544f5d
+  C05_BASE: /my-pharmacy/preview/c05/
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -29,13 +33,35 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      - name: Check out the fixed C-05 source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.C05_COMMIT }}
+          path: .c05-source
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Build C-05 in a separate directory
+        working-directory: .c05-source
+        run: |
+          test "$(git rev-parse HEAD)" = "$C05_COMMIT"
+          npm ci
+          npm run typecheck
+          npm run check:teaching -- "$(git rev-parse HEAD^1)"
+          preview_dist=$(mktemp -d "$RUNNER_TEMP/c05-dist.XXXXXX")
+          npm exec vite -- build --base="$C05_BASE" --outDir "$preview_dist"
+          node scripts/build-viewer.mjs "$preview_dist"
+          echo "C05_DIST=$preview_dist" >> "$GITHUB_ENV"
+      - name: Assemble Pages artifact and verify formal SHA-256 hashes
+        run: node scripts/prepare-c05-pages.mjs dist "$C05_DIST" .c05-source/public
+      - name: Test the combined Pages site
+        run: node scripts/verify-c05-pages-browser.mjs .c05-source
       - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: dist
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     permissions:
