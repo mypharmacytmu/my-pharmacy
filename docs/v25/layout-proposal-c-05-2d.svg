@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="193.94mm" height="130.30mm" viewBox="0 0 1280 860" role="img" aria-labelledby="title desc">
+<title id="title">My Pharmacy v25｜C-05 OTC01 東側候選平面</title>
+<desc id="desc">等比例平面圖，保留 C-03A 較寬的西側候位。標示 OTC01 東側候選位置、OTC05 共用架前範圍與中央交會。</desc>
+<defs>
+<pattern id="shared" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M-2 2L2 -2 M0 7L7 0 M5 9L9 5" stroke="#a06a35" stroke-width="1" opacity=".65"/></pattern>
+<style>
+text{font-family:'Noto Sans CJK TC','Noto Sans TC',sans-serif;fill:#173832}
+.title{font-size:34px;font-weight:750} .sub{font-size:15px}
+.head{font-size:17px;font-weight:700} .label{font-size:13px;font-weight:700} .small{font-size:12px}
+.halo{paint-order:stroke;stroke:#fffcf5;stroke-width:5;stroke-linejoin:round}
+.dim{fill:none;stroke:#39524d;stroke-width:1.1}
+</style>
+<marker id="public" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#007a68"/></marker>
+<marker id="otc" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#9a4a1a"/></marker>
+<marker id="rx" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#68469b"/></marker>
+</defs>
+<rect width="1280" height="860" fill="#f4f8f5"/>
+<text x="92.00" y="61.00" class="title" text-anchor="start" >C-05｜OTC01 移至南牆東段</text>
+<text x="93.00" y="91.00" class="sub" text-anchor="start" >MY PHARMACY v25 · PHASE 1 平面候選 · 尺寸單位 m · 整體配置待審</text>
+<rect x="92.00" y="153.00" width="726.00" height="561.00" fill="#fffcf5"/>
+<rect x="375.80" y="400.50" width="158.40" height="313.50" fill="#e5f3ed"/>
+<polyline points="92.00,153.00 662.90,153.00 662.90,248.70 620.00,248.70 620.00,357.60 303.20,357.60 303.20,393.90 92.00,393.90 92.00,153.00" fill="#eee8f6"/>
+<rect x="161.30" y="552.30" width="85.80" height="79.20" fill="#e5f3ed" stroke="#288270" stroke-dasharray="3 4"/>
+<rect x="534.20" y="456.60" width="214.50" height="79.20" fill="#faedda" stroke="#b77c4e" stroke-dasharray="3 4"/>
+<rect x="534.20" y="595.20" width="214.50" height="79.20" fill="#faedda" stroke="#b77c4e" stroke-dasharray="3 4"/>
+<rect x="554.00" y="601.80" width="79.20" height="85.80" fill="#e5f3ed" stroke="#288270" stroke-dasharray="3 4"/>
+<rect x="554.00" y="601.80" width="79.20" height="72.60" fill="url(#shared)"/>
+<rect x="662.90" y="595.20" width="85.80" height="79.20" fill="none" stroke="#9a4a1a" stroke-dasharray="4 4"/>
+<rect x="280.10" y="519.30" width="82.50" height="112.20" fill="#f9e8bd" stroke="#ab7d36"/>
+<rect x="191.00" y="192.60" width="92.40" height="39.60" fill="#d3e6de" stroke="#688e80"/>
+<rect x="171.20" y="687.60" width="79.20" height="26.40" fill="none" stroke="#687476" stroke-width="1.6" stroke-dasharray="4 5"/>
+<rect x="554.00" y="687.60" width="79.20" height="26.40" fill="#86d3b6" stroke="#47756a"/>
+<text x="593.60" y="704.80" class="label" text-anchor="middle">OTC01</text>
+<rect x="134.90" y="413.70" width="26.40" height="79.20" fill="#c8e8da" stroke="#47756a"/>
+<text x="148.10" y="457.30" class="label" text-anchor="middle" transform="rotate(-90 148.10000000000002 453.30000000000007)">OTC02</text>
+<rect x="134.90" y="552.30" width="26.40" height="79.20" fill="#c8e8da" stroke="#47756a"/>
+<text x="148.10" y="595.90" class="label" text-anchor="middle" transform="rotate(-90 148.10000000000002 591.9000000000001)">OTC03</text>
+<rect x="748.70" y="456.60" width="26.40" height="79.20" fill="#c8e8da" stroke="#47756a"/>
+<text x="761.90" y="500.20" class="label" text-anchor="middle" transform="rotate(-90 761.8999999999999 496.19999999999993)">OTC04</text>
+<rect x="748.70" y="595.20" width="26.40" height="79.20" fill="#c8e8da" stroke="#47756a"/>
+<text x="761.90" y="638.80" class="label" text-anchor="middle" transform="rotate(-90 761.8999999999999 634.8000000000001)">OTC05</text>
+<rect x="303.20" y="189.30" width="79.20" height="26.40" fill="#cbdbe5" stroke="#47756a"/>
+<text x="342.80" y="206.50" class="label" text-anchor="middle" >RX01</text>
+<rect x="422.00" y="189.30" width="79.20" height="26.40" fill="#cbdbe5" stroke="#47756a"/>
+<text x="461.60" y="206.50" class="label" text-anchor="middle" >RX02</text>
+<rect x="540.80" y="189.30" width="79.20" height="26.40" fill="#cbdbe5" stroke="#47756a"/>
+<text x="580.40" y="206.50" class="label" text-anchor="middle" >RX03</text>
+<polyline points="303.20,357.60 620.00,357.60 620.00,248.70 662.90,248.70 662.90,400.50 303.20,400.50 303.20,357.60" fill="#214f46" stroke="#173832"/>
+<text x="448.40" y="384.66" class="label" text-anchor="middle" style="fill:#fff">L 型服務櫃檯</text>
+<polyline points="662.90,153.00 662.90,248.70" fill="none" stroke="#74578d" stroke-width="1.6" stroke-dasharray="6 4"/>
+<polyline points="92.00,393.90 197.60,393.90" fill="none" stroke="#74578d" stroke-width="1.6" stroke-dasharray="6 4"/>
+<polyline points="276.80,393.90 303.20,393.90" fill="none" stroke="#74578d" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="143.48" y="382.68" class="small" text-anchor="middle" >員工側分界</text>
+<polyline points="455.00,714.00 455.00,400.50" fill="none" stroke="#327696" stroke-width="1.3" stroke-dasharray="4 4"/>
+<circle cx="455.00" cy="654.60" r="49.50" fill="none" stroke="#608d81" stroke-dasharray="2 4"/>
+<polyline points="455.00,708.72 455.00,423.60" fill="none" stroke="#007a68" stroke-width="3" stroke-linejoin="round" marker-end="url(#public)"/>
+<polyline points="455.00,562.20 321.35,562.20" fill="none" stroke="#007a68" stroke-width="3" stroke-linejoin="round" marker-end="url(#public)"/>
+<polyline points="342.80,314.70 580.40,314.70" fill="none" stroke="#68469b" stroke-width="2.4" stroke-dasharray="2 5" stroke-linecap="round"/>
+<polyline points="342.80,314.70 342.80,242.10" fill="none" stroke="#68469b" stroke-width="2.4" stroke-dasharray="2 5" stroke-linecap="round" marker-end="url(#rx)"/>
+<polyline points="461.60,314.70 461.60,242.10" fill="none" stroke="#68469b" stroke-width="2.4" stroke-dasharray="2 5" stroke-linecap="round" marker-end="url(#rx)"/>
+<polyline points="580.40,314.70 580.40,242.10" fill="none" stroke="#68469b" stroke-width="2.4" stroke-dasharray="2 5" stroke-linecap="round" marker-end="url(#rx)"/>
+<polyline points="455.00,314.70 237.20,314.70 237.20,261.90" fill="none" stroke="#68469b" stroke-width="2.4" stroke-dasharray="2 5" stroke-linecap="round" marker-end="url(#rx)"/>
+<polyline points="455.00,314.70 237.20,314.70 237.20,440.10 705.80,440.10 705.80,634.80 715.70,634.80" fill="none" stroke="#9a4a1a" stroke-width="2.8" stroke-dasharray="9 5" stroke-linejoin="round" marker-end="url(#otc)"/>
+<polyline points="705.80,496.20 715.70,496.20" fill="none" stroke="#9a4a1a" stroke-width="2.8" stroke-dasharray="9 5" stroke-linejoin="round" marker-end="url(#otc)"/>
+<circle cx="455.00" cy="314.70" r="4.20" fill="#fff" stroke="#614d77" stroke-width="1.7"/>
+<text x="461.60" y="304.14" class="small halo" text-anchor="middle" >櫃後量測起點</text>
+<circle cx="455.00" cy="440.10" r="10.00" fill="#fff" stroke="#b13432" stroke-width="2"/>
+<text x="455.00" y="444.06" class="small" text-anchor="middle" style="fill:#932c2b;font-weight:700">1</text>
+<text x="543.44" y="425.58" class="small halo" text-anchor="middle" >① 排隊線交會</text>
+<polyline points="92.00,714.00 92.00,153.00 818.00,153.00 818.00,714.00 514.40,714.00" fill="none" stroke="#234a42" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="395.60,714.00 92.00,714.00" fill="none" stroke="#234a42" stroke-width="3" stroke-linejoin="round"/>
+<path class="dim" d="M92.00 122.26v10 M818.00 122.26v10 M92.00 127.26H818.00"/>
+<text x="455.00" y="120.26" class="small halo" text-anchor="middle" >11.00</text>
+<path class="dim" d="M54.00 153.00h10 M54.00 714.00h10 M59.00 153.00V714.00"/>
+<text x="52.00" y="433.50" class="small halo" text-anchor="middle" transform="rotate(-90 52.0 433.5)">8.50</text>
+<path class="dim" d="M395.60 709.00v10 M514.40 709.00v10 M395.60 714.00H514.40"/>
+<text x="455.00" y="734.00" class="small halo" text-anchor="middle" >入口淨寬 1.80</text>
+<path class="dim" d="M375.80 606.70v10 M534.20 606.70v10 M375.80 611.70H534.20"/>
+<text x="455.00" y="604.70" class="small halo" text-anchor="middle" >主走道 2.40</text>
+<path class="dim" d="M197.60 388.90v10 M276.80 388.90v10 M197.60 393.90H276.80"/>
+<text x="237.20" y="386.90" class="small halo" text-anchor="middle" >西側員工口 1.20</text>
+<path class="dim" d="M603.12 215.70h10 M603.12 357.60h10 M608.12 215.70V357.60"/>
+<text x="601.12" y="286.65" class="small halo" text-anchor="middle" transform="rotate(-90 601.12 286.65)">櫃後 2.15</text>
+<path class="dim" d="M534.20 514.96v10 M748.70 514.96v10 M534.20 519.96H748.70"/>
+<text x="641.45" y="512.96" class="small halo" text-anchor="middle" >3.25</text>
+<path class="dim" d="M534.20 654.88v10 M748.70 654.88v10 M534.20 659.88H748.70"/>
+<text x="690.00" y="652.88" class="small halo" text-anchor="middle">3.25</text>
+<text x="237.20" y="217.68" class="label" text-anchor="middle" >調劑桌</text>
+<text x="163.28" y="270.48" class="label" text-anchor="middle" >調劑工作區</text>
+<text x="395.60" y="265.20" class="small" text-anchor="middle" >員工區／RX</text>
+<text x="321.35" y="549.00" class="label" text-anchor="middle" >顧客等候區</text>
+<text x="321.35" y="596.52" class="small" text-anchor="middle">沿用 C-03A</text>
+<text x="204.20" y="584.00" class="small" text-anchor="middle">OTC03</text>
+<text x="204.20" y="603.00" class="small" text-anchor="middle">操作帶 1.30</text>
+<path class="dim" d="M247.10 614v10 M280.10 614v10 M247.10 619H280.10"/>
+<text x="263.60" y="613.00" class="small halo" text-anchor="middle">0.50</text>
+<text x="205.00" y="674.00" class="small" text-anchor="middle">西南側原架位騰空</text>
+<text x="210.80" y="704.80" class="small" text-anchor="middle">原 OTC01</text>
+<path class="dim" d="M633.20 622v10 M662.90 622v10 M633.20 627H662.90"/>
+<text x="648.05" y="621.00" class="small halo" text-anchor="middle">0.45</text>
+<text x="455.00" y="505.44" class="label halo" text-anchor="middle" >顧客區</text>
+<text x="455.00" y="683.64" class="small halo" text-anchor="middle" >Ø 1.50 轉身</text>
+<text x="593.60" y="626.00" class="small halo" text-anchor="middle">架前 1.30</text>
+<text x="593.60" y="646.00" class="small halo" text-anchor="middle">取藥面朝北</text>
+<polyline points="593.60,685.62 593.60,668.00" fill="none" stroke="#007a68" stroke-width="3" stroke-linejoin="round" marker-end="url(#public)"/>
+<text x="497.24" y="471.78" class="small halo" text-anchor="middle" >中央視線</text>
+<text x="92.00" y="765.00" class="label" text-anchor="start" >圖示比例尺｜原尺寸列印 1:100</text>
+<rect x="92" y="778" width="66" height="8" fill="#214f46" stroke="#214f46"/>
+<rect x="158" y="778" width="66" height="8" fill="#fff" stroke="#214f46"/>
+<rect x="224" y="778" width="66" height="8" fill="#214f46" stroke="#214f46"/>
+<text x="92.00" y="808.00" class="small" text-anchor="middle" >0</text>
+<text x="158.00" y="808.00" class="small" text-anchor="middle" >1</text>
+<text x="224.00" y="808.00" class="small" text-anchor="middle" >2</text>
+<text x="290.00" y="808.00" class="small" text-anchor="middle" >3 m</text>
+<path d="M778.00 797.00L778.00 759.00" stroke="#234a42" stroke-width="1.6"/>
+<path d="M773 767l5-8 5 8" fill="none" stroke="#234a42" stroke-width="1.6"/>
+<text x="778.00" y="819.00" class="small" text-anchor="middle" >N／北</text>
+<rect x="855" y="153" width="350" height="562" rx="12" fill="#fff" stroke="#d1e0d9"/>
+<text x="877.00" y="185.00" class="head" text-anchor="start" >路線與淨距</text>
+<path d="M878.00 214.00L915.00 214.00" fill="none" stroke="#007a68" stroke-width="3" stroke-linejoin="round" marker-end="url(#public)"/>
+<text x="929.00" y="218.00" class="small" text-anchor="start" >顧客入口、排隊與等候分流</text>
+<path d="M878.00 239.00L915.00 239.00" fill="none" stroke="#9a4a1a" stroke-width="2.8" stroke-dasharray="9 5" stroke-linejoin="round" marker-end="url(#otc)"/>
+<text x="929.00" y="243.00" class="small" text-anchor="start" >員工至東側 OTC04／05</text>
+<path d="M878.00 264.00L915.00 264.00" fill="none" stroke="#68469b" stroke-width="2.4" stroke-dasharray="2 5" stroke-linecap="round" marker-end="url(#rx)"/>
+<text x="929.00" y="268.00" class="small" text-anchor="start" >櫃後至 RX／調劑桌</text>
+<path d="M878.00 289.00L915.00 289.00" fill="none" stroke="#327696" stroke-width="1.3" stroke-dasharray="4 4"/>
+<text x="929.00" y="293.00" class="small" text-anchor="start" >入口中心至櫃檯的中央視線</text>
+<path d="M878.00 314.00L915.00 314.00" fill="none" stroke="#687476" stroke-width="1.6" stroke-dasharray="4 5"/>
+<text x="929.00" y="318.00" class="small" text-anchor="start" >C-03A 的 OTC01 原位置</text>
+<text x="877.00" y="362.00" class="head" text-anchor="start" >東側取藥比較</text>
+<text x="877.00" y="390.00" class="small" text-anchor="start" >OTC04 架前 3.25 m　｜　路線 13.30 m</text>
+<text x="877.00" y="414.00" class="small" text-anchor="start" >OTC05 架前 3.25 m　｜　路線 15.40 m</text>
+<text x="877.00" y="438.00" class="small" text-anchor="start" >斜線：OTC01／05 共用架前面積 1.32 m²</text>
+<text x="877.00" y="475.00" class="head" text-anchor="start" >① 中央排隊線交會</text>
+<text x="877.00" y="502.00" class="small" text-anchor="start" >東側 OTC 路線與排隊線交會 1 處</text>
+<text x="877.00" y="526.00" class="small" text-anchor="start" >西側候位距 OTC03 操作帶 0.50 m</text>
+<text x="877.00" y="566.00" class="head" text-anchor="start" >OTC01 候選｜南牆東段</text>
+<text x="877.00" y="591.00" class="small" text-anchor="start" >x 7.00–8.20／y 8.10–8.50；取藥面朝北</text>
+<text x="877.00" y="629.00" class="small" text-anchor="start" >兩架最近 1.76 m；局部操作帶間隔 0.45 m</text>
+<text x="877.00" y="653.00" class="small" text-anchor="start" >圖為中心線審查，未模擬門扇及多人會車</text>
+<text x="877.00" y="676.00" class="small" text-anchor="start" >坐標以西北內角為原點，x 向東、y 向南</text>
+</svg>
