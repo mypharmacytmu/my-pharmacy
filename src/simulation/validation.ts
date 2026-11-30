@@ -10,8 +10,18 @@ export interface SimulationIndex {
 }
 
 export class SimulationValidationError extends Error {
-  constructor(readonly path: string, readonly code: string, message: string) {
-    super(`${path}: ${message}`);
+  readonly caseId?: string;
+  readonly medicineIds?: readonly string[];
+
+  constructor(
+    readonly path: string,
+    readonly code: string,
+    readonly reason: string,
+    details: { readonly caseId?: string; readonly medicineIds?: readonly string[] } = {},
+  ) {
+    super(`${path}: ${reason}`);
+    this.caseId = details.caseId;
+    this.medicineIds = details.medicineIds;
     this.name = 'SimulationValidationError';
   }
 }
@@ -206,11 +216,25 @@ export function validateTeacherEdition(value: unknown, manifest?: string): Simul
   const stock = availableInventory(edition.pharmacy);
   for (const [i, question] of edition.cases.entries()) {
     const result = evaluateFeasibility(question, edition.pharmacy);
-    if (result.status !== 'solvable')
-      fail(`$.cases[${i}]`, result.status, `Case ${question.id} does not have a confirmed complete solution`);
+    const path = `$.cases[${i}]`;
+    if (result.status === 'indeterminate')
+      throw new SimulationValidationError(path, result.status, 'Required teaching or safety data is incomplete', {
+        caseId: question.id, medicineIds: result.medicineIds,
+      });
+    if (result.status === 'unsolvable') {
+      const reason = question.kind === 'prescription'
+        ? 'No selectable stocked medicine matches the three approved prescription fields'
+        : 'No eligible selectable stock covers all requirements within the item limit';
+      throw new SimulationValidationError(path, result.status, reason, {
+        caseId: question.id,
+        ...(question.kind === 'prescription' && { medicineIds: [question.answerMedicineId] }),
+      });
+    }
     const incomplete = incompleteScoringMedicineIds(question, stock);
     if (incomplete.length)
-      fail(`$.cases[${i}]`, 'insufficient_data', `Unscorable selectable medicines: ${incomplete.join(', ')}`);
+      throw new SimulationValidationError(path, 'insufficient_data', 'Selectable medicines cannot be scored objectively', {
+        caseId: question.id, medicineIds: incomplete,
+      });
   }
   return edition;
 }
