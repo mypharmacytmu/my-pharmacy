@@ -1,4 +1,4 @@
-# My Pharmacy v24
+# My Pharmacy v25
 Interactive 3D pharmacy education game.
 
 短暫體驗的繁體中文 3D 藥學教育遊戲。遊戲只在記憶體保存個人進度，教材草稿則保存在管理端瀏覽器的 IndexedDB。
@@ -7,7 +7,7 @@ Interactive 3D pharmacy education game.
 
 ## 本機使用
 
-需要 Node.js 24、npm 及支援 WebGL 的瀏覽器。
+需要 Node.js 24、npm 及支援 WebGL 的瀏覽器。學生可在 C-05 練習上架與個人營業，也可載入唯讀的教師指定藥局。
 
 ```sh
 npm ci
@@ -26,7 +26,23 @@ npx playwright install chromium
 npm run e2e
 ```
 
-CI 在 Pull Request 與 main 上驗證教材歷史、測試與建置。GitHub 的 Settings → Pages → Build and deployment → Source 選 GitHub Actions。合併後由 workflow 部署 `dist/`。部署目標為 `https://joychieh18.github.io/my-pharmacy/`，實際可用性以 GitHub 部署紀錄及遠端驗證為準。
+CI 在 Pull Request 與 main 上驗證教材歷史、測試與建置。GitHub 的 Settings → Pages → Build and deployment → Source 選 GitHub Actions。合併後由 workflow 部署 `dist/`。部署目標為 `https://mypharmacytmu.github.io/my-pharmacy/`，實際可用性以 GitHub 部署紀錄及遠端驗證為準。
+
+## 教師操作與評量教材
+
+- [教師操作手冊（Word）](docs/manual/My_Pharmacy_v25_教師操作手冊.docx)
+- [教師操作手冊（PDF）](docs/manual/My_Pharmacy_v25_教師操作手冊.pdf)
+- [四表 Excel 範本](docs/v25/My_Pharmacy_v25_教師案例編輯模板.xlsx)
+- [Phase 3 驗收報告](docs/v25/PHASE3_INTEGRATION_REPORT.md)
+
+教師指定藥局與案例使用獨立的 `public/simulation/`。測試教師代碼 `DEMO31` 用於載入測試評量，藥品主題仍依下節流程發布。評量範例與安全資料尚未經教師臨床審核。
+
+```sh
+python3 -m pip install openpyxl==3.1.5
+npm run teaching:convert -- docs/v25/My_Pharmacy_v25_教師案例編輯模板.xlsx --output /tmp/my-pharmacy-teacher-preview
+npm run teaching:test-workbook
+npm exec tsx -- scripts/validate-teacher-workbook.ts public/simulation
+```
 
 ## 教材發布
 

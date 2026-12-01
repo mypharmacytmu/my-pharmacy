@@ -6,6 +6,9 @@ import { formLabel } from '../src/model';
 import type { TeacherPublication } from '../src/simulation/teacher-publication';
 
 const warning = '尚未經教師臨床審核，不可作為實際用藥建議';
+const capture = (page: Page, name: string) =>
+  page.screenshot({ path: test.info().outputPath(`manual-${name}.png`) });
+
 const submit = (page: Page) => page.getByRole('button', { name: '提交答案', exact: true }).click();
 
 async function openDemo(page: Page, path = './') {
@@ -37,6 +40,7 @@ async function startService(page: Page) {
 async function pick(page: Page, rack: string, slot: number) {
   await page.getByRole('button', { name: rack, exact: true }).click();
   await select3DSlot(page, slot);
+  await capture(page, rack.startsWith('RX') ? 'rx-label' : 'otc-label');
   await page.getByRole('dialog', { name: '藥品標籤' }).getByRole('button', { name: '確定選擇' }).click();
 }
 
@@ -46,10 +50,13 @@ async function expectResults(page: Page) {
   await expect(modal.getByText(/辛苦了！/)).toBeVisible();
   await expect(modal.getByText('完成 2 題', { exact: true })).toBeVisible();
   await expect(modal.getByText(/教師解析/)).toHaveCount(0);
+  await capture(page, 'results');
   const score = await modal.locator('.result-score').innerText();
   const download = page.waitForEvent('download');
   await modal.getByRole('button', { name: '下載成績卡', exact: true }).click();
-  expect(await sharp(await readFile((await (await download).path())!)).metadata())
+  const card = await download;
+  await card.saveAs(test.info().outputPath('manual-score-card.png'));
+  expect(await sharp(await readFile((await card.path())!)).metadata())
     .toMatchObject({ format: 'png', width: 1800, height: 720 });
   const drawn = await page.evaluate(() => (window as unknown as { demoPngLines: string[] }).demoPngLines);
   expect(drawn.join('')).toContain(warning);
@@ -58,6 +65,7 @@ async function expectResults(page: Page) {
   await modal.getByRole('button', { name: '查看詳細解析' }).click();
   await expect(modal.getByText(/整體準確率 100.0%/)).toBeVisible();
   await expect(modal.getByText(/教師解析/)).toHaveCount(2);
+  await capture(page, 'analysis');
 }
 
 test('teacher fixed order uses the five imported placements and rejects edit operations', async ({ page }) => {
@@ -65,8 +73,10 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   expect(edition.pharmacy.racks.flatMap(({ placements }) => placements)).toHaveLength(5);
   await page.getByRole('button', { name: '教師指定藥局', exact: true }).click();
   await page.getByLabel('教師代碼').fill('demo31');
+  await capture(page, 'teacher-code');
   await page.getByRole('button', { name: '載入教師藥局' }).click();
   await page.getByLabel('學生姓名').fill('工程測試');
+  await capture(page, 'teacher-name');
   await page.getByRole('button', { name: '開始評量' }).click();
   await expect(page.locator('[data-service-state]')).toHaveAttribute('data-service-state', 'entering');
   await expect(page.locator('output[aria-label="作答秒數"]')).toHaveCount(0);
@@ -75,17 +85,25 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   await scene.screenshot({ path: test.info().outputPath('patient-arrival.png') });
   await expect(page.getByRole('button', { name: '開啟病患對話' })).toBeVisible();
   await scene.screenshot({ path: test.info().outputPath('patient-at-counter.png') });
-  await startService(page);
+  await page.getByRole('button', { name: '開啟病患對話' }).click();
+  await capture(page, 'dialogue');
+  await page.getByRole('button', { name: '了解需求，開始服務' }).click();
   await expect(page.getByText(edition.cases[0].prompt, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /藥局沒有賣|我要進貨/ })).toHaveCount(0);
   await pick(page, 'OTC-02', 0);
+  await page.getByRole('list', { name: '已選品項' }).scrollIntoViewIfNeeded();
+  await capture(page, 'otc-basket');
   await submit(page);
   await expect(page.getByText(/準確率 100.0%/)).toHaveCount(0);
   await expect(page.getByText('已完成這位病患的服務！')).toBeVisible();
+  await capture(page, 'next');
   await page.getByRole('button', { name: '接待下一位' }).click();
   await startService(page);
   await expect(page.locator('.prescription-sheet')).toContainText(edition.cases[1].prompt);
+  await capture(page, 'prescription');
   await pick(page, 'RX-01', 0);
+  await page.getByRole('list', { name: '已選品項' }).scrollIntoViewIfNeeded();
+  await capture(page, 'rx-bag');
   await submit(page);
   await expect(page.getByText('處方三欄完全符合。')).toHaveCount(0);
   await expectResults(page);
