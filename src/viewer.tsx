@@ -9,6 +9,6 @@ const game: Game = JSON.parse(
 );
 root.render(
   <main>
-    <Pharmacy game={game} />
+    <Pharmacy game={{ ...game, layout: 'c05' }} />
   </main>,
 );

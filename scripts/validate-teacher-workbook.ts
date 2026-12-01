@@ -1,0 +1,79 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { c05Positions } from '../src/c05';
+import { forms, slots } from '../src/model';
+import { planPersonalResource, type PersonalPracticeResource } from '../src/operation/data';
+import { validateDialogue } from '../src/operation/dialogue';
+import { validateTeacherPublication } from '../src/simulation/teacher-publication';
+import { validateSimulationIndex, SimulationValidationError } from '../src/simulation/validation';
+import { validateIndex } from '../src/teaching';
+
+function read(file: string) { return JSON.parse(readFileSync(file, 'utf8')); }
+
+if (process.argv[2] === '--fields') {
+  console.log(JSON.stringify({
+    racks: c05Positions.map(({ id }) => id), slots: slots.length,
+    forms: forms.map(([id, label]) => ({ id, label })),
+  }));
+} else {
+  try {
+    const root = process.argv[2];
+    const legacy = validateIndex(read('public/teaching/index.json'));
+    const index = validateSimulationIndex(read(join(root, 'index.json')), legacy);
+    const personal: PersonalPracticeResource = read(join(root, 'personal.json'));
+    const plan = planPersonalResource({ layout: 'c05', catalog: [], racks: [] }, personal);
+    if (plan.status !== 'ready' || plan.shortfalls.length) throw new Error('個人練習題數與課程設定不一致');
+    const dialogue = validateDialogue(read(join(root, 'dialogue.json')));
+    if (dialogue.personalSourceVersion !== personal.source.version) {
+      throw new Error('個人練習與對話的版本不相符');
+    }
+
+    const base = process.argv[3];
+    const tracked = (path: string) => `public/simulation/${path}`;
+    const previous = (path: string) => execFileSync('git', ['show', `${base}:${tracked(path)}`]);
+    const priorPaths = base && !/^0{40}$/.test(base)
+      ? new Set(execFileSync('git', ['ls-tree', '-r', '--name-only', base, '--', 'public/simulation'], { encoding: 'utf8' }).trim().split('\n'))
+      : new Set<string>();
+    if (priorPaths.has(tracked('index.json'))) {
+      const old = validateSimulationIndex(JSON.parse(previous('index.json').toString()), legacy);
+      for (const [code, { manifest }] of Object.entries(old.codes)) {
+        if (index.codes[code]?.manifest !== manifest) throw new Error(`既有教師代碼 ${code} 的版本不可重新指派或移除`);
+        const edition = validateTeacherPublication(JSON.parse(previous(manifest).toString()), manifest).edition;
+        for (const path of [manifest, `dialogue/teacher/${edition.version}.json`]) {
+          if (priorPaths.has(tracked(path)) && !previous(path).equals(readFileSync(join(root, path)))) {
+            throw new Error(`已發布教師檔案不可修改：${path}`);
+          }
+        }
+      }
+    }
+
+    const personalCaseIds = personal.source.cases.map(({ id }) => id);
+    const versions = new Set<string>();
+    for (const { manifest } of Object.values(index.codes)) {
+      const teacher = validateTeacherPublication(read(join(root, manifest)), manifest).edition;
+      versions.add(teacher.version);
+      const path = join(root, 'dialogue', 'teacher', `${teacher.version}.json`);
+      const sidecar = existsSync(path) ? validateDialogue(read(path)) : dialogue;
+      if (sidecar.teacherVersion !== teacher.version) throw new Error(`教師對話與案例的版本不相符：${teacher.version}`);
+      const ids = new Set([...teacher.cases.map(({ id }) => id),
+        ...(sidecar.personalSourceVersion === personal.source.version ? personalCaseIds : [])]);
+      if (Object.keys(sidecar.cases).some((id) => !ids.has(id)) && sidecar.personalSourceVersion === personal.source.version) {
+        throw new Error('對話引用了未納入的案例');
+      }
+      const medicineIds = new Set(teacher.pharmacy.medicines.map(({ id }) => id));
+      if (Object.keys(sidecar.teacherBrands).some((id) => !medicineIds.has(id))) throw new Error('商品名引用了未知藥品');
+      if (dialogue.teacherVersion === teacher.version) {
+        const currentIds = new Set([...teacher.cases.map(({ id }) => id), ...personalCaseIds]);
+        if (Object.keys(dialogue.cases).some((id) => !currentIds.has(id))) throw new Error('對話引用了未納入的案例');
+      }
+    }
+    if (!versions.has(dialogue.teacherVersion)) throw new Error('對話引用了未知教師版本');
+  } catch (error) {
+    if (error instanceof SimulationValidationError) {
+      console.error(JSON.stringify({ path: error.path, caseId: error.caseId,
+        medicineIds: error.medicineIds, reason: error.reason }));
+    } else console.error(JSON.stringify({ reason: error instanceof Error ? error.message : '資料驗證失敗' }));
+    process.exitCode = 1;
+  }
+}

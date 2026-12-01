@@ -14,8 +14,10 @@ import {
   type DirectionalLight,
   type InstancedMesh,
 } from 'three';
+import { c05Plan, c05Positions, c05Room, c05View, planPoint, type PlanBox } from './c05';
 import { displayFor } from './display';
 import { Packaging } from './packaging';
+import { Patient, type PatientProps } from './operation/patient';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   type Game,
@@ -23,10 +25,10 @@ import {
   type Medicine,
   type Rack,
   type RackId,
+  type Position,
   shelf,
   shelfView,
   slotHitArea,
-  positions,
   slots,
   templateFor,
 } from './model';
@@ -71,6 +73,7 @@ function Shelf({
   game,
   close,
   highlight,
+  highlightedSlot,
   onSlot,
   overlay,
 }: {
@@ -79,6 +82,7 @@ function Shelf({
   game: Game;
   close: boolean;
   highlight?: boolean;
+  highlightedSlot?: number;
   onSlot?: (slot: number) => void;
 }) {
   const zone = rack.id.startsWith('RX') ? 'RX' : 'OTC';
@@ -129,6 +133,12 @@ function Shelf({
                   offsets={displayFor(slot, zone, templateFor(med)).offsets}
                   onSelect={() => onSlot?.(i)}
                 />
+              )}
+              {med && highlightedSlot === i && (
+                <mesh position={[0, h / 2, slotHitArea.z]} raycast={() => undefined}>
+                  <planeGeometry args={[w, h]} />
+                  <meshBasicMaterial color="#14c78b" transparent opacity={0.32} depthWrite={false} />
+                </mesh>
               )}
               {!med && (
                 <>
@@ -181,89 +191,65 @@ function Shelf({
   );
 }
 
-function FloorTiles({ edge, light }: { edge: boolean; light: boolean }) {
-  const mesh = useRef<InstancedMesh>(null);
-  const depth = edge ? 0.4 : 0.6;
-  const coordinates = Array.from({ length: 15 }, (_, x) =>
-    Array.from({ length: edge ? 1 : 11 }, (_, n) => [x, edge ? 11 : n]),
-  )
-    .flat()
-    .filter(([x, z]) => Boolean((x + z) % 2) === light);
-  useLayoutEffect(() => {
-    const matrix = new Matrix4();
-    coordinates.forEach(([x, z], i) => {
-      mesh.current!.setMatrixAt(
-        i,
-        matrix.makeTranslation(x * 0.6 + 0.3, -0.0045, z * 0.6 + depth / 2),
-      );
-    });
-    mesh.current!.instanceMatrix.needsUpdate = true;
-    mesh.current!.computeBoundingSphere();
-  }, [coordinates, depth]);
-  return (
-    <instancedMesh
-      ref={mesh}
-      args={[undefined, undefined, coordinates.length]}
-      receiveShadow
-    >
-      <boxGeometry args={[0.593, 0.009, depth - 0.007]} />
-      <meshStandardMaterial color={light ? '#e6eee9' : '#edf4ef'} />
-    </instancedMesh>
-  );
+function PlanBlock({ bounds, bottom = 0, height, color }: {
+  bounds: PlanBox;
+  bottom?: number;
+  height: number;
+  color: string;
+}) {
+  const [west, north, east, south] = bounds;
+  return <Block size={[east - west, height, south - north]}
+    at={planPoint((west + east) / 2, (north + south) / 2, bottom + height / 2)}
+    color={color} />;
 }
 
-const Room = memo(function Room({ overlay }: { overlay: Overlay }) {
+const C05Room = memo(function C05Room({ overlay, patientPhase }: { overlay: Overlay; patientPhase?: 'entering' | 'present' }) {
+  const { width, depth } = c05Room;
+  const [doorWest, doorEast] = c05Plan.entrance;
+  const rail = 0.12;
+  const cutaway = [
+    [-rail, 0, 0, depth],
+    [width, 0, width + rail, depth],
+    [0, -rail, width, 0],
+    [0, depth, doorWest, depth + rail],
+    [doorEast, depth, width, depth + rail],
+  ] satisfies PlanBox[];
   return (
     <>
-      <Block size={[9, 0.14, 7]} at={[4.5, -0.074, 3.5]} color="#d0e0d9" />
-      <FloorTiles edge={false} light={false} />
-      <FloorTiles edge={false} light />
-      <FloorTiles edge light={false} />
-      <FloorTiles edge light />
-      <Block size={[9, 3, 0.12]} at={[4.5, 1.5, 7.06]} color="#e6f1e9" />
-      <Block size={[0.12, 0.42, 7]} at={[-0.06, 0.21, 3.5]} color="#c5e2d4" />
-      <Block size={[0.12, 0.42, 7]} at={[9.06, 0.21, 3.5]} color="#c5e2d4" />
-      {[-1, 1].map((side) => (
-        <Block
-          key={side}
-          size={[0.06, 2.2, 0.12]}
-          at={[4.5 + side * 0.78, 1.1, 0]}
-          color="#308760"
-        />
+      <PlanBlock bounds={[0, 0, width, depth]} bottom={-0.14} height={0.14} color="#e4eee8" />
+      <PlanBlock bounds={[0, 0, 8, 3.10]} height={0.004} color="#e0dceb" />
+      <PlanBlock bounds={[0, 3.10, 3.2, 3.65]} height={0.004} color="#e0dceb" />
+      <PlanBlock bounds={[8, 0, 8.65, 1.45]} height={0.004} color="#e0dceb" />
+      {([[0, 1.60], [2.80, 3.20]] as const).map(([west, east]) => (
+        <PlanBlock key={west} bounds={[west, 3.63, east, 3.65]} height={0.005} color="#805998" />
       ))}
-      <Block size={[1.62, 0.06, 0.12]} at={[4.5, 2.23, 0]} color="#308760" />
-      <Block size={[6.8, 1.0, 0.65]} at={[3.55, 0.5, 4.55]} color="#347e67" />
-      <Block
-        size={[6.8, 0.05, 0.65]}
-        at={[3.55, 1.025, 4.55]}
-        color="#f6fcf9"
-      />
-      <Block size={[1.4, 0.8, 0.6]} at={[1.25, 0.4, 6.1]} color="#e3eee8" />
-      <Block size={[1.4, 0.05, 0.6]} at={[1.25, 0.825, 6.1]} color="#fcfefa" />
-      {[2.2, 4.5, 6.8].map((x) => (
-        <Block
-          key={x}
-          size={[0.75, 0.04, 0.16]}
-          at={[x, 2.97, 6.84]}
-          color="#ffffff"
-        />
+      <PlanBlock bounds={[4.30, 3.75, 6.70, 8.5]} height={0.004} color="#cce8df" />
+      <PlanBlock bounds={c05Plan.waiting} height={0.006} color="#e8cb8b" />
+      {cutaway.map((bounds) => <PlanBlock key={bounds.join(',')} bounds={bounds} height={0.20} color="#749789" />)}
+      <PlanBlock bounds={[doorWest - 0.08, depth, doorWest, depth + rail]} height={2.2} color="#2b8065" />
+      <PlanBlock bounds={[doorEast, depth, doorEast + 0.08, depth + rail]} height={2.2} color="#2b8065" />
+      <PlanBlock bounds={[doorWest - 0.08, depth, doorEast + 0.08, depth + rail]} bottom={2.2} height={0.08} color="#2b8065" />
+      {c05Plan.counter.map((bounds) => (
+        <group key={bounds.join(',')}>
+          <PlanBlock bounds={bounds} height={0.95} color="#286853" />
+          <PlanBlock bounds={bounds} bottom={0.95} height={0.05} color="#f6fcf9" />
+        </group>
       ))}
-      <Html
-        portal={overlay}
-        position={[2, 0.15, 1.1]}
-        center
-        style={{ pointerEvents: 'none' }}
-      >
-        <span className="zone-tag">OTC 區</span>
-      </Html>
-      <Html
-        portal={overlay}
-        position={[7.4, 1.05, 6.85]}
-        center
-        style={{ pointerEvents: 'none' }}
-      >
-        <span className="zone-tag">RX 區</span>
-      </Html>
+      <PlanBlock bounds={c05Plan.table} height={0.78} color="#76998d" />
+      <PlanBlock bounds={c05Plan.table} bottom={0.78} height={0.05} color="#f6fcf9" />
+      {([
+        ['顧客等候區', 3.48, 6.40, 0.10],
+        ['調劑桌', 2.20, 0.90, 0.90],
+        ['員工區', 6.75, 2.15, 0.17],
+        ['員工入口', 2.20, 3.65, 0.12],
+        ['L 型服務櫃檯', 4.42, 3.38, 1.07],
+        ['南側入口', 5.50, 8.50, 2.40],
+      ] as const).filter(([label]) => !patientPhase ||
+        (label !== '員工區' && label !== 'L 型服務櫃檯' && (label !== '南側入口' || patientPhase !== 'entering'))).map(([label, x, south, height]) => (
+        <Html key={label} portal={overlay} position={planPoint(x, south, height)} center style={{ pointerEvents: 'none' }}>
+          <span className="zone-tag">{label}</span>
+        </Html>
+      ))}
     </>
   );
 });
@@ -294,7 +280,7 @@ function SceneCamera({ close }: { close: boolean }) {
     target.copy(clamped);
   }
   const aspect = size.width / size.height;
-  const zoom = Math.min(1, aspect / (close ? shelfView.minAspect : 1.34));
+  const zoom = Math.min(1, aspect / (close ? shelfView.minAspect : c05View.minAspect));
   useEffect(() => {
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
@@ -302,8 +288,8 @@ function SceneCamera({ close }: { close: boolean }) {
   }, [camera, invalidate, zoom]);
   return (
     <OrbitControls
-      target={close ? [...shelfView.target] : [4.5, 0.45, 3.5]}
-      minDistance={close ? 0.48 : 6}
+      target={close ? [...shelfView.target] : [...c05View.target]}
+      minDistance={close ? 0.48 : 9}
       maxDistance={close ? 5 : 23}
       enablePan={close}
       zoomSpeed={close ? 2 : 1}
@@ -319,9 +305,11 @@ function SceneCamera({ close }: { close: boolean }) {
 
 function RoomPackages({
   game,
+  layoutPositions,
   onRack,
 }: {
   game: Game;
+  layoutPositions: readonly Position[];
   onRack: (id: RackId) => void;
 }) {
   const displays = useMemo(() => {
@@ -338,7 +326,8 @@ function RoomPackages({
       game.catalog.map((medicine) => [medicine.id, medicine]),
     );
     for (const rack of game.racks) {
-      const position = positions.find((entry) => entry.id === rack.id)!;
+      const position = layoutPositions.find((entry) => entry.id === rack.id);
+      if (!position) continue;
       const yaw = (position.degrees * Math.PI) / 180;
       const cosine = Math.cos(yaw);
       const sine = Math.sin(yaw);
@@ -367,7 +356,7 @@ function RoomPackages({
       }
     }
     return [...groups.values()];
-  }, [game]);
+  }, [game, layoutPositions]);
   return displays.map(({ medicine, offsets, angles, rackIds }) => (
     <Packaging
       key={medicine.id}
@@ -396,7 +385,7 @@ function SceneLight({
   return (
     <directionalLight
       ref={light}
-      position={close ? [1, 4, 3] : [3, 9, 1]}
+      position={close ? [1, 4, 3] : [4, 11, 8]}
       intensity={2.1}
       castShadow
       shadow-autoUpdate={false}
@@ -414,18 +403,24 @@ export function Scene({
   game,
   rack,
   reset,
+  view = 'overview',
   onRack,
   onAdd,
   onSlot,
   highlight,
+  highlightedSlot,
+  patient,
 }: {
   game: Game;
   rack?: Rack;
   reset: number;
+  view?: 'overview' | 'entrance';
   onRack: (id: RackId) => void;
   onAdd?: (id: RackId) => void;
   onSlot?: (i: number) => void;
   highlight?: boolean;
+  highlightedSlot?: number;
+  patient?: PatientProps;
 }) {
   // Canvas mounts after its sibling overlay. Keep that host stable across camera resets.
   const overlay = useRef<HTMLDivElement>(null) as Overlay;
@@ -437,11 +432,13 @@ export function Scene({
       <div className="scene-overlay" ref={overlay} />
       <Canvas
         frameloop="demand"
-        key={`${rack?.id ?? 'room'}-${reset}`}
+        key={`${rack?.id ?? view}-${reset}`}
         shadows
         dpr={rack ? [1, 2] : [1, 1.5]}
         camera={{
-          position: rack ? [...shelfView.position] : [8.9, 8.2, -6.4],
+          position: rack
+            ? [...shelfView.position]
+            : [...c05View[view]],
           fov: shelfView.fov,
           near: shelfView.near,
         }}
@@ -470,14 +467,16 @@ export function Scene({
               game={game}
               close
               highlight={highlight}
+              highlightedSlot={highlightedSlot}
               onSlot={onSlot}
             />
           </>
         ) : (
           <>
-            <Room overlay={overlay} />
-            <RoomPackages game={game} onRack={onRack} />
-            {positions.map((position) => {
+            <C05Room overlay={overlay} patientPhase={patient ? (patient.entering ? 'entering' : 'present') : undefined} />
+            {patient && <Patient {...patient} overlay={overlay} />}
+            <RoomPackages game={game} layoutPositions={c05Positions} onRack={onRack} />
+            {c05Positions.map((position) => {
               const item = game.racks.find((r) => r.id === position.id);
               return (
                 <group
@@ -492,6 +491,10 @@ export function Scene({
                         onRack(item.id);
                       }}
                     >
+                        <mesh position={[0, shelf.height / 2, 0]}>
+                          <boxGeometry args={[shelf.width, shelf.height, shelf.depth]} />
+                          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+                        </mesh>
                       <Shelf
                         overlay={overlay}
                         rack={item}

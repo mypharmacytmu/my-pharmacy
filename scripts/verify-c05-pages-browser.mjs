@@ -64,7 +64,7 @@ try {
   await page.locator('.cover img').evaluate((image) => image.decode());
   await page.getByRole('button', { name: '進入我的藥局' }).click();
   await page.locator('.position-list').waitFor();
-  assert.equal(await page.locator('.position-list button').count(), 7);
+  assert.equal(await page.locator('.position-list button').count(), 8);
 
   await page.goto(home + 'admin/');
   await page.getByRole('button', { name: '新增教材藥品' }).click();
@@ -114,7 +114,7 @@ try {
   assert.equal(await page.getByLabel('主題代碼').inputValue(), 'DRAFT1');
   await browser.close();
   browser = undefined;
-  console.log('Combined site: formal home and 7 slots; shared-origin admin draft preserved; C-05 assets isolated.');
+  console.log('Combined site: formal C-05 home and 8 positions; shared-origin admin draft preserved; C-05 assets isolated.');
   await runPinnedTests();
 } finally {
   await browser?.close();
