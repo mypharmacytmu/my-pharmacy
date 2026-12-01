@@ -19,7 +19,7 @@ async function fillMedicine(page: Page, name: string, strength = '500 mg') {
   await page.getByLabel(/^劑型/).selectOption('tablet');
 }
 
-test('首頁、個人藥品、七架、格位、離線成果與重置', async ({
+test('首頁、個人藥品、八架、格位、離線成果與重置', async ({
   page,
   browser,
 }, info) => {
@@ -47,10 +47,10 @@ test('首頁、個人藥品、七架、格位、離線成果與重置', async ({
     page.getByRole('button', { name: 'OTC-01', exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath('03-pharmacy.png') });
-  for (const id of ['OTC-03', 'OTC-04', 'OTC-05', 'RX-01', 'RX-02'])
+  for (const id of ['OTC-03', 'OTC-04', 'OTC-05', 'RX-01', 'RX-02', 'RX-03'])
     await page.getByRole('button', { name: `＋ ${id}`, exact: true }).click();
-  await expect(page.locator('.position-list button')).toHaveCount(7);
-  await page.screenshot({ path: info.outputPath('04-seven-racks.png') });
+  await expect(page.locator('.position-list button')).toHaveCount(8);
+  await page.screenshot({ path: info.outputPath('04-eight-racks.png') });
   await page.getByRole('button', { name: 'OTC-01', exact: true }).click();
   await page.getByRole('button', { name: '開啟 OTC-01 藥架' }).click();
   await page.getByLabel('藥架名稱').fill('教學架');
@@ -66,7 +66,7 @@ test('首頁、個人藥品、七架、格位、離線成果與重置', async ({
     page.getByRole('heading', { name: 'Sample </script> A' }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath('05-shelf.png') });
-  await page.getByRole('button', { name: '返回總覽' }).click();
+  await page.getByRole('button', { name: '返回藥局總覽' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: '下載 HTML 成果' }).click();
   const path = info.outputPath('share.html');
@@ -405,7 +405,7 @@ test('圖片尺寸、格式、裁切及無效內容', async ({ page }, info) => 
   await page.getByRole('button', { name: '開啟 OTC-01 藥架' }).click();
   await page.getByRole('button', { name: '選擇', exact: true }).click();
   await selectFirst3DSlot(page);
-  await page.getByRole('button', { name: '返回總覽' }).click();
+  await page.getByRole('button', { name: '返回藥局總覽' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: '下載 HTML 成果' }).click();
   const download = await downloading;

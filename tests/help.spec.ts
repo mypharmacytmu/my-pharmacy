@@ -58,7 +58,7 @@ test('首頁桌面及手機依序顯示管理和藥局入口，維持正確導�
     });
     await phone.getByRole('button', { name: destinations[1] }).tap();
     await expect(
-      phone.getByRole('heading', { name: '我的 3D 藥局' }),
+      phone.getByRole('heading', { name: '我的 C-05 3D 藥局' }),
     ).toBeVisible();
     await phone.getByRole('button', { name: '遊戲說明' }).tap();
     await expect(

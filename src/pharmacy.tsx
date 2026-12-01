@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MedicineList, errorText } from './forms';
 import { PharmacyHelp } from './game-help';
 import { Scene } from './scene';
+import { c05Positions } from './c05';
 import {
   addRack,
   formLabel,
   nameRack,
   place,
   placementNotice,
-  positions,
   removeRack,
   slots,
   type Game,
@@ -21,7 +21,11 @@ interface Editing {
   onShare: () => Promise<void>;
 }
 
-export function Pharmacy({ game, editing }: { game: Game; editing?: Editing }) {
+export function Pharmacy({ game, editing, onStartOperation }: {
+  game: Game; editing?: Editing; onStartOperation?: () => void;
+}) {
+  const [view, setView] = useState<'overview' | 'entrance'>('overview');
+  const overviewHeading = useRef<HTMLHeadingElement>(null);
   const [rackId, setRack] = useState<RackId>();
   const [overviewSelection, setOverviewSelection] = useState<RackId>();
   const [medicineId, setMedicine] = useState<string>();
@@ -60,7 +64,7 @@ export function Pharmacy({ game, editing }: { game: Game; editing?: Editing }) {
     setNotice(
       placementNotice(
         med.classification,
-        positions.find((p) => p.id === rack.id)!.zone,
+        rack.id.startsWith('RX') ? 'RX' : 'OTC',
       ),
     );
     setMedicine(undefined);
@@ -80,15 +84,24 @@ export function Pharmacy({ game, editing }: { game: Game; editing?: Editing }) {
       <div className="section-title">
         <div>
           <p className="eyebrow">3D PHARMACY</p>
-          <h1>
+          <h1 ref={overviewHeading} tabIndex={-1}>
             {rack
               ? `${rack.id}${rack.name ? ` · ${rack.name}` : ''}`
-              : '我的 3D 藥局'}
+              : '我的 C-05 3D 藥局'}
           </h1>
         </div>
         <div className="actions">
-          {rack && <button onClick={() => openRack()}>返回總覽</button>}
-          <button onClick={() => setReset((n) => n + 1)}>恢復預設視角</button>
+          <button onClick={() => {
+            setView('overview');
+            setReset((n) => n + 1);
+          }}>恢復預設視角</button>
+          {!rack && (
+            <button aria-pressed={view === 'entrance'} onClick={() => {
+              setView('entrance');
+              setReset((n) => n + 1);
+            }}>入口視角</button>
+          )}
+          {!rack && onStartOperation && <button className="primary operation-start" onClick={onStartOperation}><span aria-hidden="true">⌂</span> 開始營業</button>}
           {editing && (
             <PharmacyHelp
               hasMedicines={game.catalog.length > 0}
@@ -97,6 +110,19 @@ export function Pharmacy({ game, editing }: { game: Game; editing?: Editing }) {
           )}
         </div>
       </div>
+      {rack && (
+        <div className="shelf-navigation">
+          <button
+            className="primary"
+            onClick={() => {
+              openRack();
+              overviewHeading.current?.focus();
+            }}
+          >
+            <span aria-hidden="true">← </span>返回藥局總覽
+          </button>
+        </div>
+      )}
       <div className={rack ? 'shelf-layout' : undefined}>
         <div>
           {rack && (
@@ -108,6 +134,7 @@ export function Pharmacy({ game, editing }: { game: Game; editing?: Editing }) {
             game={game}
             rack={rack}
             reset={reset}
+            view={view}
             onRack={(id) => {
               setOverviewSelection(id);
               openRack(id);
@@ -245,7 +272,7 @@ export function Pharmacy({ game, editing }: { game: Game; editing?: Editing }) {
       {!rack && (
         <>
           <div className="position-list">
-            {positions
+            {c05Positions
               .filter((p) => editing || game.racks.some((r) => r.id === p.id))
               .map((p) => {
                 const current = game.racks.find((r) => r.id === p.id);

@@ -1,0 +1,171 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { formLabel } from '../model';
+import { download } from '../download';
+import { availableInventory, checkSafety } from '../simulation/engine';
+import { operationAttempts, operationCases, operationSnapshot, operationTotals, type OperationRun } from './run';
+
+export const formatScore = (value: number | null) => value === null ? '—' : value.toFixed(1);
+
+const safetyReason = {
+  allergy_match: '符合案例過敏分類',
+  missing_drug_class: '缺藥理分類',
+  pregnancy_contraindicated: '指定懷孕條件下不可用',
+  pregnancy_data_insufficient: '懷孕安全資料不足',
+};
+const rxField = { genericName: '學名', strength: '劑量', dosageFormId: '劑型' };
+
+export function operationReport(run: OperationRun) {
+  const attempts = operationAttempts(run);
+  const totals = operationTotals(run, attempts.map(({ scoring }) => scoring));
+  const personal = run.mode === 'personal';
+  const version = personal ? run.session.plan.sourceVersion : run.session.version.version;
+  const cases = operationCases(run);
+  const snapshot = operationSnapshot(run);
+  const stock = availableInventory(snapshot);
+  const taxonomy = personal ? run.taxonomy : run.session.publication.edition.taxonomy;
+  const label = (id: string) => taxonomy.indications.find((item) => item.id === id)?.label ?? id;
+  const display = (items: readonly string[]) => items.map(label).join('、') || '無';
+  const medicine = (id: string) => {
+    const item = stock.get(id);
+    return item ? `${item.genericName} · ${item.strength}` : id;
+  };
+  const planned = personal ? run.session.plan.planned.otc + run.session.plan.planned.prescription : cases.length;
+  const diagnostics = personal ? run.session.plan.diagnostics.length : 0;
+  const summary = [
+    '工程測試版本，教材及藥品安全資料尚未經教師臨床審核，不可作為實際用藥建議。',
+    personal ? '個人藥局營業體驗 · 學習與供應能力' : '教師指定藥局評量 · 成績',
+    `案例來源版本：${version}`,
+    ...(run.mode === 'teacher' ? [`學生姓名：${run.session.studentName}`] : []),
+    `完成 ${totals.questions} 題 · 預定 ${planned} 題 · 實際 ${cases.length} 題`,
+    `OTC ${cases.filter((question) => question.kind === 'otc').length} 題 · RX ${cases.filter((question) => question.kind === 'prescription').length} 題`,
+    `總分 ${formatScore(totals.rawScore)}／${formatScore(totals.maximumScore)} · 百分制 ${formatScore(totals.percentage)}`,
+    `整體準確率 ${formatScore(totals.accuracy)}% · 總作答時間 ${formatScore(totals.elapsedSeconds)} 秒`,
+    ...(personal ? run.session.plan.shortfalls.map((item) => `${item.kind === 'otc' ? 'OTC' : 'RX'} 減少 ${item.missing} 題：${item.reason === 'insufficient_scoring_data' ? '必要教學資料不足' : '核准案例不足'}`) : []),
+    ...(diagnostics ? [`資料不足的未入選案例：${diagnostics} 題`] : []),
+  ];
+
+  const items = attempts.map(({ question, answer, scoring, feedback }, index) => {
+    const detail = scoring.detail;
+    const lines = [
+      `作答：${answer.kind === 'unavailable' ? '無法供應' : answer.medicineIds.map(medicine).join('、')}`,
+      `準確率 ${formatScore(scoring.accuracy)}% · 速度分 ${formatScore(scoring.speedScore)} · 本題總分 ${formatScore(scoring.score)}`,
+      `實際作答時間 ${formatScore(scoring.elapsedSeconds)} 秒`,
+    ];
+    if (question.kind === 'otc') {
+      lines.push(`合格答案須涵蓋：${display(question.requiredIndicationIds)}，最多 ${question.maxDistinctMedicines} 項`);
+      const classes = question.allergyDrugClassIds.map((id) => taxonomy.drugClasses.find((item) => item.id === id)?.label ?? id);
+      lines.push(`安全條件：過敏分類 ${classes.join('、') || '未指定'} · 懷孕 ${{ yes: '是', no: '否', unknown: '未知' }[question.pregnancy]}`);
+    } else {
+      const answer = snapshot.medicines.find((item) => item.id === question.answerMedicineId);
+      if (answer) lines.push(`正確處方：${answer.genericName} · ${answer.strength} · ${formLabel(answer.dosageFormId)}`);
+    }
+    if (detail.kind === 'otc') {
+      lines.push(`已涵蓋：${display(detail.covered)}`, `尚缺：${display(detail.missing)}`,
+        `安全違規：${detail.ineligible.map(({ medicineId, reasons }) =>
+          `${medicine(medicineId)}（${reasons.map((reason) => safetyReason[reason]).join('、')}）`).join('、') || '無'}`,
+        `冗餘品項：${detail.redundantMedicines}`);
+    }
+    if (detail.kind === 'prescription') {
+      lines.push(detail.mismatches.length ? '不符欄位：' + detail.mismatches.map((key) => rxField[key]).join('、') : '處方三欄完全符合。');
+    }
+    if (detail.kind === 'unavailable') lines.push(detail.feasibility === 'unsolvable' ? '正確判斷無法供應。' : '庫存有完整解，本次無法供應判斷不正確。');
+    if (feedback) {
+      lines.push(feedback.supply.status === 'solvable' ? '藥局供應能力：可完整供應。' : '藥局供應能力：無完整可行解。');
+      if (question.kind === 'otc') {
+        const eligible = [...stock.values()].filter((item) => checkSafety(question, item).status === 'eligible');
+        const lacking = question.requiredIndicationIds.filter((id) => !eligible.some((item) => item.indicationIds?.includes(id)));
+        if (detail.kind === 'unavailable') lines.push(`作答尚缺：${display(feedback.learning.missingIndicationIds)}`);
+        if (lacking.length) lines.push(`可選合格庫存缺口：${display(lacking)}`);
+        else if (feedback.supply.status === 'unsolvable') lines.push('合格庫存的標籤聯集完整，但品項上限內無法完整供應。');
+      }
+    }
+    lines.push(`教師解析：${question.explanation}`);
+    return { id: question.id, title: `第 ${index + 1} 題｜${question.title}`, lines };
+  });
+  return { summary, items, score: formatScore(totals.percentage), count: totals.questions,
+    studentName: run.mode === 'teacher' ? run.session.studentName : undefined };
+}
+
+type Report = ReturnType<typeof operationReport>;
+type ReviewItem = Report['items'][number];
+
+export function OperationReview({ item }: { item: ReviewItem }) {
+  return <article className="operation-review">
+    <h3>{item.title}</h3>
+    {item.lines.map((line, index) => <p key={index}>{line}</p>)}
+  </article>;
+}
+
+const cardTitle = 'My Pharmacy v25｜測試用 DEMO';
+const caution = '工程測試版本，教材及藥品安全資料尚未經教師臨床審核，不可作為實際用藥建議。';
+
+async function exportPng(report: Report, date: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1800;
+  canvas.height = 720;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas 2D unavailable');
+  context.scale(2, 2);
+  context.fillStyle = '#f0f8ef';
+  context.fillRect(0, 0, 900, 360);
+  context.fillStyle = '#173c30';
+  context.font = '700 32px sans-serif';
+  context.fillText(cardTitle, 42, 58);
+  context.font = '400 25px sans-serif';
+  context.fillText(report.studentName ? `${report.studentName} 藥師` : '藥師', 42, 112, 810);
+  context.font = '700 66px sans-serif';
+  context.fillText(`${report.score} 分`, 42, 200);
+  context.font = '400 25px sans-serif';
+  context.fillText(`完成 ${report.count} 題 · ${date}`, 42, 252, 810);
+  context.font = '400 18px sans-serif';
+  context.fillText(caution, 42, 317, 810);
+  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
+    (value) => value ? resolve(value) : reject(new Error('PNG encoding failed')), 'image/png',
+  ));
+  download(blob, 'My-Pharmacy-成績卡.png');
+}
+
+export function OperationResults({ report }: { report: Report }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const reopen = useRef<HTMLButtonElement>(null);
+  const [details, setDetails] = useState(false);
+  const [error, setError] = useState('');
+  const [date] = useState(() => new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium' }).format(new Date()));
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  function close() {
+    dialog.current?.close();
+    reopen.current?.focus();
+  }
+
+  return <section>
+    <button ref={reopen} onClick={() => dialog.current?.showModal()}>開啟營業成果</button>
+    <dialog ref={dialog} className="medicine-label result-modal" aria-labelledby="result-title"
+      onCancel={(event) => { event.preventDefault(); close(); }}>
+      <h1 id="result-title">{report.studentName ? `${report.studentName}藥師，辛苦了！` : '藥師，辛苦了！'}</h1>
+      {details ? <div className="operation-summary">
+        {report.summary.map((line, index) => <p key={index}>{line}</p>)}
+        {report.items.map((item) => <OperationReview key={item.id} item={item} />)}
+      </div> : <>
+        <p>你這次的營業成績是……</p>
+        <p className="result-score">{report.score} 分！</p>
+        <p>完成 {report.count} 題</p>
+        <p>每次練習都能讓下一次服務更熟練。</p>
+      </>}
+      <div className="actions">
+        <button onClick={() => setDetails(!details)}>{details ? '返回成績卡' : '查看詳細解析'}</button>
+        <button className="primary" onClick={async () => {
+          setError('');
+          try { await exportPng(report, date); }
+          catch { setError('無法產生成績 PNG，請重試。'); }
+        }}>下載成績卡</button>
+        <button onClick={close}>關閉</button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </dialog>
+  </section>;
+}

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 2,
+  "codes": {
+    "DEMO31": {
+      "active": true,
+      "manifest": "versions/demo-teacher-v1.json"
+    }
+  }
+}

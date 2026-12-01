@@ -1,0 +1,185 @@
+{
+  "edition": {
+    "schemaVersion": 2.0,
+    "rulesVersion": "phase2a-1",
+    "cases": [
+      {
+        "id": "OTC_DEMO_01",
+        "kind": "otc",
+        "title": "DEMO用:今天感冒了",
+        "prompt": "TMU同學今天覺得自己好像感冒了，一直咳嗽、頭也很痛，想要買感冒藥",
+        "explanation": "尚未經教師臨床審核，不可作為實際用藥建議\n選擇可以治療「頭痛」、「咳嗽」的藥品",
+        "targetSeconds": 60.0,
+        "allowPersonalPractice": true,
+        "requiredIndicationIds": [
+          "HEAD_ACHE",
+          "COUGH"
+        ],
+        "allergyDrugClassIds": [],
+        "pregnancy": "no",
+        "maxDistinctMedicines": 2.0
+      },
+      {
+        "id": "RX_DEMO_01",
+        "kind": "prescription",
+        "title": "DEMO:王先生得糖尿病",
+        "prompt": "Metformin 500mg TID",
+        "explanation": "尚未經教師臨床審核，不可作為實際用藥建議\n拿到正確的藥",
+        "targetSeconds": 60.0,
+        "allowPersonalPractice": true,
+        "answerMedicineId": "A10BA02"
+      }
+    ],
+    "taxonomy": {
+      "taxonomyVersion": "demo_taxonomy_v1",
+      "indications": [
+        {
+          "id": "HEAD_ACHE",
+          "label": "頭痛"
+        },
+        {
+          "id": "COUGH",
+          "label": "咳嗽"
+        },
+        {
+          "id": "GI_upset",
+          "label": "腸胃不適"
+        },
+        {
+          "id": "T2DM",
+          "label": "第二型糖尿病"
+        }
+      ],
+      "drugClasses": [
+        {
+          "id": "CLS_BASIC",
+          "label": "BASIC"
+        }
+      ]
+    },
+    "version": "demo-teacher-v1",
+    "pharmacy": {
+      "source": "teacher",
+      "layoutVersion": "c05",
+      "medicines": [
+        {
+          "id": "A10BA02",
+          "genericName": "Metformin",
+          "strength": "500mg",
+          "dosageFormId": "tablet",
+          "drugClassId": "CLS_BASIC",
+          "pregnancyStatus": "allowed",
+          "indicationIds": [
+            "T2DM"
+          ]
+        },
+        {
+          "id": "N02BE01",
+          "genericName": "Acetaminophen",
+          "strength": "500mg",
+          "dosageFormId": "tablet",
+          "drugClassId": "CLS_BASIC",
+          "pregnancyStatus": "allowed",
+          "indicationIds": [
+            "HEAD_ACHE"
+          ]
+        },
+        {
+          "id": "R05DA09",
+          "genericName": "Dextromethorphan",
+          "strength": "15 mg",
+          "dosageFormId": "tablet",
+          "drugClassId": "CLS_BASIC",
+          "pregnancyStatus": "allowed",
+          "indicationIds": [
+            "COUGH"
+          ]
+        },
+        {
+          "id": "COMB_01",
+          "genericName": "感冒靈",
+          "strength": "500mg",
+          "dosageFormId": "tablet",
+          "drugClassId": "CLS_BASIC",
+          "pregnancyStatus": "allowed",
+          "indicationIds": [
+            "HEAD_ACHE",
+            "COUGH"
+          ]
+        },
+        {
+          "id": "A02AC01",
+          "genericName": "Calcium carbonate",
+          "strength": "500mg",
+          "dosageFormId": "tablet",
+          "drugClassId": "CLS_BASIC",
+          "pregnancyStatus": "allowed",
+          "indicationIds": [
+            "GI_upset"
+          ]
+        }
+      ],
+      "racks": [
+        {
+          "rackId": "RX-01",
+          "placements": [
+            {
+              "slotIndex": 0.0,
+              "medicineId": "A10BA02",
+              "selectable": true
+            }
+          ]
+        },
+        {
+          "rackId": "OTC-01",
+          "placements": [
+            {
+              "slotIndex": 1.0,
+              "medicineId": "N02BE01",
+              "selectable": true
+            },
+            {
+              "slotIndex": 2.0,
+              "medicineId": "R05DA09",
+              "selectable": true
+            }
+          ]
+        },
+        {
+          "rackId": "OTC-02",
+          "placements": [
+            {
+              "slotIndex": 0.0,
+              "medicineId": "COMB_01",
+              "selectable": true
+            }
+          ]
+        },
+        {
+          "rackId": "OTC-04",
+          "placements": [
+            {
+              "slotIndex": 1.0,
+              "medicineId": "A02AC01",
+              "selectable": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "schedule": {
+    "kind": "fixed",
+    "caseIds": [
+      "OTC_DEMO_01",
+      "RX_DEMO_01"
+    ]
+  },
+  "review": {
+    "taxonomyVersion": "demo_taxonomy_v1",
+    "approvedCaseIds": [
+      "OTC_DEMO_01",
+      "RX_DEMO_01"
+    ]
+  }
+}

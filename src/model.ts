@@ -191,8 +191,8 @@ export const positions = [
   { id: 'RX-01', zone: 'RX', x: 3.2, z: 6.55, degrees: 180 },
   { id: 'RX-02', zone: 'RX', x: 5.6, z: 6.55, degrees: 180 },
 ] as const;
-export type Position = (typeof positions)[number];
-export type RackId = Position['id'];
+export type RackId = (typeof positions)[number]['id'] | 'RX-03';
+export type Position = { id: RackId; zone: Zone; x: number; z: number; degrees: number };
 
 export const shelf = {
   width: 1.2,
@@ -227,18 +227,21 @@ export interface Rack {
   items: Record<number, string>;
 }
 export interface Game {
+  layout?: 'legacy' | 'c05';
   catalog: Medicine[];
   racks: Rack[];
 }
 export const emptyRack = (id: RackId): Rack => ({ id, name: '', items: {} });
 export const initialGame = (): Game => ({
+  layout: 'c05',
   catalog: [],
   racks: [emptyRack('OTC-01'), emptyRack('OTC-02')],
 });
 
 export function addRack(game: Game, id: RackId): Game {
   if (
-    !positions.some((position) => position.id === id) ||
+    (!positions.some((position) => position.id === id) &&
+      !(game.layout === 'c05' && id === 'RX-03')) ||
     game.racks.some((rack) => rack.id === id)
   )
     return game;
@@ -291,6 +294,7 @@ export function place(
 }
 export function removeMedicine(game: Game, id: string): Game {
   return {
+    ...game,
     catalog: game.catalog.filter((m) => m.id !== id),
     racks: game.racks.map((rack) => ({
       ...rack,
@@ -310,9 +314,11 @@ export function placementNotice(
 }
 
 export function snapshot(game: Game): Game {
-  const ids = new Set(game.racks.flatMap((rack) => Object.values(rack.items)));
+  const { racks } = game;
+  const ids = new Set(racks.flatMap((rack) => Object.values(rack.items)));
   return {
-    racks: game.racks,
+    ...(game.layout === 'c05' ? { layout: 'c05' as const } : {}),
+    racks,
     catalog: game.catalog
       .filter((m) => ids.has(m.id))
       .map((m) => ({
