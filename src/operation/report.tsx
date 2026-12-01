@@ -32,7 +32,7 @@ export function operationReport(run: OperationRun) {
   const planned = personal ? run.session.plan.planned.otc + run.session.plan.planned.prescription : cases.length;
   const diagnostics = personal ? run.session.plan.diagnostics.length : 0;
   const summary = [
-    '工程測試版本，教材及藥品安全資料尚未經教師臨床審核，不可作為實際用藥建議。',
+    '教學模擬用途，非實際用藥建議。',
     personal ? '個人藥局營業體驗 · 學習與供應能力' : '教師指定藥局評量 · 成績',
     `案例來源版本：${version}`,
     ...(run.mode === 'teacher' ? [`學生姓名：${run.session.studentName}`] : []),
@@ -97,7 +97,7 @@ export function OperationReview({ item }: { item: ReviewItem }) {
 }
 
 const cardTitle = 'My Pharmacy v25｜測試用 DEMO';
-const caution = '工程測試版本，教材及藥品安全資料尚未經教師臨床審核，不可作為實際用藥建議。';
+const caution = '教學模擬用途，非實際用藥建議。';
 
 async function exportPng(report: Report, date: string) {
   const canvas = document.createElement('canvas');

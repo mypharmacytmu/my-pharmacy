@@ -5,7 +5,7 @@ import { select3DSlot } from './shelf-interaction';
 import { formLabel } from '../src/model';
 import type { TeacherPublication } from '../src/simulation/teacher-publication';
 
-const warning = '尚未經教師臨床審核，不可作為實際用藥建議';
+const warning = '教學模擬用途，非實際用藥建議。';
 const capture = (page: Page, name: string) =>
   page.screenshot({ path: test.info().outputPath(`manual-${name}.png`) });
 
