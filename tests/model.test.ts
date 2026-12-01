@@ -33,6 +33,7 @@ const tablet = {
 describe('個人藥品與固定模型', () => {
   it('初始空目錄及兩座空 OTC 架', () =>
     expect(initialGame()).toEqual({
+      layout: 'c05',
       catalog: [],
       racks: [
         { id: 'OTC-01', name: '', items: {} },

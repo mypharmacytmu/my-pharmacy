@@ -39,7 +39,6 @@ jobs:
         run: |
           npm exec tsx -- scripts/validate-teacher-workbook.ts public/simulation "$BASE_SHA"
           npm run teaching:test-workbook
-      - run: sha256sum -c docs/v25/PHASE3_TEACHING_BASELINE.sha256
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium

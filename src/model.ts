@@ -294,6 +294,7 @@ export function place(
 }
 export function removeMedicine(game: Game, id: string): Game {
   return {
+    ...game,
     catalog: game.catalog.filter((m) => m.id !== id),
     racks: game.racks.map((rack) => ({
       ...rack,
