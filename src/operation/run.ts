@@ -80,7 +80,7 @@ export function selectableSlot(snapshot: PharmacySnapshot, rackId: RackId, slotI
 export function addDraftMedicine(draft: StudentAnswer | null, id: string, question: SimulationCase): StudentAnswer {
   const ids = draft?.kind === 'medicines' ? draft.medicineIds : [];
   if (ids.includes(id)) return { kind: 'medicines', medicineIds: ids };
-  return { kind: 'medicines', medicineIds: question.kind === 'prescription' ? [id] : [...ids, id] };
+  return { kind: 'medicines', medicineIds: question.kind === 'prescription' && !question.answerMedicineIds ? [id] : [...ids, id] };
 }
 
 /** Wall time advances during sleep. Backward adjustments hold the high-water mark until it catches up. */

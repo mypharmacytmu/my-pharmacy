@@ -429,3 +429,63 @@ test('teacher dialogue and requirements remain readable when WebGL cannot start'
   await startService(page);
   await expect(page.getByText(edition.cases[0].prompt, { exact: true })).toBeVisible();
 });
+
+test('new RX edition accepts a full medicine bag and reports it in the results and PNG', async ({ page }) => {
+  const edition = await openDemo(page);
+  const original: TeacherPublication = JSON.parse(await readFile('public/simulation/versions/demo-teacher-v1.json', 'utf8'));
+  const version = 'rx-browser-fixture';
+  const manifest = `versions/${version}.json`;
+  await page.route('**/simulation/index.json', async (route) => {
+    const response = await route.fetch();
+    const index = await response.json();
+    await route.fulfill({ json: { ...index, codes: { ...index.codes, RX2501: { active: true, manifest } } } });
+  });
+  await page.route(`**/simulation/${manifest}`, (route) => route.fulfill({
+    json: {
+      ...original,
+      edition: {
+        ...edition, version, rulesVersion: 'phase2a-2',
+        cases: edition.cases.map((question) => {
+          if (question.kind === 'otc') return question;
+          const { answerMedicineId, ...fields } = question;
+          return { ...fields, answerMedicineIds: [answerMedicineId, 'COMB_01'] };
+        }),
+      },
+    },
+  }));
+  await page.getByRole('button', { name: '教師指定藥局' }).click();
+  await page.getByLabel('教師代碼').fill('RX2501');
+  await page.getByRole('button', { name: '載入教師藥局' }).click();
+  await page.getByLabel('學生姓名').fill('全對制驗收');
+  await page.getByRole('button', { name: '開始評量' }).click();
+  await startService(page);
+  await pick(page, 'OTC-02', 0);
+  await submit(page);
+  await page.getByRole('button', { name: '接待下一位' }).click();
+  await startService(page);
+  await expect(page.getByText(/品項上限 5 ·/)).toBeVisible();
+
+  const bag = page.getByRole('list', { name: '已選品項' }).getByRole('listitem');
+  const overview = () => page.getByRole('button', { name: '返回藥局總覽' }).click();
+  await pick(page, 'OTC-02', 0);
+  await select3DSlot(page, 0);
+  await page.getByRole('dialog', { name: '藥品標籤' }).getByRole('button', { name: '確定選擇' }).click();
+  await expect(bag).toHaveCount(1);
+  await overview();
+  await pick(page, 'RX-01', 0);
+  await expect(bag).toHaveCount(2);
+  await overview();
+  await pick(page, 'OTC-04', 1);
+  await expect(bag).toHaveCount(3);
+  await page.getByRole('button', { name: '移除 Calcium carbonate' }).click();
+  await expect(bag).toHaveCount(2);
+  await submit(page);
+  await expectResults(page);
+  const modal = page.getByRole('dialog');
+  await expect(modal.getByText('處方完全正確。')).toBeVisible();
+  await expect(modal.getByText(/正確選取：.*Metformin.*感冒靈|正確選取：.*感冒靈.*Metformin/)).toBeVisible();
+  await expect(modal.getByText('未選到的必要藥品：無')).toBeVisible();
+  await expect(modal.getByText('額外選取的藥品：無')).toBeVisible();
+  const drawn = await page.evaluate(() => (window as unknown as { demoPngLines: string[] }).demoPngLines);
+  expect(drawn).toContain('RX 全對 1／1 題');
+});

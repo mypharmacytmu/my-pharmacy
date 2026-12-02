@@ -287,3 +287,19 @@ test('RX detached answer reference remains unselectable even when its generated 
   expect(scoreAnswer(question, plan.snapshot, selected(collision.id), 60)).toMatchObject({ accuracy: 100 });
   expect(scoreAnswer(question, plan.snapshot, selected('practice-target-reviewed-b-1'), 60)).toMatchObject({ reason: 'not_available' });
 });
+
+test('personal RX binds every required medicine and distinguishes complete stock from a shortage', () => {
+  const question: PrescriptionCase = {
+    ...base, id: rx.id, kind: 'prescription', answerMedicineIds: ['reviewed-a', 'reviewed-b'],
+  };
+  const strictSource = { ...source, rulesVersion: 'phase2a-2', cases: [question] } as const;
+  const settings = { ...config, approvedCaseIds: [rx.id], targetCounts: { otc: 0, prescription: 1 } };
+  const full = ready(planPersonalPractice(stocked, strictSource, settings, mappings));
+  const partial = ready(planPersonalPractice({ ...stocked, racks: [stocked.racks[0]] }, strictSource, settings, mappings));
+  expect(full.cases[0].feasibility).toEqual({ status: 'solvable', minimumMedicines: 2 });
+  expect(partial.cases[0].feasibility.status).toBe('unsolvable');
+  expect(scoreAnswer(full.cases[0].question, full.snapshot, selected(studentA.id, studentB.id), 1))
+    .toMatchObject({ score: 100 });
+  expect(scoreAnswer(partial.cases[0].question, partial.snapshot, unavailable, 1))
+    .toMatchObject({ score: 100 });
+});

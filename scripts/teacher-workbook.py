@@ -120,7 +120,7 @@ def integer_rule(sheet, column, minimum, maximum):
 
 
 def template(file, native_fields):
-    personal, teacher, code = current()
+    personal, teacher, _ = current()
     source = personal["source"]
     config = personal["config"]
     edition = teacher["edition"]
@@ -151,23 +151,26 @@ def template(file, native_fields):
                 continue
             sheet.conditional_formatting.add(f"{col}2:{col}{LIMIT}", FormulaRule(
                 formula=[f'AND($A2<>"",{col}2="")'], fill=PatternFill("solid", fgColor="FFE1D0")))
+    cases["M1"].comment = Comment(
+        "RX 必填：填寫第 02 表藥品 ID，例如 MED001 或 MED001;MED002;MED003。"
+        "使用半形分號，可留分隔空白，勿重複、留空項或加結尾分號。OTC 請留白。", "My Pharmacy")
     for question in source["cases"]:
         otc = question["kind"] == "otc"
         cases.append([question["id"], "OTC" if otc else "RX", None, None, question["prompt"],
                       question["explanation"], question["targetSeconds"], "是" if question["allowPersonalPractice"] else "否",
                       ";".join(question.get("requiredIndicationIds", [])), ";".join(question.get("allergyDrugClassIds", [])),
                       next((label for label, value in PREGNANCY.items() if question.get("pregnancy") == value), None),
-                      question.get("maxDistinctMedicines"), question.get("answerMedicineId"), "DEMO", question["title"]])
+                      question.get("maxDistinctMedicines"), ";".join(question["answerMedicineIds"]) if "answerMedicineIds" in question else question.get("answerMedicineId"), "DEMO", question["title"]])
     for item in source["medicines"]:
         medicines.append([item["id"], item["genericName"], None, item["strength"], item["dosageFormId"],
                           item.get("drugClassId"), (";".join(item["indicationIds"]) or "無") if "indicationIds" in item else None,
                           item.get("pregnancyStatus"), None, "DEMO"])
     for rack in edition["pharmacy"]["racks"]:
         for placement in rack["placements"]:
-            racks.append([edition["version"], rack["rackId"], placement["slotIndex"] + 1,
+            racks.append(["rx-multiple-teacher-v1", rack["rackId"], placement["slotIndex"] + 1,
                           placement["medicineId"], "是" if placement["selectable"] else "否"])
-    values = ["My Pharmacy v25 DEMO", edition["version"], config["version"], source["version"],
-              config["targetCounts"]["otc"], config["targetCounts"]["prescription"], code, STATUS]
+    values = ["My Pharmacy v25 RX 範例", "rx-multiple-teacher-v1", "rx-multiple-practice-v1", "rx-multiple-source-v1",
+              config["targetCounts"]["otc"], config["targetCounts"]["prescription"], "RX2501", STATUS]
     for row, (label, value) in enumerate(zip(SETTINGS, values), 2):
         course.cell(row, 1, label)
         course.cell(row, 2, value)
@@ -178,7 +181,7 @@ def template(file, native_fields):
     course["G1"] = "填寫說明"
     for row, instruction in enumerate([
       "必填：案例編號、題型、prompt、解析、目標秒數、開放、審核及標題。",
-      "OTC 必填需求、懷孕與種類上限；過敏可空。RX 只填正確藥品。",
+      "OTC 必填需求、懷孕與種類上限；過敏可空。RX 在 M 欄以半形分號填寫一個或多個正確藥品 ID。",
       "稱呼及對話均可略過，但若填寫，請兩欄都填。對話不是正式 prompt。",
       "課程 D/E 欄以數字排序，空白表示不納入。第 1 格對應 JSON slotIndex 0。",
       "多個標籤用半形分號分隔；ID 不可含分號，不支援跳脫。已確認無標籤輸入「無」。",
@@ -215,7 +218,7 @@ def template(file, native_fields):
     book.defined_names.add(DefinedName("MedicineIDs", attr_text=f"'{medicines.title}'!$A$2:$A${LIMIT}"))
     book.defined_names.add(DefinedName("CaseIDs", attr_text=f"'{cases.title}'!$A$2:$A${LIMIT}"))
     for sheet, col, options in [(cases, "B", ["OTC", "RX"]), (cases, "H", list(YESNO)),
-                                (cases, "K", list(PREGNANCY)), (cases, "M", "MedicineIDs"),
+                                (cases, "K", list(PREGNANCY)),
                                 (cases, "N", STATUS_CHOICES), (medicines, "E", "FormIDs"),
                                 (medicines, "F", "ClassIDs"), (medicines, "H", SAFETY),
                                 (medicines, "J", STATUS_CHOICES), (racks, "B", native_fields["racks"]),
@@ -300,7 +303,13 @@ def convert(workbook, output, native_fields):
                             maxDistinctMedicines=number(cap, cn, i, "OTC 最大種類數"))
         else:
             require(all(value is None for value in (needs, allergies, pregnancy, cap)), cn, i, "OTC 欄位", "RX 案例不使用 OTC 欄位", "清空 OTC 欄位")
-            question["answerMedicineId"] = select(rx, medicines, cn, i, "RX 正確藥品")
+            field = "RX 正確藥品"
+            answers = [item.strip() for item in text(rx, cn, i, field).split(";")]
+            require(all(answers), cn, i, field, "藥品 ID 不可有空項或結尾分號", "使用半形分號分隔藥品 ID")
+            require(len(answers) == len(set(answers)), cn, i, field, "藥品 ID 重複", "每個藥品 ID 只填一次")
+            for answer in answers:
+                require(answer in medicines, cn, i, field, f"找不到藥品 ID：{answer}", "使用第 02 表的藥品 ID")
+            question["answerMedicineIds"] = answers
         if patient is not None or speech is not None:
             dialogues[key] = dict(name=text(patient, cn, i, "病患稱呼"), speech=text(speech, cn, i, "病患對話"))
         cases[key] = question
@@ -337,7 +346,7 @@ def convert(workbook, output, native_fields):
     require(t_ids, sn, 2, "教師順序", "沒有教師案例", "為至少一題設定教師順序")
     require(p_ids and all(sum(cases[key]["kind"] == kind for key in p_ids) == count for kind, count in counts.items()),
             sn, 6, "個人題數", "題數與個人順序納入的 OTC／RX 數目不符", "核對兩類題數及個人順序")
-    base = dict(schemaVersion=2, rulesVersion="phase2a-1", taxonomy=taxonomy)
+    base = dict(schemaVersion=2, rulesVersion="phase2a-2", taxonomy=taxonomy)
     medicine_values = list(medicines.values())
     manifest = f"versions/{teacher_version}.json"
     selected = set(p_ids + t_ids)
@@ -384,7 +393,9 @@ def convert(workbook, output, native_fields):
                 issue_at = (mn, med_rows.get(item, 2), "藥品／安全資料")
             else:
                 issue_at = (sn, 2, "課程資料")
-            require(False, *issue_at, f"{failure['reason']}（{failure.get('path', '驗證器')}）", "核對現有驗證規則、案例與有貨解")
+            ids = "、".join(failure.get("medicineIds") or [])
+            context = (f"案例 {key}：" if key else "") + (f"藥品 {ids}：" if ids else "")
+            require(False, *issue_at, f"{context}{failure['reason']}（{failure.get('path', '驗證器')}）", "核對現有驗證規則、案例與有貨解")
         write(Path(temporary) / "conversion-report.json", report)
         output.mkdir(parents=True, exist_ok=False)
         for child in Path(temporary).iterdir():

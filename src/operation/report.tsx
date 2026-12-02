@@ -1,3 +1,4 @@
+import { prescriptionAnswerIds } from '../simulation/model';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { formLabel } from '../model';
 import { download } from '../download';
@@ -56,8 +57,11 @@ export function operationReport(run: OperationRun) {
       const classes = question.allergyDrugClassIds.map((id) => taxonomy.drugClasses.find((item) => item.id === id)?.label ?? id);
       lines.push(`安全條件：過敏分類 ${classes.join('、') || '未指定'} · 懷孕 ${{ yes: '是', no: '否', unknown: '未知' }[question.pregnancy]}`);
     } else {
-      const answer = snapshot.medicines.find((item) => item.id === question.answerMedicineId);
-      if (answer) lines.push(`正確處方：${answer.genericName} · ${answer.strength} · ${formLabel(answer.dosageFormId)}`);
+      const required = prescriptionAnswerIds(question).map((id) => {
+        const item = snapshot.medicines.find((entry) => entry.id === id);
+        return item ? `${item.genericName} · ${item.strength} · ${formLabel(item.dosageFormId)}` : id;
+      });
+      lines.push(`正確處方：${required.join('、')}`);
     }
     if (detail.kind === 'otc') {
       lines.push(`已涵蓋：${display(detail.covered)}`, `尚缺：${display(detail.missing)}`,
@@ -67,6 +71,16 @@ export function operationReport(run: OperationRun) {
     }
     if (detail.kind === 'prescription') {
       lines.push(detail.mismatches.length ? '不符欄位：' + detail.mismatches.map((key) => rxField[key]).join('、') : '處方三欄完全符合。');
+    }
+    if (detail.kind === 'prescription_set') {
+      const list = (ids: readonly string[]) => ids.map((id) => {
+        const item = snapshot.medicines.find((entry) => entry.id === id);
+        return item ? `${item.genericName} · ${item.strength} · ${formLabel(item.dosageFormId)}` : id;
+      }).join('、') || '無';
+      lines.push(scoring.accuracy === 100 ? '處方完全正確。' : '處方未完全正確。',
+        `正確選取：${list(detail.matchedMedicineIds)}`,
+        `未選到的必要藥品：${list(detail.missingMedicineIds)}`,
+        `額外選取的藥品：${list(detail.extraMedicineIds)}`);
     }
     if (detail.kind === 'unavailable') lines.push(detail.feasibility === 'unsolvable' ? '正確判斷無法供應。' : '庫存有完整解，本次無法供應判斷不正確。');
     if (feedback) {
@@ -82,7 +96,11 @@ export function operationReport(run: OperationRun) {
     lines.push(`教師解析：${question.explanation}`);
     return { id: question.id, title: `第 ${index + 1} 題｜${question.title}`, lines };
   });
-  return { summary, items, score: formatScore(totals.percentage), count: totals.questions,
+  const strictRx = attempts.filter(({ question }) => question.kind === 'prescription' && question.answerMedicineIds);
+  const rxSummary = strictRx.length
+    ? `RX 全對 ${strictRx.filter(({ scoring }) => scoring.accuracy === 100).length}／${strictRx.length} 題`
+    : undefined;
+  return { summary, items, rxSummary, score: formatScore(totals.percentage), count: totals.questions,
     studentName: run.mode === 'teacher' ? run.session.studentName : undefined };
 }
 
@@ -117,6 +135,7 @@ async function exportPng(report: Report, date: string) {
   context.fillText(`${report.score} 分`, 42, 200);
   context.font = '400 25px sans-serif';
   context.fillText(`完成 ${report.count} 題 · ${date}`, 42, 252, 810);
+  if (report.rxSummary) context.fillText(report.rxSummary, 42, 282, 810);
   context.font = '400 18px sans-serif';
   context.fillText(caution, 42, 317, 810);
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(

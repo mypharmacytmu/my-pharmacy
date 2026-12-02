@@ -93,13 +93,14 @@ function validateEdition(value: unknown, manifest?: string): SimulationEdition {
     const index = /^\$\.cases\[(\d+)\]/.exec(error.path)?.[1];
     const medicineIndex = /^\$\.pharmacy\.medicines\[(\d+)\]/.exec(error.path)?.[1];
     const raw = value as {
-      cases?: readonly { id?: unknown; answerMedicineId?: unknown; kind?: unknown }[];
+      cases?: readonly { id?: unknown; answerMedicineId?: unknown; answerMedicineIds?: unknown; kind?: unknown }[];
       pharmacy?: { medicines?: readonly { id?: unknown }[] };
     } | null;
     const rawCases = Array.isArray(raw?.cases) ? raw.cases : [];
     const medicineId = medicineIndex === undefined ? undefined : raw?.pharmacy?.medicines?.[Number(medicineIndex)]?.id;
     const affected = typeof medicineId === 'string'
-      ? rawCases.find((question) => question?.kind === 'prescription' && question.answerMedicineId === medicineId)
+      ? rawCases.find((question) => question?.kind === 'prescription' && (question.answerMedicineId === medicineId ||
+        (Array.isArray(question.answerMedicineIds) && question.answerMedicineIds.includes(medicineId))))
       : undefined;
     const id = index !== undefined ? rawCases[Number(index)]?.id : affected?.id;
     throw new SimulationValidationError('$.edition' + error.path.slice(1), error.code, error.reason, {
