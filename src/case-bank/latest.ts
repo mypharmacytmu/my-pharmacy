@@ -38,7 +38,8 @@ export function applyCaseUpdate(bank: Bank, row: Revision, previous?: Revision) 
 }
 
 export function caseEnabled(bank: Bank, revision: Revision) {
-  return (bank.caseStatus?.[revision.caseId] ?? revision.status) === 'active';
+  return (bank.caseStatus && Object.hasOwn(bank.caseStatus, revision.caseId)
+    ? bank.caseStatus[revision.caseId] : revision.status) === 'active';
 }
 
 /** Preserve unresolvable legacy values and duplicates so the editor can repair them. */

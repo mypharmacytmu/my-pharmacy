@@ -52,6 +52,16 @@ b.save(sys.argv[3])
   await rx.getByRole('button', { name: '歷史版本' }).click();
   await expect(rx.locator('details')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('phase2-cases.png') });
+  await page.getByRole('button', { name: '新增案例' }).click();
+  await page.getByLabel('案例 ID').fill('WEB_OTC_CASE');
+  await page.getByLabel('案例標題').fill('驗收 OTC 題');
+  await page.getByLabel('題目／處方內容').fill('OTC 驗收題目');
+  await page.getByLabel('教師解析').fill('OTC 驗收解析');
+  await page.getByLabel('OTC 需求 ID', { exact: false }).fill('HEAD_ACHE');
+  await page.getByLabel('OTC 過敏分類 ID', { exact: false }).fill('CLS_BASIC');
+  await page.getByLabel('我已完成本修訂的教師審核').check();
+  await page.getByRole('button', { name: '儲存案例' }).click();
+  await expect(page.getByText('驗收 OTC 題', { exact: true })).toBeVisible();
 
   await nav.getByRole('link', { name: '評量管理與組卷' }).click();
   await page.getByLabel('評量名稱').fill('多藥品處方評量');
@@ -90,6 +100,24 @@ b.save(sys.argv[3])
   await (await assessmentDownload).saveAs(assessment);
   const assessmentZip = unzipSync(await readFile(assessment));
   expect(JSON.parse(strFromU8(assessmentZip['index-proposal.json'])).code).toBe('RX2501');
+
+  await page.getByRole('button', { name: '新增空白評量' }).click();
+  await page.getByLabel('評量名稱').fill('OTC 配置驗收');
+  await page.getByLabel('教師代碼').fill('OT2501');
+  await page.getByLabel(/PHASE2_OTC/).check();
+  await page.getByLabel(/WEB_OTC_CASE/).check();
+  await page.locator('ol li').last().getByRole('button', { name: '上移' }).click();
+  await expect(page.locator('ol li').first()).toContainText('驗收 OTC 題');
+  await page.getByRole('combobox', { name: '藥品', exact: true }).selectOption('COMB_01');
+  await page.getByRole('button', { name: '加入格位' }).click();
+  await page.getByRole('button', { name: '儲存評量草稿' }).click();
+  await expect(page.getByText('評量草稿已儲存。')).toBeVisible();
+  await page.getByRole('button', { name: '檢查評量' }).click();
+  await expect(page.getByText(/可作答 1 題 · 無法作答 1 題/)).toBeVisible();
+  await expect(page.getByText(/WEB_OTC_CASE 缺少完整可選作答組合/)).toBeVisible();
+  await page.getByRole('button', { name: /RX2501/ }).click();
+  await expect(page.getByText('RX-01 第 2 格 · COMB_01 · 可選')).toBeVisible();
+  await expect(page.getByLabel(/PHASE2_OTC/)).not.toBeChecked();
 
   await nav.getByRole('link', { name: '案例與評量發布' }).click();
   await page.getByLabel(/PHASE2_RX/).check();
