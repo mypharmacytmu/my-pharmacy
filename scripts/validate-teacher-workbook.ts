@@ -40,7 +40,7 @@ if (process.argv[2] === '--fields') {
       for (const [code, { manifest }] of Object.entries(old.codes)) {
         if (index.codes[code]?.manifest !== manifest) throw new Error(`既有教師代碼 ${code} 的版本不可重新指派或移除`);
         const edition = validateTeacherPublication(JSON.parse(previous(manifest).toString()), manifest).edition;
-        for (const path of [manifest, `dialogue/teacher/${edition.version}.json`]) {
+        for (const path of [manifest, `dialogue/teacher/${edition.version}.json`, `case-bank/${edition.version}.json`]) {
           if (priorPaths.has(tracked(path)) && !previous(path).equals(readFileSync(join(root, path)))) {
             throw new Error(`已發布教師檔案不可修改：${path}`);
           }
@@ -48,6 +48,12 @@ if (process.argv[2] === '--fields') {
       }
     }
 
+    for (const trackedPath of priorPaths) {
+      if (!/^public\/simulation\/taxonomies\/(?!index\.json$)[a-z0-9-]+\.json$/.test(trackedPath)) continue;
+      const path = trackedPath.slice('public/simulation/'.length);
+      if (!previous(path).equals(readFileSync(join(root, path))))
+        throw new Error(`已發布分類快照不可修改：${path}`);
+    }
     const personalCaseIds = personal.source.cases.map(({ id }) => id);
     const versions = new Set<string>();
     for (const { manifest } of Object.values(index.codes)) {

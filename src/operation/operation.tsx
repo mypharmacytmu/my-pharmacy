@@ -1,3 +1,4 @@
+import { availableInventory } from '../simulation/engine';
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fallbackDialogue, type DialoguePresentation, type PatientDialogue } from './dialogue';
 import { loadPatientDialogue } from './data';
@@ -140,13 +141,14 @@ function Question({ run, question, dialogue, dispatch }: {
   }
   const draft = run.session.draft;
   const ids = draft?.kind === 'medicines' ? draft.medicineIds : [];
-  const limit = question.kind === 'otc' ? question.maxDistinctMedicines : 1;
   const rack = run.scene.racks.find(({ id }) => id === rackId);
   const snapshot = operationSnapshot(run);
+  const multipleRx = question.kind === 'prescription' && Boolean(question.answerMedicineIds);
+  const limit = question.kind === 'otc' ? question.maxDistinctMedicines : multipleRx ? availableInventory(snapshot).size : 1;
   const pendingId = rack && pendingSlot !== undefined && !locked
     ? selectableSlot(snapshot, rack.id, pendingSlot) : undefined;
   const pendingMedicine = run.scene.catalog.find(({ id }) => id === pendingId);
-  const atLimit = question.kind === 'otc' && Boolean(pendingId && !ids.includes(pendingId) && ids.length >= limit);
+  const atLimit = (question.kind === 'otc' || multipleRx) && Boolean(pendingId && !ids.includes(pendingId) && ids.length >= limit);
   const basket = question.kind === 'otc' ? '購物籃' : '藥袋';
   const taxonomy = mode === 'teacher' ? run.session.publication.edition.taxonomy : run.taxonomy;
   const indication = (id: string) => taxonomy?.indications.find((item) => item.id === id)?.label ?? id;

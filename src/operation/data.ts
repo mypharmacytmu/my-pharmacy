@@ -36,15 +36,26 @@ export function browserTeacherReader(signal?: AbortSignal): TeacherVersionReader
 export function planPersonalResource(game: Game, resource: PersonalPracticeResource) {
   if (!Array.isArray(resource.bindings)) throw new Error('Invalid personal mapping list');
   const approved = new Map<string, string>();
-  const references = new Set(resource.source.medicines.map(({ id }) => id));
+  const references = new Map(resource.source.medicines.map((item) => [item.id, item]));
   for (const { identity: fields, teachingMedicineId } of resource.bindings) {
     if (!fields || ![fields.genericName, fields.strength, fields.dosageFormId]
       .every((field) => typeof field === 'string' && field.trim()) || !references.has(teachingMedicineId)) {
       throw new Error('Invalid personal identity binding');
     }
     const key = identity(fields);
-    if (approved.has(key)) throw new Error('Ambiguous personal identity binding');
-    approved.set(key, teachingMedicineId);
+    const previousId = approved.get(key);
+    if (previousId !== undefined) {
+      const previous = references.get(previousId)!;
+      const candidate = references.get(teachingMedicineId)!;
+      const safety = (item: typeof candidate) => JSON.stringify([
+        item.drugClassId, item.pregnancyStatus, item.indicationIds && [...item.indicationIds].sort(),
+      ]);
+      if (resource.source.rulesVersion !== 'phase2a-2' || identity(previous) !== key ||
+          identity(candidate) !== key || safety(previous) !== safety(candidate)) {
+        throw new Error('Ambiguous personal identity binding');
+      }
+      // Equivalent RX IDs can share a student mapping only when their OTC metadata agrees.
+    } else approved.set(key, teachingMedicineId);
   }
   return planPersonalPractice(game, resource.source, resource.config, {
     sourceVersion: resource.config.sourceVersion,

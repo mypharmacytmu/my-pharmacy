@@ -454,3 +454,59 @@ test('D09 teacher publication checks unscorable selectable alternatives even wit
   };
   expect(validateTeacherEdition(edition(hiddenStock))).toBeDefined();
 });
+
+const multipleRx: PrescriptionCase = {
+  ...common, kind: 'prescription', id: 'rx-multiple', answerMedicineIds: ['rx', 'x'],
+};
+
+test('phase2a-2 RX scores exact sets in any order with three-field aliases', () => {
+  const alias = { ...rx, id: 'alias', genericName: ' FIXTURE Rx ', strength: '7Units' };
+  const stock = snapshot([rx, x, alias, z]);
+  for (const ids of [['alias', 'x'], ['x', 'alias']]) {
+    expect(scoreAnswer(multipleRx, stock, medicinesAnswer(...ids), 69)).toMatchObject({
+      accuracy: 100, speedScore: 17, score: 97,
+      detail: { matchedMedicineIds: ['alias', 'x'], missingMedicineIds: [], extraMedicineIds: [] },
+    });
+  }
+  for (const ids of [['alias'], ['alias', 'x', 'z'], ['alias', 'z'], ['alias', 'x', 'rx']]) {
+    expect(scoreAnswer(multipleRx, stock, medicinesAnswer(...ids), 1))
+      .toMatchObject({ accuracy: 0, speedScore: 0, score: 0 });
+  }
+  expect(scoreAnswer(multipleRx, stock, medicinesAnswer('x', 'z'), 1))
+    .toMatchObject({ detail: { missingMedicineIds: ['rx'], extraMedicineIds: ['z'] } });
+  expect(scoreAnswer(multipleRx, stock, unavailable, 1)).toMatchObject({ score: 0, speedScore: 0 });
+  expect(scoreAnswer(prescription, stock, medicinesAnswer('z'), 1))
+    .toMatchObject({ accuracy: 0, speedScore: 20, score: 20 });
+});
+
+test('equivalent required IDs each consume a different selectable ID', () => {
+  const alias = { ...rx, id: 'alias' };
+  const question = { ...multipleRx, answerMedicineIds: ['rx', 'alias'] };
+  const partial = snapshot([rx, alias], ['rx', 'rx']);
+  expect(evaluateFeasibility(question, partial)).toEqual({ status: 'unsolvable', missingMedicineIds: ['alias'] });
+  expect(scoreAnswer(question, partial, medicinesAnswer('rx', 'rx'), 1))
+    .toMatchObject({ score: 0, detail: { missingMedicineIds: ['alias'] } });
+  expect(scoreAnswer(question, snapshot([rx, alias]), medicinesAnswer('alias', 'rx'), 1)).toMatchObject({ score: 100 });
+  expect(evaluateFeasibility(question, snapshot([rx], ['rx'])))
+    .toEqual({ status: 'indeterminate', medicineIds: ['alias'] });
+});
+
+test('versioned RX validation rejects ambiguous, unknown and unavailable answers', () => {
+  const stock = snapshot([rx, x], ['rx'], 'teacher');
+  const strict = { ...edition(stock, [multipleRx]), rulesVersion: 'phase2a-2' } as const;
+  expect(() => validateTeacherEdition(strict)).toThrow(expect.objectContaining({
+    caseId: multipleRx.id, medicineIds: ['x'], code: 'unsolvable',
+  }));
+  for (const [fields, code] of [
+    [{ answerMedicineId: 'rx' }, 'ambiguous_answer'],
+    [{ answerMedicineIds: ['rx', 'rx'] }, 'duplicate'],
+    [{ answerMedicineIds: [] }, 'type'],
+    [{ answerMedicineIds: ['unknown'] }, 'reference'],
+    [{ addedField: true }, 'unknown_field'],
+  ] as const) {
+    expect(() => validateSimulationEdition({ ...strict, cases: [{ ...multipleRx, ...fields }] }))
+      .toThrow(expect.objectContaining({ code }));
+  }
+  expect(() => validateSimulationEdition({ ...strict, rulesVersion: 'phase2a-1' })).toThrow('answerMedicineIds');
+  expect(() => validateSimulationEdition({ ...strict, cases: [prescription] })).toThrow('answerMedicineId');
+});

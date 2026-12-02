@@ -54,9 +54,13 @@ export interface OtcCase extends CaseBase {
   readonly maxDistinctMedicines: number;
 }
 
-export interface PrescriptionCase extends CaseBase {
-  readonly kind: 'prescription';
-  readonly answerMedicineId: string;
+export type PrescriptionCase = CaseBase & { readonly kind: 'prescription' } & (
+  | { readonly answerMedicineId: string; readonly answerMedicineIds?: never }
+  | { readonly answerMedicineIds: readonly string[]; readonly answerMedicineId?: never }
+);
+
+export function prescriptionAnswerIds(question: PrescriptionCase): readonly string[] {
+  return question.answerMedicineIds ?? [question.answerMedicineId];
 }
 
 export type SimulationCase = OtcCase | PrescriptionCase;
@@ -64,7 +68,7 @@ export type SimulationCase = OtcCase | PrescriptionCase;
 export interface SimulationEdition {
   readonly schemaVersion: 2;
   readonly version: string;
-  readonly rulesVersion: 'phase2a-1';
+  readonly rulesVersion: 'phase2a-1' | 'phase2a-2';
   readonly taxonomy: TeachingTaxonomy;
   readonly pharmacy: PharmacySnapshot;
   readonly cases: readonly SimulationCase[];
@@ -76,7 +80,7 @@ export type StudentAnswer =
 
 export type FeasibilityResult =
   | { readonly status: 'solvable'; readonly minimumMedicines: number }
-  | { readonly status: 'unsolvable' }
+  | { readonly status: 'unsolvable'; readonly missingMedicineIds?: readonly string[] }
   | { readonly status: 'indeterminate'; readonly medicineIds: readonly string[] };
 
 export type SafetyReason =
@@ -107,6 +111,12 @@ export interface ScoredQuestion {
         readonly redundantMedicines: number;
       }
     | { readonly kind: 'prescription'; readonly mismatches: readonly (keyof PrescriptionIdentity)[] }
+    | {
+        readonly kind: 'prescription_set';
+        readonly matchedMedicineIds: readonly string[];
+        readonly missingMedicineIds: readonly string[];
+        readonly extraMedicineIds: readonly string[];
+      }
     | { readonly kind: 'unavailable'; readonly feasibility: 'solvable' | 'unsolvable' };
 }
 

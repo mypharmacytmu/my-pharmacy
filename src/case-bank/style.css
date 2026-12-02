@@ -1,0 +1,14 @@
+.bank-workspace { max-width: 72rem; margin: auto; padding: 0 0 2rem; }
+.bank-nav { display: grid; grid-template-columns: repeat(auto-fit,minmax(10rem,1fr)); gap: .6rem; margin: 1rem 0 1.5rem; }
+.bank-nav a { display: block; padding: .9rem; border: 1px solid #c1dacd; border-radius: .65rem; color: #1c4938; background: #fff; font-weight: 700; text-decoration: none; }
+.bank-nav a[aria-current="page"] { background: #235c45; color: #fff; }
+.bank-panel, .bank-editor, .bank-preview { margin: 1rem 0; padding: 1rem; min-width: 0; border-radius: .65rem; border: 1px solid #c1dacd; background: #fff; }
+.bank-panel legend { padding: 0 .4rem; font-weight: 700; color: #1c4938; }
+.bank-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: .8rem; margin: .8rem 0; align-items: end; }
+.bank-list { list-style: none; padding: 0; }
+.bank-list > li { border-bottom: 1px solid #d4e4db; padding: .85rem 0; overflow-wrap: anywhere; }
+.bank-list p { margin: .25rem 0 .65rem; }
+.bank-scroll { overflow-x: auto; max-height: 24rem; }
+.bank-scroll table { width: 100%; border-collapse: collapse; text-align: left; }
+.bank-scroll th, .bank-scroll td { border-bottom: 1px solid #d4e4db; padding: .45rem; vertical-align: top; }
+.bank-feedback { padding: .75rem; background: #e5f3e8; border-left: .25rem solid #347a58; }
