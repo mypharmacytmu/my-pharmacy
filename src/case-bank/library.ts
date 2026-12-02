@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import { caseEnabled, latestCases } from './latest';
+import { caseEnabled, latestCases, sameCaseContent } from './latest';
 import { prescriptionAnswerIds, type MedicineReference } from '../simulation/model';
 import { stableId, validateDraftCases, type Bank, type Dictionary, type Revision } from './model';
 import { dictionaryReleaseFiles, fileHash, type ReleaseContext } from './publication';
@@ -130,15 +130,26 @@ export async function packageLibrary(bank: Bank, ids: readonly string[], index: 
     if (!item) throw new Error('找不到案例：' + id);
     const current = Object.hasOwn(index.cases, id) ? index.cases[id] : undefined;
     const active = caseEnabled(bank, item);
+    const published = current && bank.revisions.find((row) => row.caseId === id &&
+      row.revisionId === current.current && row.stage === 'published');
+    if (current && !published) throw new Error('無法核對已發布案例版本：' + id);
     if (item.stage === 'published') {
-      if (!current || current.active === active) continue;
-      operations.push({ id, active }); continue;
+      if (!current || item.revisionId !== current.current)
+        throw new Error('找不到可發布的題庫草稿：' + id);
+      if (current.active === active) throw new Error('案例內容與狀態無變更，已略過：' + id);
+      operations.push({ id, active });
+      continue;
     }
     const dict = context.dictionaries?.get(item.taxonomyVersion) ?? bank.dictionaryDraft?.dictionary;
     if (!dict || dict.version !== item.taxonomyVersion) throw new Error('案例分類版本無法發布：' + id);
     if (!context.dictionaries?.has(dict.version)) dependencies.add(dict.version);
     const revision = { ...item, stage: 'published' as const };
     validateLibraryRevision(revision, dict, catalog);
+    if (published && sameCaseContent(published, item)) {
+      if (current.active === active) throw new Error('案例內容與狀態無變更，已略過：' + id);
+      operations.push({ id, active });
+      continue;
+    }
     const bytes = jsonBytes(revision);
     files[libraryRoot + revisionPath(id, revision.revisionId)] = bytes;
     operations.push({ id, active, revision: { revisionId: revision.revisionId, taxonomyVersion: revision.taxonomyVersion,
@@ -146,7 +157,8 @@ export async function packageLibrary(bank: Bank, ids: readonly string[], index: 
     exported.push(id + '/' + revision.revisionId);
   }
   // Store a new immutable catalogue only when shared medicine content changes.
-  const hasMedicines = JSON.stringify(catalog) !== JSON.stringify(official);
+  const hasMedicines = catalog.medicines.length !== official.medicines.length ||
+    Object.keys(catalog.brands).length !== Object.keys(official.brands).length;
   const catalogVersion = hasMedicines ? 'catalog-' + crypto.randomUUID() : undefined;
   const proposal: LibraryProposal = { schemaVersion: 1, baseSha256: await libraryDigest(index), cases: operations };
   if (catalogVersion) {
