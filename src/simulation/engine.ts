@@ -1,3 +1,4 @@
+import { prescriptionAnswerIds } from './model';
 import type {
   AvailableInventory, FeasibilityResult, MedicineReference, OtcCase,
   PharmacySnapshot, PrescriptionIdentity, QuestionTiming, SafetyReason, SafetyResult,
@@ -38,6 +39,36 @@ function prescriptionMismatches(actual: PrescriptionIdentity, expected: Prescrip
   if (strength(actual.strength) !== strength(expected.strength)) mismatches.push('strength');
   if (actual.dosageFormId !== expected.dosageFormId) mismatches.push('dosageFormId');
   return mismatches;
+}
+
+function prescriptionTargets(question: Extract<SimulationCase, { kind: 'prescription' }>, snapshot: PharmacySnapshot) {
+  const byId = new Map(snapshot.medicines.map((medicine) => [medicine.id, medicine]));
+  const ids = prescriptionAnswerIds(question);
+  const targets = ids.flatMap((id) => {
+    const medicine = byId.get(id);
+    return medicine && completePrescriptionIdentity(medicine) ? [medicine] : [];
+  });
+  return { targets, incomplete: ids.filter((id) => !targets.some((target) => target.id === id)) };
+}
+
+function completePrescriptionIdentity(medicine: MedicineReference) {
+  return [medicine.genericName, medicine.strength, medicine.dosageFormId]
+    .every((field) => typeof field === 'string' && field.trim());
+}
+
+/** Three-field equality partitions medicines into equivalence groups. Consume each ID once. */
+function matchPrescription(targets: readonly MedicineReference[], selected: readonly MedicineReference[]) {
+  const remaining = new Map([...selected].sort((a, b) => a.id.localeCompare(b.id)).map((item) => [item.id, item]));
+  const matchedMedicineIds: string[] = [];
+  const missingMedicineIds: string[] = [];
+  for (const target of targets) {
+    const match = [...remaining.values()].find((item) => prescriptionMismatches(item, target).length === 0);
+    if (match) {
+      matchedMedicineIds.push(match.id);
+      remaining.delete(match.id);
+    } else missingMedicineIds.push(target.id);
+  }
+  return { matchedMedicineIds, missingMedicineIds, extraMedicineIds: [...remaining.keys()] };
 }
 
 function otcCandidates(question: OtcCase, medicines: readonly MedicineReference[]) {
@@ -93,11 +124,15 @@ export function evaluateFeasibility(
 ): FeasibilityResult {
   const available = [...availableInventory(snapshot).values()];
   if (question.kind === 'prescription') {
-    const target = snapshot.medicines.find(({ id }) => id === question.answerMedicineId);
-    if (!target) return { status: 'indeterminate', medicineIds: [question.answerMedicineId] };
-    return available.some((medicine) => prescriptionMismatches(medicine, target).length === 0)
-      ? { status: 'solvable', minimumMedicines: 1 }
-      : { status: 'unsolvable' };
+    const { targets, incomplete } = prescriptionTargets(question, snapshot);
+    if (incomplete.length) return { status: 'indeterminate', medicineIds: incomplete };
+    const known = available.filter(completePrescriptionIdentity);
+    const { missingMedicineIds } = matchPrescription(targets, known);
+    if (!missingMedicineIds.length) return { status: 'solvable', minimumMedicines: targets.length };
+    const unknown = available.filter((medicine) => !completePrescriptionIdentity(medicine));
+    if (unknown.length >= missingMedicineIds.length)
+      return { status: 'indeterminate', medicineIds: unknown.map(({ id }) => id) };
+    return question.answerMedicineIds ? { status: 'unsolvable', missingMedicineIds } : { status: 'unsolvable' };
   }
 
   const { target, candidates } = otcCandidates(question, available);
@@ -175,7 +210,8 @@ export function scoreAnswer(
 ): ScoringResult {
   if (!validTime(elapsed, question.targetSeconds)) return { status: 'blocked', reason: 'invalid_time' };
   const finish = (accuracy: number, detail: ScoredQuestion['detail']): ScoredQuestion => {
-    const speedScore = calculateSpeedScore(elapsed, question.targetSeconds);
+    const speedScore = question.kind === 'prescription' && question.answerMedicineIds && accuracy === 0
+      ? 0 : calculateSpeedScore(elapsed, question.targetSeconds);
     return {
       status: 'scored', accuracy, speedScore, score: calculateQuestionScore(accuracy, speedScore),
       elapsedSeconds: elapsed, detail,
@@ -194,7 +230,7 @@ export function scoreAnswer(
 
   const ids = [...new Set(answer.medicineIds)].sort();
   if (ids.length === 0) return { status: 'blocked', reason: 'empty_answer' };
-  if (ids.length > (question.kind === 'otc' ? question.maxDistinctMedicines : 1))
+  if (ids.length > (question.kind === 'otc' ? question.maxDistinctMedicines : question.answerMedicineIds ? Infinity : 1))
     return { status: 'blocked', reason: 'item_limit' };
   const stock = availableInventory(snapshot);
   const selected: MedicineReference[] = [];
@@ -207,9 +243,16 @@ export function scoreAnswer(
   if (unavailable.length) return { status: 'blocked', reason: 'not_available', medicineIds: unavailable };
 
   if (question.kind === 'prescription') {
-    const target = snapshot.medicines.find(({ id }) => id === question.answerMedicineId);
-    if (!target) return { status: 'blocked', reason: 'insufficient_data' };
-    const mismatches = prescriptionMismatches(selected[0], target);
+    const { targets, incomplete } = prescriptionTargets(question, snapshot);
+    const unknown = selected.filter((medicine) => !completePrescriptionIdentity(medicine)).map(({ id }) => id);
+    if (incomplete.length || unknown.length)
+      return { status: 'blocked', reason: 'insufficient_data', medicineIds: [...incomplete, ...unknown] };
+    if (question.answerMedicineIds) {
+      const match = matchPrescription(targets, selected);
+      const exact = !match.missingMedicineIds.length && !match.extraMedicineIds.length;
+      return finish(exact ? 100 : 0, { kind: 'prescription_set', ...match });
+    }
+    const mismatches = prescriptionMismatches(selected[0], targets[0]);
     return finish(mismatches.length ? 0 : 100, { kind: 'prescription', mismatches });
   }
 

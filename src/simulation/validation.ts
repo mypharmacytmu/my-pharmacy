@@ -2,6 +2,7 @@ import { c05Positions } from '../c05';
 import { forms, positions, slots } from '../model';
 import { normalizeCode, safeManifest, type CodeIndex } from '../teaching';
 import { availableInventory, evaluateFeasibility, incompleteScoringMedicineIds } from './engine';
+import { prescriptionAnswerIds } from './model';
 import type { SimulationEdition } from './model';
 
 export interface SimulationIndex {
@@ -128,7 +129,7 @@ export function validateSimulationEdition(value: unknown, manifest?: string): Si
   const edition = object(value, '$');
   fields(edition, ['schemaVersion', 'version', 'rulesVersion', 'taxonomy', 'pharmacy', 'cases'], '$');
   enumeration(edition.schemaVersion, [2], '$.schemaVersion');
-  enumeration(edition.rulesVersion, ['phase2a-1'], '$.rulesVersion');
+  const rules = enumeration(edition.rulesVersion, ['phase2a-1', 'phase2a-2'], '$.rulesVersion');
   const version = id(edition.version, '$.version');
   const expectedManifest = `versions/${version}.json`;
   if (!safeManifest(expectedManifest) || (manifest !== undefined && manifest !== expectedManifest))
@@ -187,7 +188,9 @@ export function validateSimulationEdition(value: unknown, manifest?: string): Si
     const kind = enumeration(question.kind, ['otc', 'prescription'], path + '.kind');
     const specific = kind === 'otc'
       ? ['requiredIndicationIds', 'allergyDrugClassIds', 'pregnancy', 'maxDistinctMedicines']
-      : ['answerMedicineId'];
+      : [rules === 'phase2a-2' ? 'answerMedicineIds' : 'answerMedicineId'];
+    if (kind === 'prescription' && Object.hasOwn(question, 'answerMedicineId') && Object.hasOwn(question, 'answerMedicineIds'))
+      fail(path + '.answerMedicineIds', 'ambiguous_answer', 'Specify only one RX answer field');
     fields(question, [...caseFields, ...specific], path);
     unique(cases, id(question.id, path + '.id'), path + '.id');
     for (const key of ['title', 'prompt', 'explanation']) string(question[key], path + '.' + key);
@@ -195,7 +198,21 @@ export function validateSimulationEdition(value: unknown, manifest?: string): Si
     if (typeof target !== 'number' || !Number.isFinite(target) || target <= 0)
       fail(path + '.targetSeconds', 'time', 'Expected finite target seconds greater than zero');
     boolean(question.allowPersonalPractice, path + '.allowPersonalPractice');
-    if (kind === 'prescription') reference(question.answerMedicineId, medicines, path + '.answerMedicineId');
+    if (kind === 'prescription') {
+      if (rules === 'phase2a-2') {
+        const answerPath = path + '.answerMedicineIds';
+        const seen = new Set<string>();
+        for (const [index, item] of list(question.answerMedicineIds, answerPath, true).entries()) {
+          const itemPath = `${answerPath}[${index}]`;
+          const answer = id(item, itemPath);
+          if (!medicines.has(answer))
+            throw new SimulationValidationError(itemPath, 'reference', 'Unknown RX medicine ID: ' + answer, {
+              caseId: question.id as string, medicineIds: [answer],
+            });
+          unique(seen, answer, itemPath);
+        }
+      } else reference(question.answerMedicineId, medicines, path + '.answerMedicineId');
+    }
     else {
       references(question.requiredIndicationIds, indications, path + '.requiredIndicationIds', true);
       references(question.allergyDrugClassIds, classes, path + '.allergyDrugClassIds');
@@ -227,7 +244,7 @@ export function validateTeacherEdition(value: unknown, manifest?: string): Simul
         : 'No eligible selectable stock covers all requirements within the item limit';
       throw new SimulationValidationError(path, result.status, reason, {
         caseId: question.id,
-        ...(question.kind === 'prescription' && { medicineIds: [question.answerMedicineId] }),
+        ...(question.kind === 'prescription' && { medicineIds: result.missingMedicineIds ?? prescriptionAnswerIds(question) }),
       });
     }
     const incomplete = incompleteScoringMedicineIds(question, stock);

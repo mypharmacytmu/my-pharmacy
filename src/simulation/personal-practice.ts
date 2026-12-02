@@ -1,6 +1,7 @@
 import { c05Positions } from '../c05';
 import { identity, positions, slots, type Game } from '../model';
 import { availableInventory, evaluateFeasibility, incompleteScoringMedicineIds } from './engine';
+import { prescriptionAnswerIds } from './model';
 import type {
   FeasibilityResult, MedicineReference, PharmacySnapshot, SimulationCase, SimulationEdition,
 } from './model';
@@ -177,15 +178,18 @@ function buildSnapshot(game: Game, source: PersonalCaseSource, mappings: Persona
   const answerIds = new Map<string, string>();
   const occupied = new Set(catalogue.keys());
   for (const question of source.cases) {
-    if (question.kind !== 'prescription' || answerIds.has(question.answerMedicineId)) continue;
-    const expected = reference.get(question.answerMedicineId)!;
-    const prefix = 'practice-target-' + expected.id;
-    let id = prefix;
-    for (let suffix = 1; occupied.has(id); suffix++) id = prefix + '-' + suffix;
-    occupied.add(id);
-    answerIds.set(expected.id, id);
-    // An RX answer reference is metadata. It never creates a selectable placement.
-    medicines.push({ id, genericName: expected.genericName, strength: expected.strength, dosageFormId: expected.dosageFormId });
+    if (question.kind !== 'prescription') continue;
+    for (const answerId of prescriptionAnswerIds(question)) {
+      if (answerIds.has(answerId)) continue;
+      const expected = reference.get(answerId)!;
+      const prefix = 'practice-target-' + expected.id;
+      let id = prefix;
+      for (let suffix = 1; occupied.has(id); suffix++) id = prefix + '-' + suffix;
+      occupied.add(id);
+      answerIds.set(expected.id, id);
+      // An RX answer reference is metadata. It never creates a selectable placement.
+      medicines.push({ id, genericName: expected.genericName, strength: expected.strength, dosageFormId: expected.dosageFormId });
+    }
   }
 
   const snapshot: PharmacySnapshot = { source: 'personal', layoutVersion, medicines, racks };
@@ -216,7 +220,9 @@ export function planPersonalPractice(
     const question = structuredClone(questions.get(id)!);
     const sourceAnswerMedicineId = question.kind === 'prescription' ? question.answerMedicineId : undefined;
     const prepared = question.kind === 'prescription'
-      ? { ...question, answerMedicineId: answerIds.get(question.answerMedicineId)! }
+      ? question.answerMedicineIds
+        ? { ...question, answerMedicineIds: question.answerMedicineIds.map((id) => answerIds.get(id)!) }
+        : { ...question, answerMedicineId: answerIds.get(question.answerMedicineId)! }
       : question;
     const feasibility = evaluateFeasibility(prepared, snapshot);
     const incomplete = incompleteScoringMedicineIds(prepared, inventory);
