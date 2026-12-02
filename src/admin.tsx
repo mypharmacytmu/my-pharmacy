@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { strToU8, zipSync } from 'fflate';
 import { download } from './download';
@@ -22,6 +22,12 @@ import {
   type TeachingPack,
 } from './teaching';
 import './style.css';
+import './case-bank/style.css';
+import type { BankTab } from './case-bank/admin';
+
+const CaseBankAdmin = lazy(() => import('./case-bank/admin'));
+const sections = [['medicine', '藥品教材管理'], ['cases', '案例題庫管理'], ['import', 'Excel 匯入'], ['release', '評量管理與發布']] as const;
+const activeSection = () => sections.find(([key]) => location.hash === '#' + key)?.[0] ?? 'medicine';
 
 interface Theme {
   id: string;
@@ -139,6 +145,12 @@ async function exportTheme(theme: Theme, catalog: Medicine[]) {
 }
 
 function Admin() {
+  const [section, setSection] = useState(activeSection);
+  useEffect(() => {
+    const change = () => setSection(activeSection());
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, []);
   const [draft, setDraft] = useState<Draft>();
   const [theme, setTheme] = useState(emptyTheme);
   const [editing, setEditing] = useState<Medicine | 'new'>();
@@ -177,6 +189,12 @@ function Admin() {
         <span>教材管理</span>
       </header>
       <main>
+        <nav className="bank-nav" aria-label="教材管理入口">
+          {sections.map(([key, name]) => <a key={key} href={'#' + key} aria-current={section === key ? 'page' : undefined}>{name}</a>)}
+        </nav>
+        {section !== 'medicine' ? <Suspense fallback={<p role="status">正在載入題庫功能…</p>}>
+          <CaseBankAdmin tab={section as BankTab} />
+        </Suspense> : <>
         <h1>教材管理</h1>
         <p>
           草稿保存在此瀏覽器。由 GitHub
@@ -431,6 +449,7 @@ function Admin() {
             {error}
           </p>
         )}
+        </>}
       </main>
     </>
   );

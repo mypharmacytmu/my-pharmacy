@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Pharmacy v25｜題庫管理教師手冊</title>
+<style>
+:root{color-scheme:light;font-family:"Noto Sans CJK TC","Microsoft JhengHei",sans-serif;color:#163b2c;background:#f0f6f2}
+body{margin:0}main{max-width:56rem;margin:auto;padding:2rem 1.3rem}header,section{background:#fff;border:1px solid #c6dcd0;border-radius:1rem;padding:1.2rem 1.35rem;margin-bottom:1rem}
+header{border-top:.6rem solid #246447}h1,h2{line-height:1.25}h1{font-size:2rem}h2{font-size:1.35rem}p,li,td{line-height:1.6}a{color:#176245}
+nav{display:flex;flex-wrap:wrap;gap:.7rem}nav a{border:1px solid #c6dcd0;border-radius:.5rem;padding:.35rem .65rem}figure{margin:.75rem 0 0}figure img{max-width:100%;border:1px solid #c6dcd0;border-radius:.45rem}figcaption{font-size:.82rem;color:#486354}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #c6dcd0;padding:.5rem;text-align:left;vertical-align:top}code{overflow-wrap:anywhere}
+@page{size:A4;margin:14mm}
+@media print{body{background:white}main{padding:0;max-width:none}header,section{padding:5mm;margin:0 0 4mm;border-radius:0}h1{font-size:24pt}h2{font-size:15pt}body{font-size:10pt}figure{break-inside:avoid}h2{break-after:avoid-page}section:has(figure){break-inside:avoid}figure img{max-height:91mm;object-fit:contain}a{text-decoration:underline}}
+</style>
+</head>
+<body><main>
+<header>
+<h1>My Pharmacy v25 題庫管理教師手冊</h1>
+<p>Phase 1 · 2026 年 12 月 2 日</p>
+<p>從 Excel 匯入案例，在瀏覽器選題與配置教學藥局，最後交給維護者審核發布。準備支援 WebGL 的瀏覽器及已確認的教師資料。</p>
+<nav aria-label="手冊目錄"><a href="#start">1 開始</a><a href="#import">2 匯入</a><a href="#cases">3 修訂</a><a href="#release">4 組卷</a><a href="#backup">5 備份</a><a href="#trouble">常見錯誤</a></nav>
+</header>
+<section id="start">
+<h2>1. 選擇管理功能</h2>
+<ol>
+<li>開啟學校提供的管理端。可用<a href="./admin/">目前網站的管理端</a>進入。</li>
+<li>「藥品教材管理」用於原有進貨教材；「案例題庫管理」可新增及追蹤修訂；「Excel 匯入」可預覽工作簿；「評量管理與發布」可組卷及出包。</li>
+</ol>
+<figure><img src="case-bank-guide/case-bank-home.png" alt="管理端四個入口"><figcaption>圖 1　Phase 1 測試站的操作入口。</figcaption></figure>
+</section>
+<section id="import">
+<h2>2. 選範本，檢查後再匯入</h2>
+<ol start="3">
+<li>要新增案例，選「新增案例，只匯入題庫」並下載<a href="templates/新增案例模板.xlsx">新增案例 Excel</a>。要連同藥架與題序建立一份評量，選「完整四表」並下載<a href="templates/My_Pharmacy_v25_教師案例編輯模板.xlsx">完整四表 Excel</a>。</li>
+<li>保留工作表名稱與欄名。先在藥品資料填教師確認的藥品 ID、學名、劑量、劑型與安全對照。RX 可填 <code>MED001; MED002</code>，請換成第 02 表的實際 ID；OTC 的 RX 欄留白。</li>
+<li>在「Excel 工作簿」選檔後按「驗證並預覽」。看見表名、列號及欄位問題時，按「返回修正 Excel」，修正原檔的副本後重選。匯入前可按「取消匯入」。</li>
+<li>若要保留原案例並建立新修訂，先勾選「若案例 ID 已存在，建立新修訂並保留歷史」。核對預覽後按「確認匯入」。完整四表的個人練習欄位僅供檢查。</li>
+</ol>
+<figure><img src="case-bank-guide/case-bank-import.png" alt="Excel 匯入預覽"><figcaption>圖 2　預覽驗收用的兩題測試工作簿。</figcaption></figure>
+</section>
+<section id="cases">
+<h2>3. 管理修訂與審核</h2>
+<ol start="7">
+<li>在「案例題庫管理」用 ID、標題、題型或狀態篩選。按「歷史與使用情形」查看舊修訂與使用它的評量。</li>
+<li>按「新增案例」或「編輯草稿」填寫題目、答案與解析。已發布題目按「建立新修訂」，原評量仍使用原內容。只有完成教師專業確認時才勾選審核。</li>
+<li>停用時確認提示。停用資訊跟著本機題庫備份，原公開評量仍保留原選題。</li>
+</ol>
+<figure><img src="case-bank-guide/case-bank-list.png" alt="案例題庫修訂列表"><figcaption>圖 3　同一案例的草稿及公開版本會分別顯示。</figcaption></figure>
+</section>
+<section id="release">
+<h2>4. 設定評量，交付發布包</h2>
+<ol start="10">
+<li>開啟「評量管理與發布」，選匯入產生的評量或新增空白評量。填考卷名稱、未使用的六位英數代碼與版本 ID。</li>
+<li>勾選已審核的案例。用「上移」「下移」調整順序。在「教師藥局配置」選藥架、格位、藥品及是否可選，再按「加入格位」。</li>
+<li>按「儲存評量草稿」以保留編輯內容。用「檢查評量」確認可供應全部 RX 必要藥品及至少一組 OTC 合格答案。缺少庫存時按案例 ID 找到問題，核對藥架後重試。</li>
+<li>按「檢查並匯出」。把下載的 ZIP 交給有發布權限的維護者。看到「發布包已匯出」表示檔案已下載。等維護者通知正式可用後，再以學生頁測試教師代碼。</li>
+</ol>
+<figure><img src="case-bank-guide/case-bank-release.png" alt="評量組卷與發布測試畫面"><figcaption>圖 4　測試評量準備交接；RX2501 為驗收代碼。</figcaption></figure>
+</section>
+<section id="backup">
+<h2>5. 備份與還原</h2>
+<ol start="14">
+<li>用「匯出備份」下載本機題庫備份，保存至校內允許的位置。換裝置時使用「匯入備份」，核對修訂與代碼衝突。</li>
+<li>按「確認取代草稿」會取代目前瀏覽器中的題庫草稿。請先匯出現有備份，再選擇是否繼續。公開評量仍可從已發布清單取用。</li>
+</ol>
+<p>尚未發布的資料僅存在目前瀏覽器，換電腦不會自動同步。備份與發布包僅包含課程資料，請勿填入學生個資。</p>
+</section>
+<section id="trouble">
+<h2>常見錯誤</h2>
+<table><thead><tr><th>提示</th><th>處理方式</th></tr></thead><tbody>
+<tr><td>案例標題缺漏或同 ID 重複</td><td>依列號補標題或改為新 ID。若是更新同一案例，請建立修訂。</td></tr>
+<tr><td>找不到分類</td><td>核對 ID 字元與大小寫。將新分類交給教師核准，避免用其他分類代替。</td></tr>
+<tr><td>RX 缺少可選藥品</td><td>檢查藥品的學名、劑量、劑型及可選格位；確認有足夠不同品項供應整份處方。</td></tr>
+<tr><td>代碼或版本已使用</td><td>改用新代碼和新版本。既有公開評量可從已發布清單查看。</td></tr>
+<tr><td>案例尚待教師核准</td><td>與授課教師確認內容，回題庫建立或更新可送審的修訂。</td></tr>
+</tbody></table>
+</section>
+<section>
+<h2>維護者交接</h2>
+<p>先在最新專案的功能分支，使用專案的 <code>scripts/apply-case-bank-release.ts</code> 驗證 ZIP，再加上 <code>--apply</code> 只套用新增版本。維護者核對檔案、執行檢查並提出審核。教師可把這一步交給校內維護者。</p>
+<p><a href="https://github.com/mypharmacytmu/my-pharmacy">專案儲存庫</a> · <a href="./">學生入口</a></p>
+</section>
+</main></body></html>

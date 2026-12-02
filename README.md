@@ -30,6 +30,13 @@ CI 在 Pull Request 與 main 上驗證教材歷史、測試與建置。GitHub �
 
 ## 教師操作與評量教材
 
+Phase 1 題庫管理從 admin 的四個入口開始。教師可從瀏覽器預覽 Excel、建立案例修訂和固定題序，再下載 ZIP 交給維護者。
+
+- [Phase 1 教師手冊（HTML）](public/CASE_BANK_GUIDE.html)
+- [Phase 1 教師手冊（PDF）](public/CASE_BANK_GUIDE.pdf)
+- [維護者發布流程](docs/v25/CASE_BANK_PHASE1.md)
+- [DEMO32 逐列報告與待審核項目](docs/v25/DEMO32_VALIDATION.md)
+
 - [教師操作手冊（Word）](docs/manual/My_Pharmacy_v25_教師操作手冊.docx)
 - [教師操作手冊（PDF）](docs/manual/My_Pharmacy_v25_教師操作手冊.pdf)
 - [四表 Excel 範本](docs/v25/My_Pharmacy_v25_教師案例編輯模板.xlsx)

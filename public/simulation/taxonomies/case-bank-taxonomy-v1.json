@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "version": "case-bank-taxonomy-v1",
+  "indications": [
+    {
+      "id": "HEAD_ACHE",
+      "label": "頭痛",
+      "status": "active"
+    },
+    {
+      "id": "COUGH",
+      "label": "咳嗽",
+      "status": "active"
+    },
+    {
+      "id": "GI_upset",
+      "label": "腸胃不適",
+      "status": "active"
+    },
+    {
+      "id": "T2DM",
+      "label": "第二型糖尿病",
+      "status": "active"
+    }
+  ],
+  "drugClasses": [
+    {
+      "id": "CLS_BASIC",
+      "label": "BASIC",
+      "status": "active"
+    }
+  ]
+}
