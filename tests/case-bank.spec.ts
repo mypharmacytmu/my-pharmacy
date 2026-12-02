@@ -120,15 +120,28 @@ b.save(sys.argv[3])
   await expect(page.getByLabel(/PHASE2_OTC/)).not.toBeChecked();
 
   await nav.getByRole('link', { name: '案例與評量發布' }).click();
-  await page.getByLabel(/PHASE2_RX/).check();
+  // The assessment panel also has a checked PHASE2_RX checkbox until hash navigation renders.
+  const release = page.getByRole('region', { name: '獨立發布案例與共用藥品' });
+  const selectedCase = release.getByRole('checkbox', { name: /PHASE2_RX/ });
+  const packageButton = release.getByRole('button', { name: '檢查並產生案例發布包' });
+  await expect(selectedCase).not.toBeChecked();
+  await expect(packageButton).toBeDisabled();
+  await selectedCase.check();
+  await expect(release.getByText(/已選 1 題/)).toBeVisible();
+  await expect(release.getByRole('button', { name: '只匯出共用藥品更新包' })).toBeDisabled();
   await page.screenshot({ path: info.outputPath('phase2-publish.png') });
   const libraryDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: '檢查並產生案例發布包' }).click();
+  await packageButton.click();
   const zipPath = info.outputPath('case-library.zip');
   await (await libraryDownload).saveAs(zipPath);
   const zip = unzipSync(await readFile(zipPath));
   const proposal = JSON.parse(strFromU8(zip['library-proposal.json']));
   expect(proposal.cases.map(({ id }: { id: string }) => id)).toEqual(['PHASE2_RX']);
+  const [operation] = proposal.cases;
+  const revisionFile = 'public/simulation/case-library/revisions/PHASE2_RX/' + operation.revision.revisionId + '.json';
+  expect(JSON.parse(strFromU8(zip[revisionFile])).question.title).toBe('新版 RX 測試案例');
+  expect(proposal.medicineCatalog).toBeDefined();
+  expect(JSON.parse(strFromU8(zip['validation.json']))).toMatchObject({ result: 'passed', revisions: 1, caseChanges: 1 });
   expect(zip['public/simulation/index.json']).toBeUndefined();
   const context = await browser.newContext();
   try {
@@ -142,4 +155,15 @@ b.save(sys.argv[3])
     await other.goto('./admin/#cases');
     await expect(other.locator('.bank-list > li').filter({ hasText: 'PHASE2_RX' })).toContainText('已正式發布');
   } finally { await context.close(); }
+
+  await selectedCase.uncheck();
+  const medicinesDownload = page.waitForEvent('download');
+  await release.getByRole('button', { name: '只匯出共用藥品更新包' }).click();
+  const medicinesPath = info.outputPath('medicine-update.zip');
+  await (await medicinesDownload).saveAs(medicinesPath);
+  const medicinesZip = unzipSync(await readFile(medicinesPath));
+  const medicinesProposal = JSON.parse(strFromU8(medicinesZip['library-proposal.json']));
+  expect(medicinesProposal.cases).toEqual([]);
+  expect(medicinesProposal.medicineCatalog).toBeDefined();
+  expect(Object.keys(medicinesZip).some((path) => path.includes('/revisions/'))).toBe(false);
 });

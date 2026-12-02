@@ -223,25 +223,32 @@ function LibraryRelease({ bank, history, library, perform, persist }: Actions & 
     return (row.stage === 'draft' || current && caseEnabled(bank, row) !== current.active) &&
       (row.question.title + ' ' + row.caseId).toLowerCase().includes(query.toLowerCase());
   });
+  async function publish(ids: readonly string[]) {
+    const [catalog, fresh] = await Promise.all([loadBankCatalog(), loadLibrary()]);
+    if (JSON.stringify(fresh.index) !== JSON.stringify(library.index)) throw new Error('網站題庫已更新，請重新整理並重新選題。');
+    const result = await packageLibrary({ ...bank, revisions: [...bank.revisions, ...history.published, ...fresh.published] },
+      ids, fresh.index, fresh, catalog);
+    await persist({ ...bank, exportedCases: [...new Set([...(bank.exportedCases ?? []), ...result.exported])],
+      exportedCaseStates: { ...bank.exportedCaseStates, ...result.states } }, ids.length
+      ? '案例發布包已匯出，但尚未正式發布。' : '共用藥品更新包已匯出，但尚未正式發布。');
+    download(new Blob([result.bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), 'my-pharmacy-case-library.zip');
+  }
   return <>
-    <h2>獨立發布案例與共用藥品</h2>
-    <p>選擇已完成審核的案例，或送審新增共用藥品。案例題庫發布不需要教師代碼或藥架。</p>
-    <label>搜尋待發布案例<input value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-    <p>已選 {selected.length} 題。搜尋清單一次最多顯示 50 筆。</p>
-    {rows.slice(0, 50).map((row) => <label key={row.caseId}>
-      <input type="checkbox" checked={selected.includes(row.caseId)} onChange={(event) =>
-        setSelected(event.target.checked ? [...selected, row.caseId] : selected.filter((id) => id !== row.caseId))} />
-      {row.question.title}（{row.caseId} · {row.review}）
-    </label>)}
-    <button onClick={() => void perform(async () => {
-      const [catalog, fresh] = await Promise.all([loadBankCatalog(), loadLibrary()]);
-      if (JSON.stringify(fresh.index) !== JSON.stringify(library.index)) throw new Error('網站題庫已更新，請重新整理並重新選題。');
-      const revisions = [...new Map([...bank.revisions, ...history.published].map((item) => [revisionKey(item), item])).values()];
-      const result = await packageLibrary({ ...bank, revisions }, selected, fresh.index, fresh, catalog);
-      await persist({ ...bank, exportedCases: [...new Set([...(bank.exportedCases ?? []), ...result.exported])],
-        exportedCaseStates: { ...bank.exportedCaseStates, ...result.states } }, '案例發布包已匯出，但尚未正式發布。');
-      download(new Blob([result.bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), 'my-pharmacy-case-library.zip');
-    })}>檢查並產生案例發布包</button>
+    <section aria-labelledby="library-release-title">
+      <h2 id="library-release-title">獨立發布案例與共用藥品</h2>
+      <p>選擇已完成審核的案例，或送審新增共用藥品。案例題庫發布不需要教師代碼或藥架。</p>
+      <label>搜尋待發布案例<input value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+      <p>已選 {selected.length} 題。搜尋清單一次最多顯示 50 筆。</p>
+      {rows.slice(0, 50).map((row) => <label key={row.caseId}>
+        <input type="checkbox" checked={selected.includes(row.caseId)} onChange={(event) => {
+          const checked = event.currentTarget.checked;
+          setSelected((previous) => checked ? [...previous, row.caseId] : previous.filter((id) => id !== row.caseId));
+        }} />
+        {row.question.title}（{row.caseId} · {row.review}）
+      </label>)}
+      <button disabled={!selected.length} onClick={() => void perform(() => publish(selected))}>檢查並產生案例發布包</button>{' '}
+      <button disabled={Boolean(selected.length)} onClick={() => void perform(() => publish([]))}>只匯出共用藥品更新包</button>
+    </section>
     <h2>發布教師評量</h2>
     <p>請到<a href="#release">評量管理與組卷</a>，選取評量、檢查答案覆蓋後下載評量發布包。</p>
   </>;

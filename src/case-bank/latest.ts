@@ -1,13 +1,25 @@
 import type { Assessment, Bank, Revision } from './model';
 import { revisionKey } from './model';
 
+const compare = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
+
 export function latestCases(revisions: readonly Revision[]) {
-  const latest = new Map<string, Revision>();
+  const byRevision = new Map<string, Revision>();
   for (const row of revisions) {
+    const key = revisionKey(row);
+    const previous = byRevision.get(key);
+    if (!previous || (row.stage === previous.stage
+      ? row.updatedAt > previous.updatedAt
+      : row.stage === 'published')) byRevision.set(key, row);
+  }
+  const latest = new Map<string, Revision>();
+  for (const row of byRevision.values()) {
     const previous = latest.get(row.caseId);
-    if (!previous || row.updatedAt > previous.updatedAt ||
-      (row.updatedAt === previous.updatedAt && (row.stage === 'published' || previous.stage !== 'published')))
-      latest.set(row.caseId, row);
+    const order = previous && (compare(row.updatedAt, previous.updatedAt)
+      || Number(row.stage === 'draft') - Number(previous.stage === 'draft')
+      || compare(row.createdAt, previous.createdAt)
+      || compare(row.revisionId, previous.revisionId));
+    if (!previous || (order ?? 0) > 0) latest.set(row.caseId, row);
   }
   return latest;
 }
@@ -22,9 +34,11 @@ function canonical(input: unknown): unknown {
   return input;
 }
 
+const caseContent = (item: Revision) => JSON.stringify(canonical([item.question, item.dialogue, item.review, item.taxonomyVersion]));
+export const sameCaseContent = (left: Revision, right: Revision) => caseContent(left) === caseContent(right);
+
 export function applyCaseUpdate(bank: Bank, row: Revision, previous?: Revision) {
-  const content = (item: Revision) => JSON.stringify(canonical([item.question, item.dialogue, item.review, item.taxonomyVersion]));
-  if (previous && content(previous) === content(row)) return { revisions: bank.revisions, result: '略過' as const };
+  if (previous && sameCaseContent(previous, row)) return { revisions: bank.revisions, result: '略過' as const };
   if (previous) row = { ...row, status: previous.status,
     updatedAt: previous.updatedAt >= row.updatedAt ? new Date(Date.parse(previous.updatedAt) + 1).toISOString() : row.updatedAt };
   if (previous?.stage === 'draft' && !bank.exportedCases?.includes(revisionKey(previous))) {
