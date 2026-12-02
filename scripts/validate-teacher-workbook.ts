@@ -1,3 +1,4 @@
+import { checkCaseLibrary } from './check-case-library';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -79,6 +80,8 @@ if (process.argv[2] === '--fields') {
         }
       }
     } else if (priorPaths.has(tracked(dictionaryIndexPath))) throw new Error('正式分類索引不可移除。');
+
+    checkCaseLibrary(root, dictionaries, base);
 
     const personalCaseIds = personal.source.cases.map(({ id }) => id);
     const versions = new Set<string>();

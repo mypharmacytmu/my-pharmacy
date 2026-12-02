@@ -1,3 +1,4 @@
+import { resolveAssessment } from './latest';
 import { strToU8, zipSync } from 'fflate';
 import { validateDialogue } from '../operation/dialogue';
 import { validateTeacherPublication } from '../simulation/teacher-publication';
@@ -8,6 +9,7 @@ import { assessmentIds, revisionKey, taxonomy, validateDictionaryTransition, typ
 export type ReleaseContext = { index: SimulationIndex; teaching: CodeIndex; dictionary?: Dictionary; dictionaries?: ReadonlyMap<string, Dictionary> };
 
 export function prepareAssessment(bank: Bank, assessment: Assessment, dictionary: Dictionary, current: ReleaseContext) {
+  assessment = resolveAssessment(bank, assessment);
   const { code, version, manifest } = assessmentIds(assessment);
   const published = current.dictionaries?.get(dictionary.version);
   if (published && JSON.stringify(published) !== JSON.stringify(dictionary)) throw new Error('評量字典與正式版本內容不一致。');
@@ -20,7 +22,7 @@ export function prepareAssessment(bank: Bank, assessment: Assessment, dictionary
     throw new Error('此教師版本已發布，請建立新版本。');
   const revisions = assessment.selected.map((key) => {
     const revision = bank.revisions.find((item) => revisionKey(item) === key);
-    if (!revision || bank.inactiveKeys?.includes(key) || revision.status !== 'active' || revision.taxonomyVersion !== dictionary.version)
+    if (!revision || (assessment.selectedCaseIds === undefined && (bank.inactiveKeys?.includes(key) || revision.status !== 'active')) || revision.taxonomyVersion !== dictionary.version)
       throw new Error('選題含已停用或不相容的案例修訂：' + key);
     if (revision.review !== '已核准') throw new Error('案例尚待教師核准：' + revision.caseId);
     return revision;
@@ -67,7 +69,7 @@ export function assertActiveTaxonomy(dictionary: Dictionary, cases: readonly imp
   }
 }
 
-function dictionaryReleaseFiles(draft: DictionaryDraft | undefined, current: ReleaseContext, dictionary: Dictionary) {
+export function dictionaryReleaseFiles(draft: DictionaryDraft | undefined, current: ReleaseContext, dictionary: Dictionary) {
   if (!draft?.approvedAt || !current.dictionary || draft.baseVersion !== current.dictionary.version ||
       JSON.stringify(draft.dictionary) !== JSON.stringify(dictionary) || current.dictionaries?.has(dictionary.version)) {
     throw new Error('評量依賴尚未核准或已過時的字典。請先檢查並建立新字典版本。');

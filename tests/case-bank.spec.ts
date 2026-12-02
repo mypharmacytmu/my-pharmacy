@@ -2,100 +2,144 @@ import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { unzipSync, strFromU8 } from 'fflate';
 import { expect, test } from '@playwright/test';
+import { mergeLibraryIndex } from '../src/case-bank/library';
+import { placementWorkbook } from '../src/case-bank/placements';
 
-const template = 'docs/v25/My_Pharmacy_v25_教師案例編輯模板.xlsx';
-
-test('teacher imports Excel, previews, exports a review ZIP, and restores a local backup', async ({ page }, info) => {
-  const full = info.outputPath('phase1-fixture.xlsx');
-  const increment = info.outputPath('case-bank-increment.xlsx');
+test('imports and updates cases, validates web assessments, and publishes an independent case library', async ({ page, browser }, info) => {
+  page.setDefaultTimeout(7000);
+  const file = info.outputPath('cases.xlsx');
+  const changed = info.outputPath('updated.xlsx');
+  const assessment = info.outputPath('assessment.zip');
   execFileSync('python3', ['-c', `
 from openpyxl import load_workbook
 import sys
-book = load_workbook(sys.argv[1])
-cases = book.worksheets[0]
+b=load_workbook(sys.argv[1])
+cases, medicines, racks, course = b.worksheets
+cases.cell(2,1,'PHASE2_OTC')
+cases.cell(3,1,'PHASE2_RX')
+cases.cell(3,13,'A10BA02; COMB_01')
 for row in (2,3):
     cases.cell(row,14,'已核准')
-cases.cell(3,13,'A10BA02; COMB_01')
-book.save(sys.argv[2])
-for sheet in book.worksheets[2:]:
-    book.remove(sheet)
-cases.cell(2,1,'OTC_INCREMENT_FIXTURE')
-cases.delete_rows(3,1)
-book.save(sys.argv[3])
-`, template, full, increment]);
-
-  await page.goto('./admin/');
+b.remove(racks)
+b.remove(course)
+b.save(sys.argv[2])
+cases.cell(3,15,'新版 RX 測試案例')
+b.save(sys.argv[3])
+`, 'docs/v25/My_Pharmacy_v25_教師案例編輯模板.xlsx', file, changed]);
+  await page.goto('./admin/#import');
+  await expect(page.getByText('我的編輯進度與備份')).toHaveCount(0);
+  await expect(page.getByLabel('匯入模式')).toHaveCount(0);
   const nav = page.getByRole('navigation', { name: '教材管理入口' });
-  await expect(page.getByRole('button', { name: '新增教材藥品' })).toBeVisible();
-  await nav.getByRole('link', { name: 'Excel 匯入' }).click();
-  await expect(page.getByLabel('Excel 工作簿')).toBeVisible();
-  await page.screenshot({ path: info.outputPath('case-bank-home.png') });
-  await page.getByLabel('Excel 工作簿').setInputFiles(full);
-  await page.getByLabel('若案例 ID 已存在，建立新修訂並保留歷史').check();
-  await page.getByRole('button', { name: '驗證並預覽' }).click();
-  await expect(page.getByText(/讀取 2 題/)).toBeVisible();
-  await expect(page.getByRole('button', { name: '確認匯入' })).toBeEnabled();
-  await page.locator('.bank-preview').screenshot({ path: info.outputPath('case-bank-import.png') });
-  await page.getByRole('button', { name: '確認匯入' }).click();
-  await expect(page.getByText(/已匯入 2 題/)).toBeVisible();
-  await page.getByLabel('匯入模式').selectOption('incremental');
-  await page.getByLabel('Excel 工作簿').setInputFiles(increment);
-  await page.getByRole('button', { name: '驗證並預覽' }).click();
-  await expect(page.getByText(/讀取 1 題/)).toBeVisible();
-  await page.getByRole('button', { name: '確認匯入' }).click();
-  await expect(page.getByText(/已匯入 1 題/)).toBeVisible();
-
-  await nav.getByRole('link', { name: '案例題庫管理' }).click();
-  await expect(page.getByText(/OTC_INCREMENT_FIXTURE/)).toBeVisible();
-  await page.screenshot({ path: info.outputPath('case-bank-list.png') });
-  const backupDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: '下載我的編輯進度' }).click();
-  const backup = info.outputPath('backup.json');
-  await (await backupDownload).saveAs(backup);
-  await page.getByLabel('從備份恢復編輯進度').setInputFiles(backup);
-  await expect(page.getByText(/修訂鍵重疊 3 筆/)).toBeVisible();
-  page.once('dialog', (dialog) => dialog.accept());
-  await page.getByRole('button', { name: '確認取代草稿' }).click();
-  await expect(page.getByText('備份已還原。')).toBeVisible();
-
-  await nav.getByRole('link', { name: '評量管理與發布' }).click();
-  await page.getByRole('button', { name: /DEMO31 · 啟用/ }).click();
-  await expect(page.getByText(/DEMO31 · demo-teacher-v1/)).toBeVisible();
-  await page.getByRole('button', { name: /RX2501/ }).click();
-  await page.getByRole('button', { name: '檢查評量' }).click();
-  await expect(page.getByText(/驗證通過 · 2 題/)).toBeVisible();
-  await page.screenshot({ path: info.outputPath('case-bank-release.png') });
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: '檢查並匯出' }).click();
-  const path = info.outputPath('case-bank-release.zip');
-  await (await download).saveAs(path);
-  const zip = unzipSync(await readFile(path));
-  expect(JSON.parse(strFromU8(zip['index-proposal.json'])).code).toBe('RX2501');
-  expect(Object.keys(zip)).not.toContain('public/simulation/personal.json');
-  expect(Object.keys(zip)).not.toContain('public/simulation/dialogue.json');
-
-  await nav.getByRole('link', { name: '案例題庫管理' }).click();
-  const fixtureRow = page.locator('.bank-list > li').filter({ hasText: /OTC_DEMO_01.*草稿/ });
-  page.once('dialog', (dialog) => dialog.accept());
-  await fixtureRow.getByRole('button', { name: '停用' }).click();
-  await expect(fixtureRow.getByText(/停用 · 草稿/)).toBeVisible();
-  await nav.getByRole('link', { name: '評量管理與發布' }).click();
-  await page.getByRole('button', { name: /DEMO31 · 啟用/ }).click();
-  await expect(page.getByText(/DEMO31 · demo-teacher-v1/)).toBeVisible();
-  await page.route('**/simulation/index.json', async (route) => {
-    const current = await (await route.fetch()).json();
-    const proposal = JSON.parse(strFromU8(zip['index-proposal.json']));
-    await route.fulfill({ json: { ...current, codes: { ...current.codes, [proposal.code]: proposal.entry } } });
-  });
-  for (const file of Object.keys(zip).filter((path) => path.startsWith('public/simulation/'))) {
-    await page.route('**/' + file.slice('public/'.length), (route) => route.fulfill({
-      contentType: 'application/json', body: Buffer.from(zip[file]),
-    }));
+  async function preview(path: string) {
+    await page.getByLabel('Excel 工作簿').setInputFiles(path);
+    await page.getByRole('button', { name: '驗證並預覽' }).click();
+    await expect(page.getByRole('button', { name: '確認匯入' })).toBeEnabled();
   }
-  await page.goto('./');
-  await page.getByRole('button', { name: '教師指定藥局' }).click();
-  await page.getByLabel('教師代碼').fill('RX2501');
-  await page.getByRole('button', { name: '載入教師藥局' }).click();
-  await expect(page.getByLabel('學生姓名')).toBeVisible();
+  async function apply() {
+    await page.getByRole('button', { name: '確認匯入' }).click();
+    await expect(page.getByText(/已匯入 2 題/)).toBeVisible();
+  }
+  await preview(file);
+  await page.locator('.bank-preview').screenshot({ path: info.outputPath('phase2-import.png') });
+  await apply();
+  await preview(file);
+  await expect(page.getByText('PHASE2_RX · 略過')).toBeVisible();
+  await apply();
 
+  await nav.getByRole('link', { name: '案例題庫管理' }).click();
+  const rx = page.locator('.bank-list > li').filter({ hasText: 'PHASE2_RX' });
+  await expect(rx).toHaveCount(1);
+  await rx.getByRole('button', { name: '歷史版本' }).click();
+  await expect(rx.locator('details')).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath('phase2-cases.png') });
+  await page.getByRole('button', { name: '新增案例' }).click();
+  await page.getByLabel('案例 ID').fill('WEB_OTC_CASE');
+  await page.getByLabel('案例標題').fill('驗收 OTC 題');
+  await page.getByLabel('題目／處方內容').fill('OTC 驗收題目');
+  await page.getByLabel('教師解析').fill('OTC 驗收解析');
+  await page.getByLabel('OTC 需求 ID', { exact: false }).fill('HEAD_ACHE');
+  await page.getByLabel('OTC 過敏分類 ID', { exact: false }).fill('CLS_BASIC');
+  await page.getByLabel('我已完成本修訂的教師審核').check();
+  await page.getByRole('button', { name: '儲存案例' }).click();
+  await expect(page.getByText('驗收 OTC 題', { exact: true })).toBeVisible();
+
+  await nav.getByRole('link', { name: '評量管理與組卷' }).click();
+  await page.getByLabel('評量名稱').fill('多藥品處方評量');
+  await page.getByLabel('教師代碼').fill('RX2501');
+  await page.getByLabel('教師版本 ID').fill('phase2');
+  await page.getByLabel(/PHASE2_RX/).check();
+  await page.getByRole('button', { name: '檢查評量' }).click();
+  await expect(page.getByText(/無法作答 1 題/)).toBeVisible();
+  const bytes = placementWorkbook({ name: 'Rx', code: 'RX2501', version: 'phase2', selected: [], active: true, racks: [{
+    rackId: 'RX-01', placements: [{ slotIndex: 0, medicineId: 'A10BA02', selectable: true },
+      { slotIndex: 1, medicineId: 'COMB_01', selectable: true }],
+  }] });
+  await page.getByLabel('格位 Excel', { exact: true }).setInputFiles({ name: 'placement.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(bytes) });
+  await page.getByRole('button', { name: '預覽格位配置' }).click();
+  await expect(page.getByText(/格位差異 · 新增 2/)).toBeVisible();
+  await page.getByRole('button', { name: '確認套用格位' }).click();
+  await page.getByLabel('格位匯入方式').selectOption('append');
+  await page.getByRole('button', { name: '預覽格位配置' }).click();
+  await expect(page.getByRole('button', { name: '確認套用格位' })).toBeDisabled();
+  await page.getByRole('button', { name: '取消格位匯入' }).click();
+  await page.getByRole('button', { name: '檢查評量' }).click();
+  await expect(page.getByText(/驗證通過 · 1 題/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('phase2-assessment.png'), fullPage: true });
+
+  await nav.getByRole('link', { name: 'Excel 匯入' }).click();
+  await preview(changed);
+  await expect(page.getByText(/PHASE2_RX · 更新/)).toBeVisible();
+  await apply();
+  await nav.getByRole('link', { name: '評量管理與組卷' }).click();
+  await page.getByRole('button', { name: /RX2501/ }).click();
+  await expect(page.getByText(/需要重新驗證/)).toBeVisible();
+  await expect(page.getByLabel(/PHASE2_RX/)).toBeChecked();
+  const assessmentDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: '檢查並匯出' }).click();
+  await (await assessmentDownload).saveAs(assessment);
+  const assessmentZip = unzipSync(await readFile(assessment));
+  expect(JSON.parse(strFromU8(assessmentZip['index-proposal.json'])).code).toBe('RX2501');
+
+  await page.getByRole('button', { name: '新增空白評量' }).click();
+  await page.getByLabel('評量名稱').fill('OTC 配置驗收');
+  await page.getByLabel('教師代碼').fill('OT2501');
+  await page.getByLabel(/PHASE2_OTC/).check();
+  await page.getByLabel(/WEB_OTC_CASE/).check();
+  await page.locator('ol li').last().getByRole('button', { name: '上移' }).click();
+  await expect(page.locator('ol li').first()).toContainText('驗收 OTC 題');
+  await page.getByRole('combobox', { name: '藥品', exact: true }).selectOption('COMB_01');
+  await page.getByRole('button', { name: '加入格位' }).click();
+  await page.getByRole('button', { name: '儲存評量草稿' }).click();
+  await expect(page.getByText('評量草稿已儲存。')).toBeVisible();
+  await page.getByRole('button', { name: '檢查評量' }).click();
+  await expect(page.getByText(/可作答 1 題 · 無法作答 1 題/)).toBeVisible();
+  await expect(page.getByText(/WEB_OTC_CASE 缺少完整可選作答組合/)).toBeVisible();
+  await page.getByRole('button', { name: /RX2501/ }).click();
+  await expect(page.getByText('RX-01 第 2 格 · COMB_01 · 可選')).toBeVisible();
+  await expect(page.getByLabel(/PHASE2_OTC/)).not.toBeChecked();
+
+  await nav.getByRole('link', { name: '案例與評量發布' }).click();
+  await page.getByLabel(/PHASE2_RX/).check();
+  await page.screenshot({ path: info.outputPath('phase2-publish.png') });
+  const libraryDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: '檢查並產生案例發布包' }).click();
+  const zipPath = info.outputPath('case-library.zip');
+  await (await libraryDownload).saveAs(zipPath);
+  const zip = unzipSync(await readFile(zipPath));
+  const proposal = JSON.parse(strFromU8(zip['library-proposal.json']));
+  expect(proposal.cases.map(({ id }: { id: string }) => id)).toEqual(['PHASE2_RX']);
+  expect(zip['public/simulation/index.json']).toBeUndefined();
+  const context = await browser.newContext();
+  try {
+    const other = await context.newPage();
+    await other.route('**/simulation/case-library/index.json', async (route) => {
+      await route.fulfill({ json: mergeLibraryIndex(await (await route.fetch()).json(), proposal) });
+    });
+    for (const [path, bytes] of Object.entries(zip).filter(([path]) => path.startsWith('public/simulation/'))) {
+      await other.route('**/' + path.slice('public/'.length), (route) => route.fulfill({ contentType: 'application/json', body: Buffer.from(bytes) }));
+    }
+    await other.goto('./admin/#cases');
+    await expect(other.locator('.bank-list > li').filter({ hasText: 'PHASE2_RX' })).toContainText('已正式發布');
+  } finally { await context.close(); }
 });
