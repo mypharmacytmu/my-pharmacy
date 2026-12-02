@@ -42,10 +42,3 @@
 .result-modal[open] { animation: scorecard-appear .22s ease-out; }
 @keyframes scorecard-appear { from { opacity: 0; transform: translateY(.5rem); } }
 @media (prefers-reduced-motion: reduce) { .result-modal[open] { animation: none; } }
-
-.operation-caution {
-  border-inline-start: 4px solid #9d570e;
-  padding: .5rem .75rem;
-  background: #fff3dc;
-  color: #613308;
-}

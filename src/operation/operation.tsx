@@ -1,6 +1,5 @@
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fallbackDialogue, type DialoguePresentation, type PatientDialogue } from './dialogue';
-import { AssessmentCaution } from './caution';
 import { loadPatientDialogue } from './data';
 import { arrivalSeconds } from './patient';
 import { formLabel, type Medicine, type RackId } from '../model';
@@ -73,7 +72,6 @@ export function Operation({ initial, onExit, onRestart }: {
     {question && onRestart && <button onClick={() => {
       if (!unfinished || window.confirm('確定要重新開始嗎？目前作答進度將不會保留。')) onRestart();
     }}>再來一次</button>}
-    <AssessmentCaution />
     {question
       ? <Question key={question.id} run={{ ...run, scene: displayScene }} question={question} dialogue={dialogues && Object.hasOwn(dialogues, question.id) ? dialogues[question.id] : fallbackDialogue} dispatch={dispatch} />
       : <OperationResults report={operationReport(run)} onRestart={onRestart} />}

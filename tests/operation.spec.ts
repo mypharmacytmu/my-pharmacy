@@ -74,9 +74,11 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   expect(edition.pharmacy.racks.flatMap(({ placements }) => placements)).toHaveLength(5);
   await page.getByRole('button', { name: '教師指定藥局', exact: true }).click();
   await page.getByLabel('教師代碼').fill('demo31');
+  await expect(page.locator('.operation-entry').getByRole('note')).toHaveCount(0);
   await capture(page, 'teacher-code');
   await page.getByRole('button', { name: '載入教師藥局' }).click();
   await expect(page.getByRole('status')).toHaveText('載入成功，準備開始！');
+  await expect(page.locator('.operation-entry').getByRole('note')).toHaveCount(0);
   await expect(page.getByText(/demo-teacher-v1|依教師指定順序作答/)).toHaveCount(0);
   await page.getByLabel('學生姓名').fill('先前姓名');
   await page.getByRole('button', { name: '再來一次' }).click();
@@ -87,6 +89,7 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   await page.getByLabel('學生姓名').fill('工程測試');
   await capture(page, 'teacher-name');
   await page.getByRole('button', { name: '開始評量' }).click();
+  await expect(page.locator('.operation').getByRole('note')).toHaveCount(0);
   await expect(page.locator('[data-service-state]')).toHaveAttribute('data-service-state', 'entering');
   await expect(page.locator('output[aria-label="作答秒數"]')).toHaveCount(0);
   const scene = page.locator('[aria-label="3D 藥局總覽"]');
@@ -185,6 +188,7 @@ test('personal uses self-stocked items with both imported questions', async ({ p
   }
   await page.getByRole('button', { name: '返回藥局總覽' }).click();
   await page.getByRole('button', { name: '開始營業' }).click();
+  await expect(page.locator('.operation').getByRole('note')).toHaveCount(0);
   await startService(page);
   await expect(page.getByText(edition.cases[0].prompt, { exact: true })).toBeVisible();
   await pick(page, 'OTC-01', 0);
