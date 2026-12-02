@@ -59,6 +59,7 @@ async function expectResults(page: Page) {
   expect(await sharp(await readFile((await card.path())!)).metadata())
     .toMatchObject({ format: 'png', width: 1800, height: 720 });
   const drawn = await page.evaluate(() => (window as unknown as { demoPngLines: string[] }).demoPngLines);
+  expect(drawn).toContain('My Pharmacy v25｜成績卡');
   expect(drawn.join('')).toContain(warning);
   expect(drawn).toContain(score.replace('！', ''));
   expect(drawn.join('')).not.toContain('教師解析');
@@ -75,6 +76,14 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   await page.getByLabel('教師代碼').fill('demo31');
   await capture(page, 'teacher-code');
   await page.getByRole('button', { name: '載入教師藥局' }).click();
+  await expect(page.getByRole('status')).toHaveText('載入成功，準備開始！');
+  await expect(page.getByText(/demo-teacher-v1|依教師指定順序作答/)).toHaveCount(0);
+  await page.getByLabel('學生姓名').fill('先前姓名');
+  await page.getByRole('button', { name: '再來一次' }).click();
+  await expect(page.getByLabel('教師代碼')).toHaveValue('');
+  await page.getByLabel('教師代碼').fill('demo31');
+  await page.getByRole('button', { name: '載入教師藥局' }).click();
+  await expect(page.getByLabel('學生姓名')).toHaveValue('');
   await page.getByLabel('學生姓名').fill('工程測試');
   await capture(page, 'teacher-name');
   await page.getByRole('button', { name: '開始評量' }).click();
@@ -82,6 +91,8 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   await expect(page.locator('output[aria-label="作答秒數"]')).toHaveCount(0);
   const scene = page.locator('[aria-label="3D 藥局總覽"]');
   await expect(scene.locator('canvas')).toHaveAttribute('data-scene-ready', 'true');
+  await expect(scene.locator('.rack-tag').filter({ hasText: 'OTC-02' })).toBeVisible();
+  await expect(scene.getByText(/調劑桌|櫃檯|員工入口|南側入口|顧客等候區|員工區/)).toHaveCount(0);
   await scene.screenshot({ path: test.info().outputPath('patient-arrival.png') });
   await expect(page.getByRole('button', { name: '開啟病患對話' })).toBeVisible();
   await scene.screenshot({ path: test.info().outputPath('patient-at-counter.png') });
@@ -107,6 +118,46 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   await submit(page);
   await expect(page.getByText('處方三欄完全符合。')).toHaveCount(0);
   await expectResults(page);
+  await page.getByRole('dialog').getByRole('button', { name: '再來一次' }).click();
+  await expect(page.getByLabel('教師代碼')).toHaveValue('');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('teacher restart confirms before discarding the active answer and starts a fresh session', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: '教師指定藥局' }).click();
+  async function load() {
+    await page.getByLabel('教師代碼').fill('demo31');
+    await page.getByRole('button', { name: '載入教師藥局' }).click();
+    await expect(page.getByLabel('學生姓名')).toHaveValue('');
+  }
+  await load();
+  await page.getByLabel('學生姓名').fill('上次作答');
+  await page.getByRole('button', { name: '開始評量' }).click();
+  await startService(page);
+  await pick(page, 'OTC-02', 0);
+
+  const restart = page.getByRole('button', { name: '再來一次' });
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await restart.click();
+  await expect(page.getByRole('list', { name: '已選品項' }).getByRole('listitem')).toHaveCount(1);
+
+  const confirmation = page.waitForEvent('dialog');
+  const click = restart.click();
+  const dialog = await confirmation;
+  expect(dialog.message()).toBe('確定要重新開始嗎？目前作答進度將不會保留。');
+  await dialog.accept();
+  await click;
+  await expect(page.getByLabel('教師代碼')).toHaveValue('');
+  await expect(page.locator('[data-service-state]')).toHaveCount(0);
+
+  await load();
+  await page.getByLabel('學生姓名').fill('重新作答');
+  await page.getByRole('button', { name: '開始評量' }).click();
+  await expect(page.getByText('第 1／2 題 · OTC')).toBeVisible();
+  await expect(page.locator('output[aria-label="作答秒數"]')).toHaveCount(0);
+  await startService(page);
+  await expect(page.getByText('尚未選藥。')).toBeVisible();
 });
 
 test('personal uses self-stocked items with both imported questions', async ({ page }) => {

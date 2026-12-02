@@ -23,7 +23,9 @@ const blockedMessages = {
 const leaveMessage = '確定要離開營業模式嗎？本次未完成的作答將不會保留。';
 const decline = '抱歉，這個我們藥局沒有賣';
 
-export function Operation({ initial, onExit }: { initial: OperationRun; onExit: () => void }) {
+export function Operation({ initial, onExit, onRestart }: {
+  initial: OperationRun; onExit: () => void; onRestart?: () => void;
+}) {
   const [run, setRun] = useState(initial);
   const latest = useRef(run);
   const [presentation, setPresentation] = useState<DialoguePresentation>();
@@ -68,10 +70,13 @@ export function Operation({ initial, onExit }: { initial: OperationRun; onExit: 
 
   return <section className="operation">
     <button onClick={leave}>離開營業模式</button>
+    {question && onRestart && <button onClick={() => {
+      if (!unfinished || window.confirm('確定要重新開始嗎？目前作答進度將不會保留。')) onRestart();
+    }}>再來一次</button>}
     <AssessmentCaution />
     {question
       ? <Question key={question.id} run={{ ...run, scene: displayScene }} question={question} dialogue={dialogues && Object.hasOwn(dialogues, question.id) ? dialogues[question.id] : fallbackDialogue} dispatch={dispatch} />
-      : <OperationResults report={operationReport(run)} />}
+      : <OperationResults report={operationReport(run)} onRestart={onRestart} />}
   </section>;
 }
 
