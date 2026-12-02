@@ -7,6 +7,7 @@ for (const [target, path] of html.matchAll(/src="(case-bank-guide\/[^"]+\.png)"/
   html = html.replace(target, 'src="data:image/png;base64,' + (await readFile(directory + path)).toString('base64') + '"');
 }
 html = html.replace('href="./admin/"', 'href="https://mypharmacytmu.github.io/my-pharmacy/admin/"')
+  .replace('href="./admin/#dictionary"', 'href="https://mypharmacytmu.github.io/my-pharmacy/admin/#dictionary"')
   .replace('href="./"', 'href="https://mypharmacytmu.github.io/my-pharmacy/"')
   .replaceAll('href="templates/', 'href="https://mypharmacytmu.github.io/my-pharmacy/templates/');
 const browser = await chromium.launch({ executablePath: process.env.PHARMACY_CHROMIUM });

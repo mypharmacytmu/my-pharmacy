@@ -49,10 +49,10 @@ book.save(sys.argv[3])
   await expect(page.getByText(/OTC_INCREMENT_FIXTURE/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('case-bank-list.png') });
   const backupDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: '匯出備份' }).click();
+  await page.getByRole('button', { name: '下載我的編輯進度' }).click();
   const backup = info.outputPath('backup.json');
   await (await backupDownload).saveAs(backup);
-  await page.getByLabel('匯入備份').setInputFiles(backup);
+  await page.getByLabel('從備份恢復編輯進度').setInputFiles(backup);
   await expect(page.getByText(/修訂鍵重疊 3 筆/)).toBeVisible();
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: '確認取代草稿' }).click();

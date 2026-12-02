@@ -16,15 +16,15 @@ nav{display:flex;flex-wrap:wrap;gap:.7rem}nav a{border:1px solid #c6dcd0;border-
 <body><main>
 <header>
 <h1>My Pharmacy v25 題庫管理教師手冊</h1>
-<p>Phase 1 · 2026 年 12 月 2 日</p>
+<p>Phase 1.1 · 2026 年 12 月 2 日</p>
 <p>從 Excel 匯入案例，在瀏覽器選題與配置教學藥局，最後交給維護者審核發布。準備支援 WebGL 的瀏覽器及已確認的教師資料。</p>
-<nav aria-label="手冊目錄"><a href="#start">1 開始</a><a href="#import">2 匯入</a><a href="#cases">3 修訂</a><a href="#release">4 組卷</a><a href="#backup">5 備份</a><a href="#trouble">常見錯誤</a></nav>
+<nav aria-label="手冊目錄"><a href="#start">1 開始</a><a href="#import">2 匯入</a><a href="#cases">3 修訂</a><a href="#release">4 組卷</a><a href="#backup">5 備份</a><a href="#dictionary">6 字典管理</a><a href="#trouble">常見錯誤</a></nav>
 </header>
 <section id="start">
 <h2>1. 選擇管理功能</h2>
 <ol>
 <li>開啟學校提供的管理端。可用<a href="./admin/">目前網站的管理端</a>進入。</li>
-<li>「藥品教材管理」用於原有進貨教材；「案例題庫管理」可新增及追蹤修訂；「Excel 匯入」可預覽工作簿；「評量管理與發布」可組卷及出包。</li>
+<li>「藥品教材管理」用於原有進貨教材；「案例題庫管理」可新增及追蹤修訂；「Excel 匯入」可預覽工作簿；「評量管理與發布」可組卷及出包；「分類字典管理」可維護適應症及藥理分類。</li>
 </ol>
 <figure><img src="case-bank-guide/case-bank-home.png" alt="管理端四個入口"><figcaption>圖 1　Phase 1 測試站的操作入口。</figcaption></figure>
 </section>
@@ -58,12 +58,41 @@ nav{display:flex;flex-wrap:wrap;gap:.7rem}nav a{border:1px solid #c6dcd0;border-
 <figure><img src="case-bank-guide/case-bank-release.png" alt="評量組卷與發布測試畫面"><figcaption>圖 4　測試評量準備交接；RX2501 為驗收代碼。</figcaption></figure>
 </section>
 <section id="backup">
-<h2>5. 備份與還原</h2>
+<h2>5. 保存與恢復我的編輯進度</h2>
 <ol start="14">
-<li>用「匯出備份」下載本機題庫備份，保存至校內允許的位置。換裝置時使用「匯入備份」，核對修訂與代碼衝突。</li>
-<li>按「確認取代草稿」會取代目前瀏覽器中的題庫草稿。請先匯出現有備份，再選擇是否繼續。公開評量仍可從已發布清單取用。</li>
+<li>開啟「我的編輯進度與備份」。按「查看備份內容」核對案例修訂、藥品、評量、字典修改及原始版本，再按「下載我的編輯進度」。備份也包含商品名與停用資訊。</li>
+<li>換裝置後，按「從備份恢復編輯進度」選擇檔案。先核對建立時間、原始字典、重疊項目及將被取代的內容。</li>
+<li>可先按「先下載目前編輯進度」，再按「確認取代草稿」。看到「備份已還原」後返回題庫核對。選「取消還原」可保留這台裝置的資料。</li>
 </ol>
-<p>尚未發布的資料僅存在目前瀏覽器，換電腦不會自動同步。備份與發布包僅包含課程資料，請勿填入學生個資。</p>
+<p>已確認的修改會自動保存至目前瀏覽器。換電腦須使用備份，正式發布由維護者在審核通過後另行完成。</p>
+<figure><img src="case-bank-guide/dictionary-backup.png" alt="還原備份預覽與原始分類版本"><figcaption>圖 5　還原前可核對內容並先下載現有草稿。</figcaption></figure>
+</section>
+<section id="dictionary">
+<h2>6. 下載與編輯分類字典</h2>
+<ol start="17">
+<li>在 <a href="./admin/#dictionary">分類字典管理</a> 比對「網站已發布字典」與「本機字典」。按「下載目前正式字典 Excel」，或按「下載空白字典模板」。下載檔會帶版本與正式、草稿或模板狀態。</li>
+<li>新增適應症時按「新增適應症」，填分類 ID、顯示名稱及狀態，再按「儲存分類」。新增藥理分類時按「新增藥理分類」，使用相同步驟。教師須先確認名稱與專業語意。</li>
+<li>既有分類可按「編輯」改名稱或選 <code>deprecated</code> 停用。按「引用」先查使用的案例與藥品。原 ID 會保留。</li>
+</ol>
+<figure><img src="case-bank-guide/dictionary-home.png" alt="字典管理版本、下載與上傳"><figcaption>圖 6　頁面分別列出正式與本機版本。</figcaption></figure>
+</section>
+<section>
+<h2>7. 匯入新版字典</h2>
+<ol start="20">
+<li>在 Excel 編輯前兩張表，保留「03_版本說明」中的原始正式版本。ID 使用英數、底線或連字號，狀態填 <code>active</code> 或 <code>deprecated</code>。</li>
+<li>按「上傳新版字典 Excel」，看預覽中的新增、改名、停用及引用。若來源過時，先下載最新正式字典並比對衝突。確認後按「確認套用至本機字典草稿」，可下載本機版本備份。</li>
+<li>授課教師確認分類後按「檢查並建立新版本」，再按「確認教師核准」。頁面會顯示「已核准待發布」。可匯出字典審核包，或讓相依的評量將字典一併打包。</li>
+</ol>
+<figure><img src="case-bank-guide/dictionary-preview.png" alt="上傳字典後的變更預覽"><figcaption>圖 7　預覽測試字典新增一筆藥理分類。</figcaption></figure>
+</section>
+<section>
+<h2>8. 處理案例 Excel 的找不到代碼</h2>
+<ol start="23">
+<li>在錯誤表核對工作表、列、欄及 ID，查看上方「驗證使用」的字典版本。按「前往分類字典管理」，由教師確認應修正 Excel 還是新增分類。</li>
+<li>完成字典修改後回「Excel 匯入」，原檔在此工作階段仍保留。按「驗證並預覽」，看到「本機未發布字典草稿」時請先確認字典內容。若改的是工作簿，請重選修正後的檔案。</li>
+<li>相依評量出包前，先核准字典。交給維護者後，等網站「已發布字典」顯示新版本，即可確認上線。字典核准與藥品及處方的教師審核各自進行。</li>
+</ol>
+<figure><img src="case-bank-guide/dictionary-unknown.png" alt="案例匯入顯示未知 ID 並可開啟分類字典"><figcaption>圖 8　測試案例顯示未知分類及前往字典的入口。</figcaption></figure>
 </section>
 <section id="trouble">
 <h2>常見錯誤</h2>

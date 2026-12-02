@@ -11,6 +11,11 @@ export interface Dictionary {
   indications: Term[];
   drugClasses: Term[];
 }
+export interface DictionaryDraft {
+  baseVersion: string;
+  dictionary: Dictionary;
+  approvedAt?: string;
+}
 export type Review = 'DEMO' | '待審核' | '已核准';
 export interface Revision {
   caseId: string;
@@ -40,6 +45,7 @@ export interface Bank {
   brands: Record<string, string>;
   assessments: Assessment[];
   inactiveKeys?: string[];
+  dictionaryDraft?: DictionaryDraft;
 }
 export const blankBank: Bank = { schemaVersion: 1, updatedAt: '', revisions: [], medicines: [], brands: {}, assessments: [] };
 export const revisionKey = (revision: Revision) => revision.caseId + '/' + revision.revisionId;
@@ -67,6 +73,58 @@ export function validateDictionary(value: unknown): Dictionary {
     }
   }
   return data;
+}
+
+export const dictionaryKinds = ['indications', 'drugClasses'] as const;
+export type DictionaryKind = typeof dictionaryKinds[number];
+
+export function validateDictionaryTransition(base: Dictionary, next: Dictionary) {
+  validateDictionary(next);
+  if (!/^[a-z0-9-]{1,80}$/.test(next.version) || next.version === base.version)
+    throw new Error('請建立不同且有效的新字典版本。');
+  for (const kind of dictionaryKinds) {
+    const ids = new Set(next[kind].map(({ id }) => id));
+    for (const { id } of base[kind]) if (!ids.has(id))
+      throw new Error('已發布的分類 ID 必須保留：' + id);
+  }
+}
+
+export function dictionaryChanges(base: Dictionary, next: Dictionary) {
+  const changes = { existing: 0, added: 0, renamed: 0, deprecated: 0, activated: 0, removed: 0, impacted: [] as { kind: DictionaryKind; id: string }[] };
+  for (const kind of dictionaryKinds) {
+    const previous = new Map(base[kind].map((term) => [term.id, term]));
+    changes.existing += previous.size;
+    for (const term of next[kind]) {
+      const old = previous.get(term.id);
+      if (!old) changes.added++;
+      else {
+        previous.delete(term.id);
+        if (old.label !== term.label) changes.renamed++;
+        if (old.status !== term.status) {
+          if (term.status === 'deprecated') changes.deprecated++;
+          else changes.activated++;
+        }
+        if (old.label !== term.label || old.status !== term.status) changes.impacted.push({ kind, id: term.id });
+      }
+    }
+    changes.removed += previous.size;
+    for (const id of previous.keys()) changes.impacted.push({ kind, id });
+  }
+  return changes;
+}
+
+export function dictionaryReferences(bank: Bank, kind: DictionaryKind, id: string) {
+  const cases = bank.revisions.filter(({ question }) => question.kind === 'otc' &&
+    (kind === 'indications' ? question.requiredIndicationIds : question.allergyDrugClassIds).includes(id))
+    .map((revision) => revision.caseId + '／' + revision.revisionId);
+  const medicines = bank.medicines.filter((medicine) => kind === 'indications'
+    ? medicine.indicationIds?.includes(id) : medicine.drugClassId === id).map((medicine) => medicine.id);
+  return { cases, medicines };
+}
+
+export function usableDictionaryDraft(bank: Bank, official: Dictionary) {
+  const draft = bank.dictionaryDraft;
+  return draft?.baseVersion === official.version ? draft : undefined;
 }
 
 export function taxonomy(dictionary: Dictionary): TeachingTaxonomy {
@@ -119,6 +177,19 @@ export function validateBackup(value: unknown, dictionary: Dictionary, publicRev
   if (bank?.schemaVersion !== 1 || !isoDate(bank.updatedAt) || !Array.isArray(bank.revisions) ||
       !Array.isArray(bank.medicines) || !bank.brands || typeof bank.brands !== 'object' || Array.isArray(bank.brands) ||
       !Array.isArray(bank.assessments)) throw new Error('備份格式或版本不支援。');
+  let releasedDraft = false;
+  if (bank.dictionaryDraft !== undefined) {
+    const draft = bank.dictionaryDraft;
+    const base = dictionaries.get(draft?.baseVersion);
+    if (!base || (draft.approvedAt !== undefined && !isoDate(draft.approvedAt)))
+      throw new Error('備份字典草稿缺少可驗證的原始版本或核准時間。');
+    validateDictionaryTransition(base, draft.dictionary);
+    const published = dictionaries.get(draft.dictionary.version);
+    if (published && JSON.stringify(published) !== JSON.stringify(draft.dictionary))
+      throw new Error('備份字典版本與網站的已發布內容衝突。');
+    releasedDraft = Boolean(published);
+    dictionaries = new Map([...dictionaries, [draft.dictionary.version, draft.dictionary]]);
+  }
   const known = [...dictionaries.values()];
   const terms = (kind: 'indications' | 'drugClasses') => [...new Map(known.flatMap(
     (version) => version[kind].map((term) => [term.id, term] as const),
@@ -142,7 +213,9 @@ export function validateBackup(value: unknown, dictionary: Dictionary, publicRev
   for (const [id, brand] of Object.entries(bank.brands)) {
     if (!medicineIds.has(id) || typeof brand !== 'string' || !brand.trim()) throw new Error('備份商品名資料不正確。');
   }
-  const keys = new Set([...bank.revisions, ...publicRevisions].map(revisionKey));
+  const keys = new Set(bank.revisions.map(revisionKey));
+  if (keys.size !== bank.revisions.length) throw new Error('備份內含重複的案例修訂。');
+  for (const revision of publicRevisions) keys.add(revisionKey(revision));
   if (bank.inactiveKeys !== undefined && (!Array.isArray(bank.inactiveKeys) ||
       !bank.inactiveKeys.every((key) => keys.has(key)))) throw new Error('備份停用修訂不存在。');
   for (const item of bank.assessments) {
@@ -154,7 +227,7 @@ export function validateBackup(value: unknown, dictionary: Dictionary, publicRev
             !medicineIds.has(placement?.medicineId) || !Number.isInteger(placement.slotIndex) ||
             typeof placement.selectable !== 'boolean'))) throw new Error('備份評量格式或參照不正確。');
   }
-  return bank;
+  return releasedDraft ? { ...bank, dictionaryDraft: undefined } : bank;
 }
 
 export function assessmentIds(assessment: Assessment) {

@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { assertActiveTaxonomy } from '../src/case-bank/publication';
+import { taxonomy, validateDictionary, validateDictionaryTransition, type Dictionary } from '../src/case-bank/model';
 import { c05Positions } from '../src/c05';
 import { forms, slots } from '../src/model';
 import { planPersonalResource, type PersonalPracticeResource } from '../src/operation/data';
@@ -54,11 +56,44 @@ if (process.argv[2] === '--fields') {
       if (!previous(path).equals(readFileSync(join(root, path))))
         throw new Error(`已發布分類快照不可修改：${path}`);
     }
+    const dictionaryIndexPath = 'taxonomies/index.json';
+    const dictionaries = new Map<string, Dictionary>();
+    if (existsSync(join(root, dictionaryIndexPath))) {
+      const registry = read(join(root, dictionaryIndexPath));
+      if (registry.schemaVersion !== 1 || !Array.isArray(registry.versions) ||
+          !registry.versions.includes(registry.current) || new Set(registry.versions).size !== registry.versions.length)
+        throw new Error('分類索引無效。');
+      for (const version of registry.versions) {
+        if (typeof version !== 'string' || !/^[a-z0-9-]{1,80}$/.test(version)) throw new Error('分類索引版本無效。');
+        const value = validateDictionary(read(join(root, 'taxonomies', version + '.json')));
+        if (value.version !== version) throw new Error('索引與分類版本不一致。');
+        dictionaries.set(version, value);
+      }
+      if (priorPaths.has(tracked(dictionaryIndexPath))) {
+        const old = JSON.parse(previous(dictionaryIndexPath).toString());
+        if (old.versions.some((version: string) => !dictionaries.has(version)))
+          throw new Error('已發布分類版本不可從索引移除。');
+        if (old.current !== registry.current) {
+          if (old.versions.includes(registry.current)) throw new Error('正式字典不可倒退至已發布版本。');
+          validateDictionaryTransition(dictionaries.get(old.current)!, dictionaries.get(registry.current)!);
+        }
+      }
+    } else if (priorPaths.has(tracked(dictionaryIndexPath))) throw new Error('正式分類索引不可移除。');
+
     const personalCaseIds = personal.source.cases.map(({ id }) => id);
     const versions = new Set<string>();
     for (const { manifest } of Object.values(index.codes)) {
       const teacher = validateTeacherPublication(read(join(root, manifest)), manifest).edition;
       versions.add(teacher.version);
+      const newlyPublished = Boolean(base && !/^0{40}$/.test(base) && !priorPaths.has(tracked(manifest)));
+      if (existsSync(join(root, 'case-bank', teacher.version + '.json')) ||
+          (newlyPublished && teacher.rulesVersion === 'phase2a-2')) {
+        const dict = dictionaries.get(teacher.taxonomy.taxonomyVersion);
+        if (!dict || JSON.stringify(taxonomy(dict)) !== JSON.stringify(teacher.taxonomy))
+          throw new Error('題庫教師評量依賴的分類快照尚未登錄或內容不符：' + teacher.version);
+        if (!priorPaths.has(tracked(manifest)))
+          assertActiveTaxonomy(dict, teacher.cases, teacher.pharmacy.medicines, teacher.pharmacy.racks);
+      }
       const path = join(root, 'dialogue', 'teacher', `${teacher.version}.json`);
       const sidecar = existsSync(path) ? validateDialogue(read(path)) : dialogue;
       if (sidecar.teacherVersion !== teacher.version) throw new Error(`教師對話與案例的版本不相符：${teacher.version}`);
