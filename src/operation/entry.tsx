@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Game } from '../model';
-import { AssessmentCaution } from './caution';
 import { activateC05 } from '../c05';
 import { loadTeacherVersion, type TeacherLoadResult } from '../simulation/teacher-loader';
 import { createPersonalSession } from '../simulation/personal-session';
@@ -60,7 +59,6 @@ export function TeacherStart({ onStart }: { onStart: (run: OperationRun) => void
   const publication = loaded?.publication;
   return <section className="panel operation-entry">
     <h1>教師指定藥局</h1>
-    <AssessmentCaution />
     {!publication ? <form key="teacher-code" onSubmit={async (event) => {
       event.preventDefault();
       if (pending.current) return;
