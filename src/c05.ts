@@ -9,7 +9,6 @@ export const c05Plan = {
     [8.00, 1.45, 8.65, 3.10],
   ] satisfies PlanBox[],
   table: [1.50, 0.60, 2.90, 1.20] as PlanBox,
-  waiting: [2.85, 5.55, 4.10, 7.25] as PlanBox,
   entrance: [4.60, 6.40] as const,
 };
 

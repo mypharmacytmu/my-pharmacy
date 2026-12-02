@@ -61,7 +61,7 @@ export function TeacherStart({ onStart }: { onStart: (run: OperationRun) => void
   return <section className="panel operation-entry">
     <h1>教師指定藥局</h1>
     <AssessmentCaution />
-    {!publication ? <form onSubmit={async (event) => {
+    {!publication ? <form key="teacher-code" onSubmit={async (event) => {
       event.preventDefault();
       if (pending.current) return;
       const code = String(new FormData(event.currentTarget).get('code'));
@@ -87,7 +87,7 @@ export function TeacherStart({ onStart }: { onStart: (run: OperationRun) => void
     }}>
       <label>教師代碼<input required name="code" autoComplete="off" /></label>
       <button className="primary" disabled={busy}>{busy ? '載入中…' : '載入教師藥局'}</button>
-    </form> : <form onSubmit={(event) => {
+    </form> : <form key="student-name" onSubmit={(event) => {
       event.preventDefault();
       if (publication.schedule.kind !== 'fixed') return;
       const name = String(new FormData(event.currentTarget).get('student')).trim();
@@ -98,10 +98,10 @@ export function TeacherStart({ onStart }: { onStart: (run: OperationRun) => void
         scene: snapshotScene(publication.edition.pharmacy),
       });
     }}>
-      <p>已載入唯讀版本 {publication.edition.version}。依教師指定順序作答。</p>
+      <p role="status">載入成功，準備開始！</p>
       <label>學生姓名<input required name="student" autoComplete="off" /></label>
       <button className="primary">開始評量</button>
-      <button type="button" onClick={() => { setLoaded(undefined); setMessage(''); }}>更換代碼</button>
+      <button type="button" onClick={() => { setLoaded(undefined); setMessage(''); }}>再來一次</button>
     </form>}
     {message && <p role="alert">{message}</p>}
   </section>;

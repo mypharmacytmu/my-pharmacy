@@ -307,7 +307,8 @@ function App() {
             {page === 'personal-start' && <PersonalStart game={game} onStart={startOperation} onBack={() => navigate('scene')} />}
             {page === 'teacher-start' && <TeacherStart onStart={startOperation} />}
             {page === 'operation' && operation && <Operation initial={operation}
-              onExit={() => navigate(operation.mode === 'personal' ? 'scene' : 'home')} />}
+              onExit={() => navigate(operation.mode === 'personal' ? 'scene' : 'home')}
+              onRestart={operation.mode === 'teacher' ? () => navigate('teacher-start') : undefined} />}
             {page === 'scene' && (
               <Pharmacy
                 game={game}

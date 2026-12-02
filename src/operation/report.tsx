@@ -96,7 +96,7 @@ export function OperationReview({ item }: { item: ReviewItem }) {
   </article>;
 }
 
-const cardTitle = 'My Pharmacy v25｜測試用 DEMO';
+const cardTitle = 'My Pharmacy v25｜成績卡';
 const caution = '教學模擬用途，非實際用藥建議。';
 
 async function exportPng(report: Report, date: string) {
@@ -125,7 +125,7 @@ async function exportPng(report: Report, date: string) {
   download(blob, 'My-Pharmacy-成績卡.png');
 }
 
-export function OperationResults({ report }: { report: Report }) {
+export function OperationResults({ report, onRestart }: { report: Report; onRestart?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const reopen = useRef<HTMLButtonElement>(null);
   const [details, setDetails] = useState(false);
@@ -144,6 +144,7 @@ export function OperationResults({ report }: { report: Report }) {
 
   return <section>
     <button ref={reopen} onClick={() => dialog.current?.showModal()}>開啟營業成果</button>
+    {onRestart && <button onClick={onRestart}>再來一次</button>}
     <dialog ref={dialog} className="medicine-label result-modal" aria-labelledby="result-title"
       onCancel={(event) => { event.preventDefault(); close(); }}>
       <h1 id="result-title">{report.studentName ? `${report.studentName}藥師，辛苦了！` : '藥師，辛苦了！'}</h1>
@@ -163,6 +164,7 @@ export function OperationResults({ report }: { report: Report }) {
           try { await exportPng(report, date); }
           catch { setError('無法產生成績 PNG，請重試。'); }
         }}>下載成績卡</button>
+        {onRestart && <button onClick={onRestart}>再來一次</button>}
         <button onClick={close}>關閉</button>
       </div>
       {error && <p role="alert">{error}</p>}

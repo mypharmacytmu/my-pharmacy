@@ -203,7 +203,7 @@ function PlanBlock({ bounds, bottom = 0, height, color }: {
     color={color} />;
 }
 
-const C05Room = memo(function C05Room({ overlay, patientPhase }: { overlay: Overlay; patientPhase?: 'entering' | 'present' }) {
+const C05Room = memo(function C05Room() {
   const { width, depth } = c05Room;
   const [doorWest, doorEast] = c05Plan.entrance;
   const rail = 0.12;
@@ -224,7 +224,6 @@ const C05Room = memo(function C05Room({ overlay, patientPhase }: { overlay: Over
         <PlanBlock key={west} bounds={[west, 3.63, east, 3.65]} height={0.005} color="#805998" />
       ))}
       <PlanBlock bounds={[4.30, 3.75, 6.70, 8.5]} height={0.004} color="#cce8df" />
-      <PlanBlock bounds={c05Plan.waiting} height={0.006} color="#e8cb8b" />
       {cutaway.map((bounds) => <PlanBlock key={bounds.join(',')} bounds={bounds} height={0.20} color="#749789" />)}
       <PlanBlock bounds={[doorWest - 0.08, depth, doorWest, depth + rail]} height={2.2} color="#2b8065" />
       <PlanBlock bounds={[doorEast, depth, doorEast + 0.08, depth + rail]} height={2.2} color="#2b8065" />
@@ -237,19 +236,6 @@ const C05Room = memo(function C05Room({ overlay, patientPhase }: { overlay: Over
       ))}
       <PlanBlock bounds={c05Plan.table} height={0.78} color="#76998d" />
       <PlanBlock bounds={c05Plan.table} bottom={0.78} height={0.05} color="#f6fcf9" />
-      {([
-        ['顧客等候區', 3.48, 6.40, 0.10],
-        ['調劑桌', 2.20, 0.90, 0.90],
-        ['員工區', 6.75, 2.15, 0.17],
-        ['員工入口', 2.20, 3.65, 0.12],
-        ['L 型服務櫃檯', 4.42, 3.38, 1.07],
-        ['南側入口', 5.50, 8.50, 2.40],
-      ] as const).filter(([label]) => !patientPhase ||
-        (label !== '員工區' && label !== 'L 型服務櫃檯' && (label !== '南側入口' || patientPhase !== 'entering'))).map(([label, x, south, height]) => (
-        <Html key={label} portal={overlay} position={planPoint(x, south, height)} center style={{ pointerEvents: 'none' }}>
-          <span className="zone-tag">{label}</span>
-        </Html>
-      ))}
     </>
   );
 });
@@ -473,7 +459,7 @@ export function Scene({
           </>
         ) : (
           <>
-            <C05Room overlay={overlay} patientPhase={patient ? (patient.entering ? 'entering' : 'present') : undefined} />
+            <C05Room />
             {patient && <Patient {...patient} overlay={overlay} />}
             <RoomPackages game={game} layoutPositions={c05Positions} onRack={onRack} />
             {c05Positions.map((position) => {

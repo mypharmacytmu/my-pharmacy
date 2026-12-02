@@ -276,7 +276,6 @@ p {
 .scene > p {
   padding: 1rem;
 }
-.zone-tag,
 .rack-tag {
   white-space: nowrap;
   border: 1px solid #cfe3d7;
@@ -286,10 +285,6 @@ p {
   font-size: 0.72rem;
   font-weight: 800;
   color: #255446;
-}
-.zone-tag {
-  color: #14523f;
-  font-size: 0.8rem;
 }
 .floor-add {
   min-height: 30px;

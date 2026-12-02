@@ -10,7 +10,7 @@ test('C-05 patient follows the central aisle with clearance from furniture and r
   expect(x + radius).toBeLessThan(c05Plan.entrance[1]);
   expect(entry).toBeLessThanOrEqual(c05Room.depth);
   expect(desk).toBeGreaterThan(c05Plan.counter[0][3]);
-  for (const [west, north, east, south] of [...c05Plan.counter, c05Plan.table, c05Plan.waiting, ...c05Racks.map(({ bounds }) => bounds)]) {
+  for (const [west, north, east, south] of [...c05Plan.counter, c05Plan.table, ...c05Racks.map(({ bounds }) => bounds)]) {
     const intersects = x + radius >= west && x - radius <= east && desk - radius <= south && entry + radius >= north;
     expect(intersects).toBe(false);
   }
