@@ -1,3 +1,4 @@
+import { applyCaseUpdate, latestCases } from './latest';
 import { evaluateFeasibility } from '../simulation/engine';
 import { c05Positions } from '../c05';
 import { forms, slots } from '../model';
@@ -35,6 +36,8 @@ const courseLabels = ['教材名稱', '教師版本', '個人練習版本', '案
 
 export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Dictionary, bank: Bank, options: {
   publishedIds?: readonly string[];
+  publishedRevisions?: readonly Revision[];
+  updateExisting?: boolean;
   createRevisions?: boolean;
   publishedCodes?: readonly string[];
   publishedVersions?: readonly string[];
@@ -61,7 +64,7 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
   const importedMedicines = rowValues(byName.get(mn), headers[1].length);
   const importedCases = rowValues(byName.get(cn), headers[0].length);
   const inputCaseIds = new Set<string>();
-  const existingCaseIds = new Set([...bank.revisions.map(({ caseId }) => caseId), ...(options.publishedIds ?? [])]);
+  const existingCaseIds = new Set([...bank.revisions.map(({ caseId }) => caseId), ...(options.publishedIds ?? []), ...(options.publishedRevisions ?? []).map(({ caseId }) => caseId)]);
 
   function terms(cell: Cell, allowed: ReadonlySet<string>, sheet: string, row: number, field: string, kind: 'taxonomy' | 'medicine', required: boolean) {
     const ids = empty(cell) ? [] : String(cell).split(';').map((id) => id.trim());
@@ -95,6 +98,8 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
     if (previous && JSON.stringify(previous) !== JSON.stringify(medicine))
       error(mn, row, '藥品 ID', 'duplicate', '藥品 ID 已存在且資料不同：' + id, '保留同一筆內容，或替新藥品建立新 ID。');
     else medicines.set(id, medicine);
+    if (options.updateExisting && value(brand) && Object.hasOwn(brands, id) && brands[id] !== value(brand))
+      error(mn, row, '商品名', 'duplicate', '同一藥品的商品名已有不同內容。', '保留既有商品名或使用新藥品 ID。');
     if (value(brand)) Object.defineProperty(brands, id, { value: value(brand), enumerable: true, configurable: true, writable: true });
   }
 
@@ -108,7 +113,7 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
     const [key, type, patient, speech, prompt, explanation, seconds, open, needs, allergies, pregnancy, cap, rx, status, title] = cells;
     const id = value(key);
     if (!stableId.test(id)) error(cn, row, '案例編號', 'format', '案例 ID 格式不正確。', '填寫英數、底線或連字號。');
-    if (inputCaseIds.has(id) || (!options.createRevisions && existingCaseIds.has(id)))
+    if (inputCaseIds.has(id) || (!options.updateExisting && !options.createRevisions && existingCaseIds.has(id)))
       error(cn, row, '案例編號', 'duplicate', '案例 ID 重複：' + id, '改用新 ID；若要修訂既有案例，請在題庫建立新修訂。');
     inputCaseIds.add(id);
     const kind = value(type);
@@ -217,8 +222,30 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
     }), racks, active: true };
   }
 
+  const previous = latestCases([...bank.revisions, ...(options.publishedRevisions ?? [])]);
+  let updated = bank.revisions;
+  const updates = revisions.map((row) => {
+    if (!options.updateExisting) return { caseId: row.caseId, action: '新增' };
+    const old = previous.get(row.caseId);
+    const result = applyCaseUpdate({ ...bank, revisions: updated }, row, old);
+    updated = result.revisions;
+    const labels: Record<string, string> = {
+      title: '標題', prompt: '題目', explanation: '教師解析', targetSeconds: '目標秒數',
+      allowPersonalPractice: '個人練習', kind: '題型', pregnancy: '懷孕', maxDistinctMedicines: '品項上限',
+      requiredIndicationIds: '適應症', allergyDrugClassIds: '過敏分類',
+      answerMedicineId: 'RX 正確藥品（舊）', answerMedicineIds: 'RX 正確藥品',
+    };
+    const before = new Map(Object.entries(old?.question ?? {}));
+    const after = new Map(Object.entries(row.question));
+    const entries = [...new Set([...before.keys(), ...after.keys()])].map((key) => [labels[key] ?? key, before.get(key), after.get(key)]);
+    const differences = old ? [...entries, ['病患對話', old.dialogue, row.dialogue], ['審核', old.review, row.review],
+      ['分類版本', old.taxonomyVersion, row.taxonomyVersion]]
+      .filter(([, from, to]) => JSON.stringify(from) !== JSON.stringify(to))
+      .map(([field, from, to]) => ({ field: String(field), from: from == null ? '空白' : JSON.stringify(from), to: to == null ? '空白' : JSON.stringify(to) })) : [];
+    return { caseId: row.caseId, action: result.result, differences };
+  });
   const next: Bank = {
-    ...bank, updatedAt: now, revisions: [...bank.revisions, ...revisions], medicines: [...medicines.values()],
+    ...bank, updatedAt: now, revisions: options.updateExisting ? updated : [...bank.revisions, ...revisions], medicines: [...medicines.values()],
     brands, assessments: assessment ? [...bank.assessments, assessment] : bank.assessments,
   };
   if (!issues.length) {
@@ -235,5 +262,5 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
       }
     } catch (exception) { error('活頁簿', 1, '資料驗證', 'format', String(exception), '檢查工作簿內容。'); }
   }
-  return { issues, previews, count: importedCases.length, existingCount: previews.filter(({ id }) => existingCaseIds.has(id)).length, newCount: previews.filter(({ id }) => id && !existingCaseIds.has(id)).length, next: issues.length ? undefined : next };
+  return { issues, previews, updates, count: importedCases.length, existingCount: previews.filter(({ id }) => existingCaseIds.has(id)).length, newCount: previews.filter(({ id }) => id && !existingCaseIds.has(id)).length, next: issues.length ? undefined : next };
 }

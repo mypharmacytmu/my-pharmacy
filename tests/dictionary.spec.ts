@@ -5,7 +5,7 @@ import readWorkbook from 'read-excel-file/node';
 import { dictionaryWorkbook } from '../src/case-bank/dictionary-workbook';
 import { validateDictionary } from '../src/case-bank/model';
 
-test('teacher edits and downloads a dictionary, rechecks retained Excel, and restores backup on another device', async ({ page, browser }, info) => {
+test('teacher edits and downloads a dictionary, rechecks retained Excel', async ({ page }, info) => {
   await page.goto('./admin/#dictionary');
   await expect(page.getByText('網站已發布字典 case-bank-taxonomy-v1', { exact: true })).toBeVisible();
   const officialDownload = page.waitForEvent('download');
@@ -44,7 +44,6 @@ b.save(sys.argv[2])
 `, 'docs/v25/My_Pharmacy_v25_教師案例編輯模板.xlsx', incremental]);
   const navigation = page.getByRole('navigation', { name: '教材管理入口' });
   await navigation.getByRole('link', { name: 'Excel 匯入' }).click();
-  await page.getByLabel('匯入模式').selectOption('incremental');
   await page.getByLabel('Excel 工作簿').setInputFiles(incremental);
   await page.getByRole('button', { name: '驗證並預覽' }).click();
   await expect(page.getByText('找不到有效代碼：TEST_INDICATION')).toBeVisible();
@@ -79,30 +78,4 @@ b.save(sys.argv[2])
   await page.getByRole('button', { name: '確認教師核准' }).click();
   await expect(page.getByText(/已核准待發布/)).toBeVisible();
 
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: '下載我的編輯進度' }).click();
-  const backup = info.outputPath('progress-backup.json');
-  await (await download).saveAs(backup);
-  const envelope = JSON.parse(await readFile(backup, 'utf8'));
-  expect(envelope.schemaVersion).toBe(2);
-  expect(envelope.bank.dictionaryDraft.baseVersion).toBe(official.version);
-  const other = await browser.newContext();
-  try {
-    const restored = await other.newPage();
-    await restored.goto('./admin/#dictionary');
-    await restored.getByLabel('從備份恢復編輯進度').setInputFiles(backup);
-    await expect(restored.getByRole('heading', { name: '恢復備份預覽' })).toBeVisible();
-    await restored.getByRole('heading', { name: '恢復備份預覽' }).scrollIntoViewIfNeeded();
-    await restored.screenshot({ path: info.outputPath('dictionary-backup.png') });
-    await expect(restored.getByText('網頁測試分類', { exact: true })).toHaveCount(0);
-    restored.once('dialog', (dialog) => dialog.accept());
-    await restored.getByRole('button', { name: '確認取代草稿' }).click();
-    await expect(restored.getByText('網頁測試分類', { exact: true })).toBeVisible();
-    await restored.getByLabel('從備份恢復編輯進度').setInputFiles({
-      name: 'bad-backup.json', mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify({ ...envelope, baseDictionaryVersion: 'not-registered' })),
-    });
-    await expect(restored.getByRole('alert')).toContainText('原始字典版本尚未登錄');
-    await expect(restored.getByText('網頁測試分類', { exact: true })).toBeVisible();
-  } finally { await other.close(); }
 });

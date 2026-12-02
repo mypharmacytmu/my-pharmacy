@@ -26,7 +26,7 @@ import './case-bank/style.css';
 import type { BankTab } from './case-bank/admin';
 
 const CaseBankAdmin = lazy(() => import('./case-bank/admin'));
-const sections = [['medicine', '藥品教材管理'], ['cases', '案例題庫管理'], ['import', 'Excel 匯入'], ['release', '評量管理與發布'], ['dictionary', '分類字典管理']] as const;
+const sections = [['medicine', '藥品教材管理'], ['cases', '案例題庫管理'], ['import', 'Excel 匯入'], ['release', '評量管理與組卷'], ['dictionary', '分類字典管理'], ['publish', '案例與評量發布']] as const;
 const activeSection = () => sections.find(([key]) => location.hash === '#' + key)?.[0] ?? 'medicine';
 
 interface Theme {

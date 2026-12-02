@@ -34,6 +34,9 @@ export interface Assessment {
   code: string;
   version: string;
   selected: string[];
+  selectedCaseIds?: string[];
+  verifiedSignature?: string;
+  exportedSignature?: string;
   racks: PharmacySnapshot['racks'];
   active: boolean;
 }
@@ -45,6 +48,10 @@ export interface Bank {
   brands: Record<string, string>;
   assessments: Assessment[];
   inactiveKeys?: string[];
+  caseBankPhase?: 2;
+  caseStatus?: Record<string, 'active' | 'inactive'>;
+  exportedCases?: string[];
+  exportedCaseStates?: Record<string, string>;
   dictionaryDraft?: DictionaryDraft;
 }
 export const blankBank: Bank = { schemaVersion: 1, updatedAt: '', revisions: [], medicines: [], brands: {}, assessments: [] };
@@ -219,7 +226,8 @@ export function validateBackup(value: unknown, dictionary: Dictionary, publicRev
   if (bank.inactiveKeys !== undefined && (!Array.isArray(bank.inactiveKeys) ||
       !bank.inactiveKeys.every((key) => keys.has(key)))) throw new Error('備份停用修訂不存在。');
   for (const item of bank.assessments) {
-    if (!Array.isArray(item?.selected) || !item.selected.every((key) => keys.has(key)) ||
+    if (!Array.isArray(item?.selected) || !item.selected.every((key) => typeof key === 'string') ||
+        (item.selectedCaseIds !== undefined && (!Array.isArray(item.selectedCaseIds) || !item.selectedCaseIds.every((id) => typeof id === 'string'))) ||
         typeof item.name !== 'string' || typeof item.code !== 'string' || typeof item.version !== 'string' ||
         typeof item.active !== 'boolean' || !Array.isArray(item.racks) ||
         item.racks.some((rack: PharmacySnapshot['racks'][number]) => typeof rack?.rackId !== 'string' ||
@@ -227,6 +235,9 @@ export function validateBackup(value: unknown, dictionary: Dictionary, publicRev
             !medicineIds.has(placement?.medicineId) || !Number.isInteger(placement.slotIndex) ||
             typeof placement.selectable !== 'boolean'))) throw new Error('備份評量格式或參照不正確。');
   }
+  if (bank.caseStatus !== undefined && (!bank.caseStatus || Array.isArray(bank.caseStatus) ||
+      Object.entries(bank.caseStatus).some(([id, value]) => !safeId(id) || !['active', 'inactive'].includes(value))))
+    throw new Error('案例啟用狀態格式不正確。');
   return releasedDraft ? { ...bank, dictionaryDraft: undefined } : bank;
 }
 

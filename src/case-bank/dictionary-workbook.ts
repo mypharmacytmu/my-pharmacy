@@ -7,12 +7,7 @@ const columns = ['ID', '中文名稱', '狀態'];
 const xml = (text: string) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[<>&"']/g,
   (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[char]!);
 
-export function dictionaryWorkbook(dictionary: Dictionary, baseVersion: string, state: string, template = false) {
-  const book = [
-    ...dictionaryKinds.map((kind) => [columns, ...(template ? [] : dictionary[kind].map(({ id, label, status }) => [id, label, status]))]),
-    [['欄位', '內容'], ['原始正式版本', baseVersion], ['資料版本', dictionary.version], ['資料狀態', state],
-      ['格式', 'ID 使用英數、底線或連字號。狀態填 active 或 deprecated。空白模板可提供增量。保留原始版本。']],
-  ];
+export function writeWorkbook(names: readonly string[], book: readonly (readonly string[][])[]) {
   const sheetType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
   const schema = 'http://schemas.openxmlformats.org/';
   const rel = schema + 'officeDocument/2006/relationships';
@@ -23,10 +18,19 @@ export function dictionaryWorkbook(dictionary: Dictionary, baseVersion: string, 
     'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${schema}package/2006/relationships">${names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`,
   };
   for (const [index, rows] of book.entries()) {
-    files[`xl/worksheets/sheet${index + 1}.xml`] = `<worksheet xmlns="${schema}spreadsheetml/2006/main"><cols><col min="1" max="1" width="24" customWidth="1"/><col min="2" max="2" width="48" customWidth="1"/><col min="3" max="3" width="18" customWidth="1"/></cols><sheetData>${rows.map((row, i) =>
-      `<row r="${i + 1}">${row.map((cell, j) => `<c r="${'ABC'[j]}${i + 1}" t="inlineStr"><is><t xml:space="preserve">${xml(cell)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
+    files[`xl/worksheets/sheet${index + 1}.xml`] = `<worksheet xmlns="${schema}spreadsheetml/2006/main"><cols><col min="1" max="1" width="24" customWidth="1"/><col min="2" max="2" width="48" customWidth="1"/><col min="3" max="6" width="18" customWidth="1"/></cols><sheetData>${rows.map((row, i) =>
+      `<row r="${i + 1}">${row.map((cell, j) => `<c r="${String.fromCharCode(65 + j)}${i + 1}" t="inlineStr"><is><t xml:space="preserve">${xml(cell)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
   }
   return zipSync(Object.fromEntries(Object.entries(files).map(([path, content]) => [path, strToU8(content)])));
+}
+
+export function dictionaryWorkbook(dictionary: Dictionary, baseVersion: string, state: string, template = false) {
+  const book = [
+    ...dictionaryKinds.map((kind) => [columns, ...(template ? [] : dictionary[kind].map(({ id, label, status }) => [id, label, status]))]),
+    [['欄位', '內容'], ['原始正式版本', baseVersion], ['資料版本', dictionary.version], ['資料狀態', state],
+      ['格式', 'ID 使用英數、底線或連字號。狀態填 active 或 deprecated。空白模板可提供增量。保留原始版本。']],
+  ];
+  return writeWorkbook(names, book);
 }
 
 export function inspectDictionaryWorkbook(sheets: Sheet[], official: Dictionary, editing: Dictionary, registry: ReadonlyMap<string, Dictionary>) {

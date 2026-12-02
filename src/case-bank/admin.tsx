@@ -5,21 +5,24 @@ import { slots } from '../model';
 import { validateTeacherPublication } from '../simulation/teacher-publication';
 import { prescriptionAnswerIds } from '../simulation/model';
 import { SimulationValidationError } from '../simulation/validation';
-import { loadBankCatalog, loadPublishedHistory, readPublic } from './catalog';
+import { loadBankCatalog, loadPublishedHistory, loadLibrary, readLibraryRevision, readPublic } from './catalog';
 import { blankBank, revisionKey, usableDictionaryDraft, validateBackup, type Assessment, type Bank, type Dictionary, type Revision } from './model';
 import { packageAssessment, prepareAssessment } from './publication';
 import { readBank, saveBank } from './storage';
-import { headers, inspectWorkbook, sheetNames, type Mode } from './workbook';
+import { headers, inspectWorkbook, sheetNames } from './workbook';
 import { DictionaryAdmin, readLimitedWorkbook } from './dictionary-admin';
-import { backupCounts, backupOverlap, createBackup, inspectBackup } from './backup';
+import { applyCaseUpdate, assessmentCaseIds, caseEnabled, latestCases, migrateBank } from './latest';
+import { mergeLibraryMedicines, packageLibrary } from './library';
+import { PlacementEditor } from './placement-editor';
+import { evaluateFeasibility, incompleteScoringMedicineIds, availableInventory } from '../simulation/engine';
 import './style.css';
 
-export type BankTab = 'cases' | 'import' | 'release' | 'dictionary';
+export type BankTab = 'cases' | 'import' | 'release' | 'dictionary' | 'publish';
 type Catalog = Awaited<ReturnType<typeof loadBankCatalog>>;
 type History = Awaited<ReturnType<typeof loadPublishedHistory>>;
 const base = import.meta.env.BASE_URL;
 const emptyHistory: History = { published: [], usage: new Map() };
-const emptyAssessment = (): Assessment => ({ name: '', code: '', version: '', selected: [], racks: [], active: true });
+const emptyAssessment = (): Assessment => ({ name: '', code: '', version: '', selected: [], selectedCaseIds: [], racks: [], active: true });
 function message(error: unknown) {
   if (error instanceof SimulationValidationError) {
     const context = error.caseId ? '案例 ' + error.caseId + '。' : '';
@@ -31,7 +34,7 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 const date = (text: string) => text ? new Date(text).toLocaleString('zh-TW') : '尚未儲存';
-const fullTemplate = 'My_Pharmacy_v25_教師案例編輯模板.xlsx';
+
 
 export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
   const [state, setState] = useState<Bank>(blankBank);
@@ -41,25 +44,26 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [backup, setBackup] = useState<ReturnType<typeof inspectBackup>>();
-  const [showBackup, setShowBackup] = useState(false);
+  const [library, setLibrary] = useState<Awaited<ReturnType<typeof loadLibrary>>>();
   const effective = catalog && (usableDictionaryDraft(state, catalog.dictionary)?.dictionary ?? catalog.dictionary);
-  const existing = catalog && backupCounts(state, catalog.dictionaries);
-  const incoming = catalog && backup && backupCounts(backup.bank, catalog.dictionaries);
-  const overlap = backup && backupOverlap(state, backup.bank);
-  function downloadBackup() {
-    if (!catalog) return;
-    const data = createBackup(state, catalog.dictionary);
-    download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), '我的編輯進度-' + data.createdAt.slice(0, 10) + '.json');
-  }
   useEffect(() => {
     let detached = false;
-    Promise.all([readBank(), loadBankCatalog()]).then(async ([stored, loaded]) => {
-      const published = await loadPublishedHistory(loaded);
+    Promise.all([readBank(), loadBankCatalog(), loadLibrary()]).then(async ([stored, loaded, publicLibrary]) => {
+      const snapshots = await loadPublishedHistory(loaded);
+      const published = [...new Map([...snapshots.published, ...publicLibrary.published].map((item) => [revisionKey(item), item])).values()];
+      let merged = stored;
+      let conflict = '';
+      try { merged = { ...stored, ...mergeLibraryMedicines(publicLibrary, stored) }; }
+      catch (failure) { conflict = message(failure) + '。已保留本機資料，送審前請處理同 ID 藥品衝突。'; }
+      const verified = merged.updatedAt ? validateBackup(merged, loaded.dictionary, published, loaded.dictionaries) : merged;
+      let migrated = migrateBank(verified, published);
+      if (stored.updatedAt && stored.caseBankPhase !== 2 && !conflict && !detached) {
+        migrated = { ...migrated, updatedAt: new Date(Math.max(Date.now(), Date.parse(stored.updatedAt) + 1)).toISOString() };
+        await saveBank(migrated, stored.updatedAt);
+      }
       if (!detached) {
-        setState(stored.updatedAt ? validateBackup(stored, loaded.dictionary, published.published, loaded.dictionaries) : stored);
-        setCatalog(loaded);
-        setHistory(published);
+        setState(migrated); setCatalog(loaded); setHistory({ ...snapshots, published }); setLibrary(publicLibrary);
+        if (conflict) setError(conflict);
       }
     }).catch((failure) => { if (!detached) setError(message(failure)); })
       .finally(() => { if (!detached) setLoading(false); });
@@ -84,62 +88,17 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
   }
 
   return <section className="bank-workspace">
-    <h1>{tab === 'cases' ? '案例題庫管理' : tab === 'import' ? 'Excel 匯入' : tab === 'dictionary' ? '分類字典管理' : '評量管理與發布'}</h1>
-    <p>尚未發布的資料僅存在目前瀏覽器，換電腦不會自動同步。</p>
+    <h1>{tab === 'cases' ? '案例題庫管理' : tab === 'import' ? 'Excel 匯入' : tab === 'dictionary' ? '分類字典管理' : tab === 'publish' ? '案例與評量發布' : '評量管理與組卷'}</h1>
+    <p>尚未發布的資料僅存在目前瀏覽器。更換裝置或清除瀏覽器資料可能遺失草稿。</p>
     <p>最後更新 {date(state.updatedAt)}{catalog && ' · 分類字典 ' + catalog.dictionary.version}</p>
     <p><a href={base + 'CASE_BANK_GUIDE.html'}>開啟題庫操作手冊</a> · <a href={base + 'CASE_BANK_GUIDE.pdf'}>PDF</a></p>
     {loading && <p role="status">正在讀取題庫…</p>}
     {catalog && <>
-      <fieldset className="bank-panel" disabled={busy}>
-        <legend>我的編輯進度與備份</legend>
-        <p>本機自動儲存會保存已確認的修改。正式發布由維護者另行審核。換電腦請使用備份。</p>
-        <div className="actions">
-          <button onClick={downloadBackup}>下載我的編輯進度</button>
-          <button onClick={() => setShowBackup(!showBackup)}>查看備份內容</button>
-          <label>從備份恢復編輯進度 <input aria-label="從備份恢復編輯進度" type="file" accept=".json" onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            setBackup(undefined);
-            if (file) void perform(async () => {
-              if (file.size > 8_000_000) throw new Error('備份檔超過 8 MB。');
-              setBackup(inspectBackup(JSON.parse(await file.text()), catalog.dictionary, history.published, catalog.dictionaries));
-            });
-          }} /></label>
-        </div>
-        {showBackup && existing && <div>
-          <p>案例修訂 {existing.cases}、藥品 {existing.medicines}、評量 {existing.assessments}、字典修改 {existing.changes}。</p>
-          <p>目前草稿更新 {date(state.updatedAt)} · 原始字典 {state.dictionaryDraft?.baseVersion ?? catalog.dictionary.version}
-            {state.dictionaryDraft ? ' · 包含未發布字典草稿' : ' · 無字典草稿'}</p>
-          <p>案例：{state.revisions.map(({ caseId }) => caseId).join('、') || '無'}</p>
-          <p>藥品：{state.medicines.map(({ id }) => id).join('、') || '無'}</p>
-          <p>評量：{state.assessments.map(({ name }) => name).join('、') || '無'}</p>
-        </div>}
-        {backup && incoming && existing && overlap && <section className="bank-preview">
-          <h2>恢復備份預覽</h2>
-          <p>建立時間 {date(backup.createdAt)} · 原始字典 {backup.base || '舊版備份未記錄'}</p>
-          <p>案例修訂 {incoming.cases}、藥品 {incoming.medicines}、評量 {incoming.assessments}、字典修改 {incoming.changes}。</p>
-          {backup.bank.dictionaryDraft && backup.bank.dictionaryDraft.baseVersion !== catalog.dictionary.version &&
-            <p>此備份的字典基於歷史版本。還原後會保留草稿，須處理版本差異才能使用或發布。</p>}
-          <p>修訂鍵重疊 {overlap.cases.length} 筆：{overlap.cases.join('、') || '無'}。</p>
-          <p>藥品重疊 {overlap.medicines.length} 筆：{overlap.medicines.join('、') || '無'}。</p>
-          <p>評量代碼重疊 {overlap.assessments.length} 組：{overlap.assessments.join('、') || '無'}。</p>
-          <p>將取代本機全部案例修訂 {existing.cases} 筆、藥品 {existing.medicines} 筆、評量 {existing.assessments} 組
-            {overlap.dictionary ? '、字典草稿 ' + overlap.dictionary : ''}，以及商品名和停用記錄。</p>
-          <div className="actions">
-            <button onClick={downloadBackup}>先下載目前編輯進度</button>
-            <button onClick={() => setBackup(undefined)}>取消還原</button>
-            <button onClick={() => {
-              if (confirm('確認取代全部本機題庫草稿？此動作無法回復。')) void perform(async () => {
-                await persist(backup.bank, '備份已還原。'); setBackup(undefined);
-              });
-            }}>確認取代草稿</button>
-          </div>
-        </section>}
-      </fieldset>
       <fieldset className="bank-panel" disabled={busy} hidden={tab === 'import'}>
-        <legend>{tab === 'cases' ? '修訂與歷史' : tab === 'dictionary' ? '版本與分類' : '組卷與驗證'}</legend>
-        {tab === 'cases' && effective && <CaseList bank={state} history={history} dictionary={effective} perform={perform} persist={persist} />}
+        <legend>{tab === 'cases' ? '修訂與歷史' : tab === 'dictionary' ? '版本與分類' : tab === 'publish' ? '選擇發布包' : '組卷與驗證'}</legend>
+        {tab === 'cases' && effective && library && <CaseList library={library} bank={state} history={history} dictionary={effective} perform={perform} persist={persist} />}
         {tab === 'dictionary' && <DictionaryAdmin bank={state} catalog={catalog} perform={perform} persist={persist} />}
+        {tab === 'publish' && library && <LibraryRelease bank={state} library={library} history={history} perform={perform} persist={persist} />}
         {tab === 'release' && <ReleaseForm bank={state} catalog={catalog} history={history} perform={perform} persist={persist} />}
       </fieldset>
       <fieldset className="bank-panel" disabled={busy} hidden={tab !== 'import'}>
@@ -159,66 +118,132 @@ type Actions = {
   persist: (next: Bank, feedback: string) => Promise<void>;
 };
 
-function CaseList({ bank, history, dictionary, persist, perform }: Actions & { dictionary: Dictionary }) {
+function CaseList({ bank, history, dictionary, library, persist, perform }: Actions & {
+  dictionary: Dictionary; library: Awaited<ReturnType<typeof loadLibrary>>;
+}) {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState('');
   const [status, setStatus] = useState('');
   const [detail, setDetail] = useState('');
+  const [archive, setArchive] = useState<Revision[]>([]);
+  const [page, setPage] = useState(0);
   const [editor, setEditor] = useState<{ row?: Revision; copy: boolean }>();
-  const visible = [...bank.revisions.filter((item) => !history.published.some((published) => revisionKey(item) === revisionKey(published))), ...history.published];
-  const policyFor = (item: Revision) => bank.inactiveKeys?.includes(revisionKey(item)) ? 'inactive' : item.status;
-  const shown = visible.filter((item) => (item.caseId + ' ' + item.question.title).toLowerCase().includes(query.toLowerCase()) &&
-    (!kind || item.question.kind === kind) && (!status || policyFor(item) === status));
+  const records = [...new Map([...bank.revisions, ...history.published].map((item) => [revisionKey(item), item])).values()];
+  const latest = latestCases(records);
+  const shown = [...latest.values()].filter((item) => (item.caseId + ' ' + item.question.title).toLowerCase().includes(query.toLowerCase()) &&
+    (!kind || item.question.kind === kind) && (!status || caseEnabled(bank, item) === (status === 'active')));
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(shown.length / 30) - 1));
   return <>
     <div className="bank-grid">
-      <label>搜尋 ID 或標題<input value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-      <label>題型<select value={kind} onChange={(event) => setKind(event.target.value)}>
+      <label>搜尋 ID 或標題<input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} /></label>
+      <label>題型<select value={kind} onChange={(event) => { setKind(event.target.value); setPage(0); }}>
         <option value="">全部題型</option><option value="otc">OTC</option><option value="prescription">RX</option>
       </select></label>
-      <label>狀態<select value={status} onChange={(event) => setStatus(event.target.value)}>
+      <label>狀態<select value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }}>
         <option value="">全部狀態</option><option value="active">啟用</option><option value="inactive">停用</option>
       </select></label>
     </div>
-    <button className="primary" onClick={() => setEditor({ copy: true })}>新增案例</button>
+    <button className="primary" onClick={() => setEditor({ copy: false })}>新增案例</button>
     {editor && <CaseEditor key={editor.row ? revisionKey(editor.row) + String(editor.copy) : 'new'} dictionary={dictionary}
       revision={editor.row} copy={editor.copy} bank={bank} publishedIds={history.published.map(({ caseId }) => caseId)}
-      onCancel={() => setEditor(undefined)} onSave={(item) => void perform(async () => {
-        await persist({ ...bank, revisions: editor.copy ? [...bank.revisions, item] :
-          bank.revisions.map((row) => revisionKey(row) === revisionKey(item) ? item : row) }, '案例修訂已儲存。');
+      onCancel={() => setEditor(undefined)} onSave={(row) => void perform(async () => {
+        const result = editor.copy ? { revisions: [...bank.revisions, { ...row, status: latest.get(row.caseId)?.status ?? row.status }], result: '更新' }
+          : applyCaseUpdate(bank, row, latest.get(row.caseId));
+        await persist({ ...bank, revisions: result.revisions }, result.result === '略過' ? '內容相同，未建立新版本。' : '本機案例草稿已儲存。');
         setEditor(undefined);
       })} />}
+    <p>共 {shown.length} 筆案例 · 第 {currentPage + 1} 頁</p>
+    <div className="actions"><button disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>上一頁</button>
+      <button disabled={(currentPage + 1) * 30 >= shown.length} onClick={() => setPage(currentPage + 1)}>下一頁</button></div>
     <ul className="bank-list">
-      {shown.map((item) => {
+      {shown.slice(currentPage * 30, (currentPage + 1) * 30).map((item) => {
+        const id = item.caseId;
+        const active = caseEnabled(bank, item);
         const key = revisionKey(item);
-        const localUsage = bank.assessments.filter((assessment) => assessment.selected.includes(key)).map(({ code, name }) => code || name);
-        const usage = [...new Set([...(history.usage.get(key) ?? []), ...localUsage])];
-        const editable = item.stage === 'draft';
-        const currentTaxonomy = item.taxonomyVersion === dictionary.version;
-        const policy = policyFor(item);
-        return <li key={key}>
+        const row = Object.hasOwn(library.index.cases, id) ? library.index.cases[id] : undefined;
+        const activeState = active ? 'active' : 'inactive';
+        const status = item.stage === 'published' && (!row || row.active === active) ? '已正式發布'
+          : bank.exportedCases?.includes(key) || (item.stage === 'published' && bank.exportedCaseStates?.[id] === activeState)
+            ? '發布包已匯出，但尚未正式發布'
+            : item.stage === 'published' || history.published.some((record) => record.caseId === id) ? '有尚未發布的修改' : '本機草稿';
+        return <li key={id}>
           <strong>{item.question.title}</strong>
-          <p>{item.caseId} · {item.question.kind === 'otc' ? 'OTC' : 'RX'} · {policy === 'active' ? '啟用' : '停用'} · {editable ? '草稿' : '已發布'} · {item.review}</p>
+          <p>{id} · {item.question.kind === 'otc' ? 'OTC' : 'RX'} · {active ? '啟用' : '停用'} · {status} · {item.review} · {date(item.updatedAt)}</p>
           <div className="actions">
-            <button onClick={() => setDetail(detail === key ? '' : key)}>歷史與使用情形</button>
-            {editable && currentTaxonomy && <button onClick={() => setEditor({ row: item, copy: false })}>編輯草稿</button>}
-            <button onClick={() => setEditor({ row: item, copy: true })}>建立新修訂</button>
             <button onClick={() => {
-              if (policy === 'active' && !confirm('停用後，此修訂不能供新評量選用。確認停用？')) return;
-              const inactiveKeys = policy === 'active' ? [...(bank.inactiveKeys ?? []), key] : (bank.inactiveKeys ?? []).filter((item) => item !== key);
-              void perform(() => persist({ ...bank, inactiveKeys }, '案例狀態已儲存。'));
-            }}>{policy === 'active' ? '停用' : '啟用'}</button>
+              if (detail === id) { setDetail(''); return; }
+              void perform(async () => {
+                const known = new Set(records.map(revisionKey));
+                setArchive(await Promise.all((row?.history ?? []).filter((ref) => !known.has(id + '/' + ref.revisionId))
+                  .map((ref) => readLibraryRevision(id, ref))));
+                setDetail(id);
+              });
+            }}>歷史版本</button>
+            <button onClick={() => setEditor({ row: item, copy: false })}>編輯案例</button>
+            <button onClick={() => {
+              if (active && !confirm('停用此案例？已發布評量會繼續使用原內容。')) return;
+              const exportedCaseStates = { ...bank.exportedCaseStates }; delete exportedCaseStates[id];
+              void perform(() => persist({ ...bank, exportedCaseStates, caseStatus: { ...bank.caseStatus, [id]: active ? 'inactive' : 'active' } }, '案例狀態已儲存。'));
+            }}>{active ? '停用' : '啟用'}</button>
           </div>
-          {detail === key && <div>
-            <p>修訂 {item.revisionId} · 更新 {date(item.updatedAt)} · 評量 {usage.length ? usage.join('、') : '尚未使用'}</p>
-            <p>{item.question.prompt}</p>
-            <ul>{visible.filter((row) => row.caseId === item.caseId).map((row) => <li key={revisionKey(row)}>
-              {row.revisionId} · {row.stage === 'draft' ? '草稿' : '已發布'} · {date(row.updatedAt)}
-            </li>)}</ul>
+          {detail === id && <div>
+            {[...records.filter((record) => record.caseId === id), ...archive].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+              .map((record) => <details key={revisionKey(record)}>
+                <summary>{date(record.updatedAt)} · {record.stage === 'published' ? '已正式發布' : '本機草稿'} · {record.review}</summary>
+                <p>分類 {record.taxonomyVersion} · 正式評量 {(history.usage.get(revisionKey(record)) ?? []).join('、') || '無'}</p>
+                <p>{record.question.title} · {record.question.prompt}</p>
+                {revisionKey(record) !== key && <dl>
+                  <dt>此版內容與答案</dt><dd>{caseContent(record)}</dd>
+                  <dt>最新版內容與答案</dt><dd>{caseContent(item)}</dd>
+                </dl>}
+                <button onClick={() => setEditor({ row: record, copy: true })}>複製為最新草稿</button>
+              </details>)}
           </div>}
         </li>;
       })}
     </ul>
     {!shown.length && <p>沒有符合條件的案例。</p>}
+  </>;
+}
+
+function caseContent(revision: Revision) {
+  const question = revision.question;
+  const answers = question.kind === 'prescription' ? prescriptionAnswerIds(question) :
+    [...question.requiredIndicationIds, '過敏：' + question.allergyDrugClassIds.join('、'),
+      '懷孕：' + question.pregnancy, '上限：' + question.maxDistinctMedicines];
+  return [question.title, question.prompt, question.explanation, revision.dialogue?.speech,
+    answers.join('、'), question.targetSeconds + ' 秒'].filter(Boolean).join(' · ');
+}
+
+function LibraryRelease({ bank, history, library, perform, persist }: Actions & { library: Awaited<ReturnType<typeof loadLibrary>> }) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
+  const rows = [...latestCases([...bank.revisions, ...history.published]).values()].filter((row) => {
+    const current = Object.hasOwn(library.index.cases, row.caseId) && library.index.cases[row.caseId];
+    return (row.stage === 'draft' || current && caseEnabled(bank, row) !== current.active) &&
+      (row.question.title + ' ' + row.caseId).toLowerCase().includes(query.toLowerCase());
+  });
+  return <>
+    <h2>獨立發布案例與共用藥品</h2>
+    <p>選擇已完成審核的案例，或送審新增共用藥品。案例題庫發布不需要教師代碼或藥架。</p>
+    <label>搜尋待發布案例<input value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+    <p>已選 {selected.length} 題。搜尋清單一次最多顯示 50 筆。</p>
+    {rows.slice(0, 50).map((row) => <label key={row.caseId}>
+      <input type="checkbox" checked={selected.includes(row.caseId)} onChange={(event) =>
+        setSelected(event.target.checked ? [...selected, row.caseId] : selected.filter((id) => id !== row.caseId))} />
+      {row.question.title}（{row.caseId} · {row.review}）
+    </label>)}
+    <button onClick={() => void perform(async () => {
+      const [catalog, fresh] = await Promise.all([loadBankCatalog(), loadLibrary()]);
+      if (JSON.stringify(fresh.index) !== JSON.stringify(library.index)) throw new Error('網站題庫已更新，請重新整理並重新選題。');
+      const revisions = [...new Map([...bank.revisions, ...history.published].map((item) => [revisionKey(item), item])).values()];
+      const result = await packageLibrary({ ...bank, revisions }, selected, fresh.index, fresh, catalog);
+      await persist({ ...bank, exportedCases: [...new Set([...(bank.exportedCases ?? []), ...result.exported])],
+        exportedCaseStates: { ...bank.exportedCaseStates, ...result.states } }, '案例發布包已匯出，但尚未正式發布。');
+      download(new Blob([result.bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), 'my-pharmacy-case-library.zip');
+    })}>檢查並產生案例發布包</button>
+    <h2>發布教師評量</h2>
+    <p>請到<a href="#release">評量管理與組卷</a>，選取評量、檢查答案覆蓋後下載評量發布包。</p>
   </>;
 }
 
@@ -246,7 +271,7 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
     if (!revision && bank.revisions.some((item) => item.caseId === row.caseId)) {
       setError('案例 ID 已存在，請使用「建立新修訂」。'); return;
     }
-    onSave(revision && !copy ? { ...row, revisionId: revision.revisionId, createdAt: revision.createdAt, status: revision.status } : row);
+    onSave(row);
   }
   const otc = question?.kind === 'otc' ? question : undefined;
   return <form className="bank-editor" onSubmit={submit}>
@@ -283,25 +308,16 @@ function ImportForm({ bank, history, catalog, persist, perform }: Actions & { ca
   const [usePublished, setUsePublished] = useState(false);
   const dictionary = !usePublished && draft ? draft.dictionary : catalog.dictionary;
   const [stamp, setStamp] = useState('');
-  const [mode, setMode] = useState<Mode>('full');
   const [file, setFile] = useState<File>();
-  const [createRevisions, setCreateRevisions] = useState(false);
   const [preview, setPreview] = useState<ReturnType<typeof inspectWorkbook>>();
   const currentPreview = stamp === bank.updatedAt + '/' + dictionary.version ? preview : undefined;
   return <>
     <p>驗證使用 {dictionary.version} · {dictionary === catalog.dictionary ? '網站已發布字典' : '本機未發布字典草稿'}</p>
     {draft && <label><input type="checkbox" checked={usePublished} onChange={(event) => setUsePublished(event.target.checked)} /> 使用網站已發布字典</label>}
-    <div className="bank-grid">
-      <label>匯入模式<select value={mode} onChange={(event) => { setMode(event.target.value as Mode); setPreview(undefined); }}>
-        <option value="full">完整四表，建立獨立評量草稿</option>
-        <option value="incremental">新增案例，只匯入題庫</option>
-      </select></label>
-      <label>Excel 工作簿<input type="file" accept=".xlsx" onChange={(event) => { setFile(event.target.files?.[0]); setPreview(undefined); }} /></label>
-    </div>
-    <p><a download href={base + 'templates/' + fullTemplate}>下載四表 Excel</a> · <a download href={base + 'templates/新增案例模板.xlsx'}>下載新增案例 Excel</a></p>
-    <label><input type="checkbox" checked={createRevisions} onChange={(event) => { setCreateRevisions(event.target.checked); setPreview(undefined); }} />
-      若案例 ID 已存在，建立新修訂並保留歷史</label>
-    <p>完整四表的個人練習欄位供驗證，教師發布包只新增獨立評量。</p>
+    <label>Excel 工作簿<input type="file" accept=".xlsx" onChange={(event) => { setFile(event.target.files?.[0]); event.currentTarget.value = ''; setPreview(undefined); }} /></label>
+    {file && <p>目前選擇 {file.name}</p>}
+    <p><a download href={base + 'templates/新增案例模板.xlsx'}>下載兩表案例 Excel</a></p>
+    <p>工作簿包含 {sheetNames[0]} 和 {sheetNames[1]}。新增案例時可稍後配置藥架。</p>
     <details>
       <summary>查看目前可用分類 ID</summary>
       <p>適應症：{dictionary.indications.filter(({ status }) => status === 'active')
@@ -311,8 +327,8 @@ function ImportForm({ bank, history, catalog, persist, perform }: Actions & { ca
     </details>
     <button className="primary" disabled={!file} onClick={() => void perform(async () => {
       if (!file) throw new Error('請先選擇工作簿。');
-      const result = inspectWorkbook(await readLimitedWorkbook(file), mode, dictionary, bank, {
-        publishedIds: history.published.map(({ caseId }) => caseId), createRevisions,
+      const result = inspectWorkbook(await readLimitedWorkbook(file), 'incremental', dictionary, bank, {
+        publishedRevisions: history.published, updateExisting: true,
         publishedCodes: [...Object.keys(catalog.index.codes), ...Object.keys(catalog.teaching.codes)],
         publishedVersions: Object.values(catalog.index.codes).map(({ manifest }) => manifest.slice('versions/'.length, -'.json'.length)),
       });
@@ -324,6 +340,7 @@ function ImportForm({ bank, history, catalog, persist, perform }: Actions & { ca
       <p>讀取 {currentPreview.count} 題 · 新案例 {currentPreview.newCount} 題 · 同 ID 案例 {currentPreview.existingCount} 題</p>
       <p>重複／衝突 {currentPreview.issues.filter((item) => item.kind === 'duplicate').length} · 藥品引用 {currentPreview.issues.filter((item) => item.kind === 'medicine').length} · 分類 {currentPreview.issues.filter((item) => item.kind === 'taxonomy').length} · 答案 {currentPreview.issues.filter((item) => item.kind === 'answer').length}</p>
       <ul>{currentPreview.previews.map((row) => <li key={row.row}>{row.row} 列 · {row.id} {row.title} · {row.valid ? '案例欄位可讀取' : '需要修正'}</li>)}</ul>
+      <ul>{currentPreview.updates.map(({ caseId, action, differences }) => <li key={caseId}>{caseId} · {action}{Boolean(differences?.length) && <details><summary>查看欄位差異</summary><dl>{differences?.map(({ field, from, to }) => <div key={field}><dt>{field}</dt><dd>{from} → {to}</dd></div>)}</dl></details>}</li>)}</ul>
       {currentPreview.issues.length > 0 && <div className="bank-scroll">
         <table><caption>工作簿錯誤</caption><thead><tr><th>工作表／列</th><th>欄位</th><th>原因</th><th>建議</th></tr></thead>
           <tbody>{currentPreview.issues.map((issue, index) => <tr key={index}><td>{issue.sheet} 第 {issue.row} 列</td>
@@ -348,8 +365,11 @@ function ImportForm({ bank, history, catalog, persist, perform }: Actions & { ca
 
 function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { catalog: Catalog }) {
   const [index, setIndex] = useState(-1);
-  const [draft, setDraft] = useState(emptyAssessment);
+  const [draft, setDraft] = useState(() => ({ ...emptyAssessment(), name: '新教師評量', version: 'assessment-' + crypto.randomUUID() }));
   const [checked, setChecked] = useState('');
+  const [diagnostics, setDiagnostics] = useState<{ ok: number; errors: string[] }>();
+  const [filter, setFilter] = useState('');
+  const [kind, setKind] = useState('');
   const [publicDetails, setPublicDetails] = useState('');
   const [rack, setRack] = useState('OTC-01');
   const [slot, setSlot] = useState(1);
@@ -359,13 +379,37 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
   const revisions = [...bank.revisions.filter((item) => !publishedKeys.has(revisionKey(item))), ...history.published];
   const releaseBank = { ...bank, revisions };
   const localDictionary = usableDictionaryDraft(bank, catalog.dictionary)?.dictionary;
-  const candidates = revisions.filter((item) => item.status === 'active' &&
-    (catalog.dictionaries.has(item.taxonomyVersion) || localDictionary?.version === item.taxonomyVersion)
-    && !bank.inactiveKeys?.includes(revisionKey(item)));
-  function change(value: Assessment) { setDraft(value); setChecked(''); }
-  const rowFor = (key: string) => revisions.find((row) => revisionKey(row) === key);
+  const latestById = latestCases(revisions);
+  const ids = assessmentCaseIds(draft);
+  const candidates = [...latestById.values()].filter((item) => caseEnabled(bank, item) &&
+    (catalog.dictionaries.has(item.taxonomyVersion) || localDictionary?.version === item.taxonomyVersion) &&
+    (!kind || item.question.kind === kind) && (item.caseId + ' ' + item.question.title).toLowerCase().includes(filter.toLowerCase()));
+  const signature = JSON.stringify([draft.name, draft.code, draft.version, draft.racks, draft.active,
+    ids.map((id) => [id, latestById.get(id), latestById.get(id) && caseEnabled(bank, latestById.get(id)!)]), bank.medicines, bank.brands,
+    bank.dictionaryDraft, catalog.dictionary.version]);
+  function change(value: Assessment) { setDraft(value); setChecked(''); setDiagnostics(undefined); }
+  const rowFor = (id: string) => latestById.get(id);
+  function diagnose() {
+    const snapshot = { source: 'teacher' as const, layoutVersion: 'c05' as const, medicines: bank.medicines, racks: draft.racks };
+    const stock = availableInventory(snapshot);
+    const errors: string[] = [];
+    let ok = 0;
+    for (const id of ids) {
+      const row = rowFor(id);
+      if (!row || !caseEnabled(bank, row)) { errors.push(id + ' 缺少案例或已停用，請重新選題。'); continue; }
+      const result = evaluateFeasibility(row.question, snapshot);
+      const incomplete = incompleteScoringMedicineIds(row.question, stock);
+      if (result.status === 'solvable' && !incomplete.length) ok++;
+      else {
+        const related = result.status === 'unsolvable' ? result.missingMedicineIds : result.status === 'indeterminate' ? result.medicineIds : incomplete;
+        errors.push(id + ' 缺少完整可選作答組合' + (related?.length ? ' · 相關藥品 ' + related.join('、') : '') +
+          '。請核對可選格位、處方與安全分類。');
+      }
+    }
+    setDiagnostics({ ok, errors });
+  }
   function releaseDictionary(latest: Catalog) {
-    const version = rowFor(draft.selected[0])?.taxonomyVersion ?? latest.dictionary.version;
+    const version = rowFor(ids[0])?.taxonomyVersion ?? latest.dictionary.version;
     const published = latest.dictionaries.get(version);
     if (published) return published;
     const local = usableDictionaryDraft(bank, latest.dictionary)?.dictionary;
@@ -379,13 +423,14 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
     const placements = [...(current?.placements ?? []), { slotIndex: slot - 1, medicineId: medicine, selectable }];
     change({ ...draft, racks: [...draft.racks.filter(({ rackId }) => rackId !== rack), { rackId: rack, placements }] });
   }
-  async function save() {
+  async function save(value = draft, extra?: Bank) {
     if (!draft.name.trim()) throw new Error('請先填寫評量名稱。');
     if (bank.assessments.some((item, i) => i !== index &&
       (item.code.trim().toUpperCase() && item.code.trim().toUpperCase() === draft.code.trim().toUpperCase() ||
       item.version.trim() && item.version.trim() === draft.version.trim()))) throw new Error('此代碼或版本已有本機評量草稿。');
-    const next = index >= 0 ? bank.assessments.map((item, i) => i === index ? draft : item) : [...bank.assessments, draft];
-    await persist({ ...bank, assessments: next }, '評量草稿已儲存。');
+    const next = index >= 0 ? bank.assessments.map((item, i) => i === index ? value : item) : [...bank.assessments, value];
+    await persist({ ...(extra ?? bank), assessments: next }, '評量草稿已儲存。');
+    setDraft(value);
     if (index < 0) setIndex(next.length - 1);
   }
   return <>
@@ -399,8 +444,8 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
     {publicDetails && <p role="status">{publicDetails}</p>}
     <h2>新評量與本機草稿</h2>
     <div className="actions">
-      <button onClick={() => { setIndex(-1); change(emptyAssessment()); }}>新增空白評量</button>
-      {bank.assessments.map((item, i) => <button key={i} onClick={() => { setIndex(i); change(item); }}>{item.name} {item.code}</button>)}
+      <button onClick={() => { setIndex(-1); change({ ...emptyAssessment(), name: '新教師評量', version: 'assessment-' + crypto.randomUUID() }); }}>新增空白評量</button>
+      {bank.assessments.map((item, i) => <button key={i} onClick={() => { setIndex(i); change(item); }}>{item.name} {item.code} · {assessmentCaseIds(item).length} 題</button>)}
     </div>
     <div className="bank-grid">
       <label>評量名稱<input value={draft.name} onChange={(event) => change({ ...draft, name: event.target.value })} /></label>
@@ -408,26 +453,38 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
       <label>教師版本 ID<input value={draft.version} onChange={(event) => change({ ...draft, version: event.target.value })} /></label>
       <label><input type="checkbox" checked={draft.active} onChange={(event) => change({ ...draft, active: event.target.checked })} /> 發布後啟用代碼</label>
     </div>
+    <p>{Object.hasOwn(catalog.index.codes, draft.code.toUpperCase()) ? '此代碼已正式發布，請用新代碼建立另一份評量。' :
+      draft.exportedSignature === signature ? '發布包已匯出，但尚未正式發布' :
+      draft.verifiedSignature && draft.verifiedSignature !== signature ? '案例或配置已更新，需要重新驗證'
+      : draft.exportedSignature ? '有尚未發布的修改' : '本機草稿'}</p>
     <h3>選題與題序</h3>
-    {candidates.map((row) => {
-      const key = revisionKey(row);
-      return <label key={key}><input type="checkbox" checked={draft.selected.includes(key)} onChange={(event) => change({
-        ...draft, selected: event.target.checked ? [...draft.selected, key] : draft.selected.filter((item) => item !== key),
-      })} /> {row.question.title}（{row.caseId} · {row.revisionId.slice(0, 8)} · {publishedKeys.has(key) ? '已發布修訂' : row.review}）</label>;
-    })}
-    <ol>{draft.selected.map((key, i) => {
+    <div className="bank-grid"><label>搜尋選題<input value={filter} onChange={(event) => setFilter(event.target.value)} /></label>
+      <label>篩選題型<select value={kind} onChange={(event) => setKind(event.target.value)}>
+        <option value="">全部</option><option value="otc">OTC</option><option value="prescription">RX</option>
+      </select></label></div>
+    <p>已選 {ids.length} 題。搜尋結果一次最多顯示 50 筆。</p>
+    <button onClick={() => change({ ...draft, selectedCaseIds: [] })}>全部取消</button>
+    {candidates.slice(0, 50).map((row) => <label key={row.caseId}>
+      <input type="checkbox" checked={ids.includes(row.caseId)} onChange={(event) => change({
+        ...draft, selectedCaseIds: event.target.checked ? [...ids, row.caseId] : ids.filter((item) => item !== row.caseId),
+      })} /> {row.question.title}（{row.caseId} · {row.review}）
+    </label>)}
+    <ol>{ids.map((id, i) => {
       function move(step: number) {
-        const selected = [...draft.selected];
-        [selected[i], selected[i + step]] = [selected[i + step], selected[i]];
-        change({ ...draft, selected });
+        const selectedCaseIds = [...ids];
+        [selectedCaseIds[i], selectedCaseIds[i + step]] = [selectedCaseIds[i + step], selectedCaseIds[i]];
+        change({ ...draft, selectedCaseIds });
       }
-      return <li key={key}>{rowFor(key)?.question.title ?? key}{' '}
+      const row = rowFor(id);
+      return <li key={id + '/' + i}>{row?.question.title ?? id}
+        {(!row || !caseEnabled(bank, row) || ids.indexOf(id) !== i) && ' · 請修正此案例引用'}{' '}
         <button disabled={i === 0} onClick={() => move(-1)}>上移</button>{' '}
-        <button disabled={i === draft.selected.length - 1} onClick={() => move(1)}>下移</button>{' '}
-        <button onClick={() => change({ ...draft, selected: draft.selected.filter((item) => item !== key) })}>移除案例</button>
+        <button disabled={i === ids.length - 1} onClick={() => move(1)}>下移</button>{' '}
+        <button onClick={() => change({ ...draft, selectedCaseIds: ids.filter((_, index) => i !== index) })}>移除案例</button>
       </li>;
     })}</ol>
     <h3>教師藥局配置</h3>
+    <PlacementEditor assessment={draft} bank={bank} perform={perform} change={change} />
     <div className="bank-grid">
       <label>藥架<select value={rack} onChange={(event) => setRack(event.target.value)}>{c05Positions.map(({ id }) => <option key={id}>{id}</option>)}</select></label>
       <label>格位<input type="number" min={1} max={slots.length} value={slot} onChange={(event) => setSlot(Number(event.target.value))} /></label>
@@ -442,19 +499,28 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
         { ...row, placements: row.placements.filter((item) => item.slotIndex !== slotIndex) } : row) })}>移除格位</button>
     </li>))}</ul>
     <div className="actions">
-      <button onClick={() => void perform(save)}>儲存評量草稿</button>
+      <button onClick={() => void perform(() => save())}>儲存評量草稿</button>
       <button onClick={() => void perform(async () => {
+        diagnose();
         const latest = await loadBankCatalog();
         const result = prepareAssessment(releaseBank, draft, releaseDictionary(latest), latest);
+        await save({ ...draft, selectedCaseIds: ids, verifiedSignature: signature });
         setChecked(`驗證通過 · ${result.revisions.length} 題 · ${result.version}`);
       })}>檢查評量</button>
       <button className="primary" onClick={() => void perform(async () => {
         const latest = await loadBankCatalog();
-        const bytes = await packageAssessment(releaseBank, draft, releaseDictionary(latest), latest);
+        diagnose();
+        const dictionary = releaseDictionary(latest);
+        const result = prepareAssessment(releaseBank, draft, dictionary, latest);
+        const bytes = await packageAssessment(releaseBank, draft, dictionary, latest);
+        await save({ ...draft, selectedCaseIds: ids, verifiedSignature: signature, exportedSignature: signature },
+          { ...bank, exportedCases: [...new Set([...(bank.exportedCases ?? []), ...result.revisions.map(revisionKey)])] });
         download(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), 'my-pharmacy-' + draft.code + '-review.zip');
         setChecked('發布包已匯出。交給維護者審閱與發布。');
       })}>檢查並匯出</button>
     </div>
+    {diagnostics && <section className="bank-preview"><p>已選 {ids.length} 題 · 可作答 {diagnostics.ok} 題 · 無法作答 {diagnostics.errors.length} 題</p>
+      <ul>{diagnostics.errors.map((issue, i) => <li key={i}>{issue}</li>)}</ul></section>}
     {checked && <p role="status" className="bank-feedback">{checked}</p>}
   </>;
 }

@@ -62,3 +62,38 @@ export async function loadPublishedHistory(catalog: Awaited<ReturnType<typeof lo
   }
   return { published: [...published.values()], usage };
 }
+
+import { emptyMedicines, libraryRoot, medicinePath, revisionPath, validateLibraryIndex, type LibraryMedicines, type LibraryRef } from './library';
+import { fileHash } from './publication';
+
+const publicLibrary = libraryRoot.slice('public/'.length);
+async function checkedLibraryFile<T>(path: string, sha256: string): Promise<T> {
+  const response = await fetch(base + publicLibrary + path, { cache: 'no-store' });
+  if (!response.ok) throw new Error('無法讀取公開題庫檔案：' + path);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (await fileHash(bytes) !== sha256) throw new Error('公開題庫檔案校驗不符：' + path);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+export function readLibraryRevision(id: string, ref: LibraryRef) {
+  return checkedLibraryFile<Revision>(revisionPath(id, ref.revisionId), ref.sha256);
+}
+
+export async function loadLibrary() {
+  const raw = await readPublic(publicLibrary + 'index.json');
+  const index = validateLibraryIndex(raw);
+  const picked = index.medicineCatalogs.at(-1);
+  const medicineRequest = picked ? checkedLibraryFile<LibraryMedicines>(medicinePath(picked.version), picked.sha256) : Promise.resolve(emptyMedicines);
+  const entries = Object.entries(index.cases);
+  const published: Revision[] = [];
+  for (let first = 0; first < entries.length; first += 16) {
+    published.push(...await Promise.all(entries.slice(first, first + 16).map(async ([id, row]) => {
+      const ref = row.history.find(({ revisionId }) => revisionId === row.current)!;
+      const item = await readLibraryRevision(id, ref);
+      if (item.caseId !== id || item.revisionId !== ref.revisionId || item.taxonomyVersion !== ref.taxonomyVersion || item.updatedAt !== ref.updatedAt)
+        throw new Error('目前案例版本與索引不符：' + id);
+      return { ...item, status: row.active ? 'active' as const : 'inactive' as const, stage: 'published' as const };
+    })));
+  }
+  return { index, published, ...await medicineRequest };
+}

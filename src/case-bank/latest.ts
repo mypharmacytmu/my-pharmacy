@@ -1,0 +1,70 @@
+import type { Assessment, Bank, Revision } from './model';
+import { revisionKey } from './model';
+
+export function latestCases(revisions: readonly Revision[]) {
+  const latest = new Map<string, Revision>();
+  for (const row of revisions) {
+    const previous = latest.get(row.caseId);
+    if (!previous || row.updatedAt > previous.updatedAt ||
+      (row.updatedAt === previous.updatedAt && (row.stage === 'published' || previous.stage !== 'published')))
+      latest.set(row.caseId, row);
+  }
+  return latest;
+}
+
+export const assessmentCaseIds = (assessment: Assessment) =>
+  assessment.selectedCaseIds ?? assessment.selected.map((key) => key.split('/')[0]);
+
+function canonical(input: unknown): unknown {
+  if (Array.isArray(input)) return input.map(canonical);
+  if (input && typeof input === 'object')
+    return Object.fromEntries(Object.entries(input).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonical(item)]));
+  return input;
+}
+
+export function applyCaseUpdate(bank: Bank, row: Revision, previous?: Revision) {
+  const content = (item: Revision) => JSON.stringify(canonical([item.question, item.dialogue, item.review, item.taxonomyVersion]));
+  if (previous && content(previous) === content(row)) return { revisions: bank.revisions, result: '略過' as const };
+  if (previous) row = { ...row, status: previous.status,
+    updatedAt: previous.updatedAt >= row.updatedAt ? new Date(Date.parse(previous.updatedAt) + 1).toISOString() : row.updatedAt };
+  if (previous?.stage === 'draft' && !bank.exportedCases?.includes(revisionKey(previous))) {
+    return {
+      revisions: bank.revisions.map((item) => revisionKey(item) === revisionKey(previous)
+        ? { ...row, revisionId: previous.revisionId, createdAt: previous.createdAt, status: previous.status } : item),
+      result: '更新' as const,
+    };
+  }
+  return { revisions: [...bank.revisions, row], result: previous ? '更新' as const : '新增' as const };
+}
+
+export function caseEnabled(bank: Bank, revision: Revision) {
+  return (bank.caseStatus?.[revision.caseId] ?? revision.status) === 'active';
+}
+
+/** Preserve unresolvable legacy values and duplicates so the editor can repair them. */
+export function migrateBank(bank: Bank, published: readonly Revision[]) {
+  if (bank.caseBankPhase === 2) return bank;
+  const all = [...bank.revisions, ...published];
+  const refs = new Map(all.map((revision) => [revisionKey(revision), revision.caseId]));
+  const latest = latestCases(all);
+  const inactive = new Set(bank.inactiveKeys);
+  return { ...bank, caseBankPhase: 2 as const, caseStatus: Object.fromEntries([...latest.values()]
+    .filter((row) => inactive.has(revisionKey(row))).map((row) => [row.caseId, 'inactive' as const])),
+    assessments: bank.assessments.map((assessment) => ({
+      ...assessment, selectedCaseIds: assessment.selectedCaseIds ?? assessment.selected.map((key) => refs.get(key) ?? key),
+    })),
+  };
+}
+
+export function resolveAssessment(bank: Bank, assessment: Assessment) {
+  if (assessment.selectedCaseIds === undefined) return assessment;
+  const latest = latestCases(bank.revisions);
+  if (new Set(assessment.selectedCaseIds).size !== assessment.selectedCaseIds.length)
+    throw new Error('題序含重複案例，請移除重複項目。');
+  return { ...assessment, selected: assessment.selectedCaseIds.map((id) => {
+    const revision = latest.get(id);
+    if (!revision) throw new Error('題序引用找不到的案例：' + id + '。請在評量編輯中移除或重新選題。');
+    if (!caseEnabled(bank, revision)) throw new Error('案例已停用：' + id);
+    return revisionKey(revision);
+  }) };
+}

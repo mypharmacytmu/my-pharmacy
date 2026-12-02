@@ -70,13 +70,17 @@ async function administrativeHeap(count) {
     }, { schemaVersion: 1, updatedAt: now, revisions, assessments: [], medicines: [], brands: {} });
     const start = performance.now();
     await page.getByRole('link', { name: '案例題庫管理' }).click();
-    await page.locator('.bank-list > li').nth(count + 1).waitFor();
+    await page.getByText('共 ' + (count + 2) + ' 筆案例', { exact: false }).waitFor();
     const elapsed = Math.round(performance.now() - start);
+    const searchStart = performance.now();
+    await page.getByLabel('搜尋 ID 或標題').fill('PERF_' + (count - 1));
+    await page.getByText('共 1 筆案例', { exact: false }).waitFor();
+    const searchMs = Math.round(performance.now() - searchStart);
     const devtools = await session.newCDPSession(page);
     await devtools.send('Performance.enable');
     await devtools.send('HeapProfiler.collectGarbage');
     const { metrics } = await devtools.send('Performance.getMetrics');
-    return { cases: count, renderMs: elapsed, jsHeapBytes: metrics.find(({ name }) => name === 'JSHeapUsedSize')?.value };
+    return { cases: count, dataBytes: Buffer.byteLength(JSON.stringify(revisions)), renderMs: elapsed, searchMs, jsHeapBytes: metrics.find(({ name }) => name === 'JSHeapUsedSize')?.value };
   } finally { await session.close(); }
 }
 
@@ -114,7 +118,7 @@ try {
   const single = await student();
   const simultaneous = await Promise.all(Array.from({ length: 3 }, () => student()));
   const admin = [];
-  for (const count of [10, 100, 500]) admin.push(await administrativeHeap(count));
+  for (const count of [100, 500, 1000]) admin.push(await administrativeHeap(count));
   const bundles = [];
   for (const name of (await readdir('dist/assets')).filter((name) => /^(game|style|admin|browser|dialogue)-.*\.(js|css)$/.test(name))) {
     const bytes = await readFile('dist/assets/' + name);
