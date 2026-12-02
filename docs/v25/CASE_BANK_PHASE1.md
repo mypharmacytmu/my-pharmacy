@@ -34,3 +34,5 @@ npm exec tsx -- scripts/validate-teacher-workbook.ts public/simulation
 [教師操作手冊](../../public/CASE_BANK_GUIDE.html) · [DEMO32 驗證報告](DEMO32_VALIDATION.md)
 
 [首次下載、WebGL、題庫記憶體與 30／50／100 工作階段量測](CASE_BANK_PERFORMANCE.md)
+
+[Phase 1.1 分類字典、相依發布與備份格式](TAXONOMY_MANAGEMENT.md)
