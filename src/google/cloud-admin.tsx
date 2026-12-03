@@ -1,17 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { errorText } from '../forms';
-import { diagnoseGoogleAccess, signInTeacher } from './auth';
-import { loadGoogleCloudConfig, type GoogleCloudConfig } from './config';
+import { diagnoseGoogleAccess, googleSessionFrom, signInTeacher, type GoogleIdentity } from './auth';
+import { hasGoogleResourceIds, loadGoogleCloudConfig, type GoogleBootstrapConfig } from './config';
 import { inspectLegacyMigration, mergeLegacyMigration, readLegacyIndexedDb, type LegacyTeachingDraft } from './migration';
 import { readCloudBank, saveCloudBank } from './private-bank';
 import { googleSession, setGoogleSession } from './session';
 import { blankBank, type Bank } from '../case-bank/model';
 import { readCloudTeachingDraft, saveCloudTeachingDraft } from './private-teaching';
 import { createDriveBackup } from './backup';
+import { GoogleResourceSetupPanel } from './resource-setup-panel';
 
 export function CloudAdminGate({ children }: { children: ReactNode }) {
-  const [config, setConfig] = useState<GoogleCloudConfig | null>();
+  const [config, setConfig] = useState<GoogleBootstrapConfig | null>();
   const [session, setSession] = useState(googleSession());
+  const [identity, setIdentity] = useState<GoogleIdentity>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { void loadGoogleCloudConfig().then((value) => setConfig(value ?? null)).catch((reason) => { setError(errorText(reason)); setConfig(null); }); }, []);
@@ -23,12 +25,17 @@ export function CloudAdminGate({ children }: { children: ReactNode }) {
     <p>管理頁已安全停止；不會退回公開寫入或把瀏覽器 IndexedDB 當作權威資料。</p>
     <p role="alert" className="error">{error || '請由專案管理者建立 public/my-pharmacy-config.json 並完成 OAuth、Sheets 與 Drive 分享權限。'}</p>
   </section></main>;
+  if (identity && !session) return <>{error && <p role="alert" className="error">{error}</p>}
+    <GoogleResourceSetupPanel config={config} identity={identity} onReady={(next) => { setGoogleSession(next); setSession(next); setError(''); }} /></>;
   if (!session) return <main><section className="panel"><h1>教材管理登入</h1>
     <p>白名單只控制管理頁流程；真正的讀寫權限仍由 Google Drive 分享設定決定。</p>
     <button className="primary" disabled={busy} onClick={() => {
       setBusy(true); setError('');
-      void signInTeacher(config).then(async (next) => {
-        await diagnoseGoogleAccess(next); setGoogleSession(next); setSession(next);
+      void signInTeacher(config).then(async (nextIdentity) => {
+        if (!hasGoogleResourceIds(config)) { setIdentity(nextIdentity); return; }
+        const next = googleSessionFrom(config, nextIdentity);
+        try { await diagnoseGoogleAccess(next); setGoogleSession(next); setSession(next); }
+        catch (reason) { setIdentity(nextIdentity); setError(errorText(reason)); }
       }).catch((reason) => setError(errorText(reason))).finally(() => setBusy(false));
     }}>{busy ? '正在驗證帳號與 Drive 權限…' : '使用 Google 教師帳號登入'}</button>
     {error && <p role="alert" className="error">{error}</p>}

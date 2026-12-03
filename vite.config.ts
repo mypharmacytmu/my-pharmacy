@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
 export default defineConfig({
-  base: '/my-pharmacy/',
+  base: process.env.VITE_BASE_PATH || '/my-pharmacy/',
   build: {
     rollupOptions: {
       input: {

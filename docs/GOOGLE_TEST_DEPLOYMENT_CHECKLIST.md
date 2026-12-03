@@ -2,35 +2,36 @@
 
 ## 當前部署邊界
 
-`.github/workflows/pages.yml` 在 pull request 只執行驗證，只有 push 到 `main` 才會上傳與部署 GitHub Pages。這個 repository 沒有 PR preview；任何把測試設定放進現有 Pages artifact 的做法都可能影響正式站，因此不可直接使用。
+`.github/workflows/pages.yml` 在 pull request 只執行驗證，只有 push 到 `main` 才會上傳與部署正式 GitHub Pages。不可把測試 OAuth、API key 或 Google resource ID 注入該 workflow。
 
-安全的測試部署方案是另建一個 GitHub repository（例如 `my-pharmacy-google-test`）並啟用它自己的 Pages，或由維護者建立具備獨立 Pages environment 的組織級 preview workflow。測試站不能使用正式 OAuth client、正式 API key 或正式 Google resource ID。
+`.github/workflows/google-test-pages.yml` 是手動觸發的隔離部署：它只接受明確輸入 `TEST_ONLY`，建置 `environment: test` 的 artifact，並以只對另一個 repository 有寫入權的 deploy key 推送到該測試 repository 的 `gh-pages` 分支。workflow 會拒絕目前正式 repository 作為目的地，也不使用正式 Pages 的 `pages: write` 權限。測試 repository 必須預先建立 `gh-pages` 分支並在自己的 **Settings → Pages** 選取該分支。
 
 ## GitHub Actions Variables
 
-在獨立測試 repository 的 **Settings → Secrets and variables → Actions → Variables** 建立以下 repository variables：
+在本 repository 建立 GitHub Environment `google-test-pages`，建議加 required reviewer。於該 environment 的 **Variables** 建立：
 
-- `MY_PHARMACY_OAUTH_CLIENT_ID`
-- `MY_PHARMACY_PUBLIC_SHEETS_API_KEY`
-- `MY_PHARMACY_PRIVATE_SPREADSHEET_ID`
-- `MY_PHARMACY_PUBLIC_SPREADSHEET_ID`
-- `MY_PHARMACY_IMAGE_FOLDER_ID`
-- `MY_PHARMACY_BACKUP_FOLDER_ID`
-- `MY_PHARMACY_TEACHER_ALLOWLIST`（逗號分隔）
+- `TEST_PAGES_REPOSITORY`：獨立測試 repo，例如 `mypharmacytmu/my-pharmacy-google-test`，不得是 `mypharmacytmu/my-pharmacy`。
+- `TEST_PAGES_URL`：獨立測試 Pages URL。
+- `TEST_PAGES_BRANCH`：建議 `gh-pages`。
+- `TEST_GOOGLE_PROJECT_NUMBER`：測試 Cloud project number，供 Picker `setAppId` 使用。
+- `TEST_GOOGLE_OAUTH_CLIENT_ID`
+- `TEST_GOOGLE_BROWSER_API_KEY`
+- `TEST_PRIVATE_SPREADSHEET_ID`、`TEST_PUBLIC_SPREADSHEET_ID`、`TEST_IMAGE_FOLDER_ID`、`TEST_BACKUP_FOLDER_ID`：第一次可留空，讓管理頁建立測試資源；建立後回填並重新部署。
+- `TEST_TEACHER_ALLOWLIST`（逗號分隔）
 
-這些值會出現在編譯後靜態檔案，不是 secret。OAuth client secret、service account JSON／私鑰、access token、refresh token 一律不得建立為此前端的 variable 或 secret。
+於同一 environment 的 **Secret** 建立 `TEST_PAGES_DEPLOY_KEY`：它只能是獨立測試 repository 的 write-enabled deploy key，不得能寫正式 repository。Cloud project number、OAuth client ID、browser key、resource ID 與白名單會出現在編譯後靜態檔案，不是 secret。OAuth client secret、service account JSON／私鑰、Google access token、refresh token 一律不得建立為此前端的 variable 或 secret。
 
-建置前執行 `npm run google:write-config`，會產生已被 `.gitignore` 排除的 `public/my-pharmacy-config.json`；接著執行 `npm run build`。不要將產生的設定檔 commit 到任何 repository。
+在 **Actions → Build and deploy isolated Google test site → Run workflow** 輸入 `TEST_ONLY`。workflow 會執行測試、依目的 repo 計算 Vite base path、產生已被 `.gitignore` 排除的設定檔、掃描 artifact 中的 secret-like 字串，保留 7 天 build artifact，經 environment 核准後才以 fast-forward commit 更新測試 repo；不會 force push。
 
 ## 測試部署前檢查
 
 - 測試 Pages base path 與 Vite `base` 完全相同，所有直接連結都以該 path 產生。
 - OAuth Web client 的 Authorized JavaScript origins 只加測試站 origin（origin 不含 path）與必要的 localhost origin。GIS popup token flow 不需要憑空新增 redirect URI。
-- Browser API key 的 Application restrictions 為 **Websites**，HTTP referrer 只允許測試 Pages URL pattern；API restrictions 只允許 Google Sheets API。
+- Browser API key 的 Application restrictions 為 **Websites**，HTTP referrer 只允許測試 Pages URL pattern；API restrictions 允許 Google Picker API、Google Sheets API，以及此應用使用的 Google Drive API。不要使用未限制的 key。
 - 六個 ID 全數屬於新建的測試資源，不是正式資源；資料不含個資。
 - 私人 Sheet、圖片資料夾、備份資料夾只分享給核准測試教師；公開 Sheet 只有唯讀 `anyone with the link`。
-- 部署來源是功能分支的特定 commit，不是 `main`；測試站回復方式是重新部署前一個通過驗證的 artifact，或關閉測試 Pages。
-- 解壓 artifact 後搜尋 `client_secret`、`private_key`、`refresh_token`、`access_token`、`BEGIN PRIVATE KEY`；任一命中就停止部署。
+- 部署目的地是獨立測試 repo；回復方式是在該 repo 將 `gh-pages` revert 到前一個部署 commit，或關閉該測試 repo Pages。不要修改正式 Pages source。
+- 解壓 artifact 後搜尋具有實際值的 `client_secret`／`private_key`／refresh 或 access token 欄位，以及 `GOCSPX-`、`ya29.`、GitHub token 與 `BEGIN PRIVATE KEY` 憑證特徵；任一命中就停止部署。單純出現在前端 OAuth 型別中的 `access_token` 欄位名稱不是憑證值。
 - 以未設定 Google config 的 build 先驗證學生舊資料可繼續載入，管理頁會顯示安全停止訊息。
 
 ## Google Cloud Console 與測試資源
@@ -40,15 +41,15 @@
 3. 在 **Google Auth Platform → Branding / Audience / Data Access** 設定同意畫面。只有所有教師都屬於同一 Workspace 且組織允許時才選 Internal；否則選 External，並先在 Audience 加入測試帳號。
 4. 在 **Data Access** 核對 scope：`openid`、`email`、`https://www.googleapis.com/auth/spreadsheets`、`https://www.googleapis.com/auth/drive.file`。不加 `drive`、service-account 或 domain-wide delegation。
 5. 在 **Clients → Create Client → Web application** 建立測試 client。Authorized JavaScript origins 填測試 Pages origin；popup token flow 不添加不存在的 redirect URI。
-6. 在 **APIs & Services → Credentials → Create credentials → API key** 建立測試 browser key。Application restrictions 選 Websites 並限定測試 URL；API restrictions 限 Google Sheets API。
-7. 在專案持有的測試 Google Drive 建立兩份空白 Sheet、一個私人圖片資料夾、一個私人備份資料夾。內容僅用 mock／合成資料。
-8. 私人資源只給核准教師 editor；公開發布 Sheet 設為 anyone-with-link viewer，不給公開編輯。圖片資料夾保持私人，只在發布單張圖片時加 reader permission。
-9. 依 `src/google/schema.ts` 建立工作表與表頭；執行 schema 及 mock seed 後核對表數、列數、ID 與公開讀取。不執行正式 migration seed。
-10. **在這裡暫停**：現有原型沒有 Google Picker，手動建立的四個 Drive 資源不一定已授權給 `drive.file` app。在補上 Picker／app bootstrap 或經校方審查改用更廣 scope 前，不可宣稱真實 OAuth／Drive 驗收通過。
+6. 在 **APIs & Services → Credentials → Create credentials → API key** 建立測試 browser key。Application restrictions 選 Websites 並限定測試 URL；API restrictions 只允許 Google Picker API、Google Sheets API 與 Google Drive API。
+7. 在 **APIs & Services → Library** 另啟用 **Google Picker API**。Cloud project number 可在 project dashboard 取得，與 OAuth client ID 不同。
+8. 首次部署可將四個 resource ID 留空。使用核准測試教師登入後，勾選「我確認目前使用獨立測試 Google Cloud project」並由應用建立 TEST 資源；或先手動建立四個空白測試資源，再逐一由 Picker 選取。Picker 路徑不會自動改寫既有試算表內容。
+9. 應用建立路徑會產生 schema、將公開發布 Sheet 設為 anyone-with-link viewer，圖片與備份資料夾保持私人，並以 OAuth／API key 讀回核對。若 Workspace 禁止對外分享，流程會失敗且不得宣稱學生端已可讀。
+10. 將畫面輸出的四個 ID 回填 `TEST_*` environment variables，重新部署，再用第二位管理者與匿名瀏覽器核對。只使用 mock／合成資料，不執行正式 migration seed。
 
 ## 人工驗收矩陣
 
-在 Picker／bootstrap 阻擋解除後，使用兩個核准教師帳號、一個未核准帳號與兩台裝置驗證：
+使用兩個核准教師帳號、一個未核准帳號與兩台裝置驗證：
 
 - 白名單是 UI gate；實際私人讀寫由 Drive／Sheets ACL 拒絕。未授權帳號在白名單與 ACL 兩層都要失敗。
 - 兩台裝置讀到同一草稿；同時修改會命中 optimistic-lock 衝突，不會靜默覆寫。

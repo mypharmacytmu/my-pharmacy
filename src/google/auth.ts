@@ -1,10 +1,8 @@
 import { fetchGoogle, GoogleApiError } from './http';
-import { isAllowedTeacher, type GoogleCloudConfig } from './config';
+import { isAllowedTeacher, type GoogleBootstrapConfig, type GoogleCloudConfig } from './config';
 import type { GoogleSession } from './session';
 
-declare global {
-  interface Window { google?: { accounts: { oauth2: { initTokenClient(options: Record<string, unknown>): { requestAccessToken(options?: Record<string, unknown>): void }; revoke(token: string, done: () => void): void } } } }
-}
+export interface GoogleIdentity { accessToken: string; email: string; expiresAt: number }
 
 let script: Promise<void> | undefined;
 function loadIdentityScript() {
@@ -18,7 +16,7 @@ function loadIdentityScript() {
   return script;
 }
 
-export async function signInTeacher(config: GoogleCloudConfig): Promise<GoogleSession> {
+export async function signInTeacher(config: GoogleBootstrapConfig): Promise<GoogleIdentity> {
   await loadIdentityScript();
   const token = await new Promise<{ access_token: string; expires_in: number; error?: string }>((resolve, reject) => {
     const client = window.google!.accounts.oauth2.initTokenClient({
@@ -33,8 +31,10 @@ export async function signInTeacher(config: GoogleCloudConfig): Promise<GoogleSe
   const profile = await response.json() as { email?: string; email_verified?: boolean };
   if (!profile.email || profile.email_verified === false) throw new Error('Google 帳號沒有可驗證的電子郵件。');
   if (!isAllowedTeacher(config, profile.email)) throw new Error('此 Google 帳號不在教師白名單中。管理頁不會載入私人草稿。');
-  return { config, accessToken: token.access_token, email: profile.email.toLowerCase(), expiresAt: Date.now() + Math.max(60, token.expires_in - 60) * 1000 };
+  return { accessToken: token.access_token, email: profile.email.toLowerCase(), expiresAt: Date.now() + Math.max(60, token.expires_in - 60) * 1000 };
 }
+
+export const googleSessionFrom = (config: GoogleCloudConfig, identity: GoogleIdentity): GoogleSession => ({ config, ...identity });
 
 export async function diagnoseGoogleAccess(session: GoogleSession) {
   const headers = { authorization: `Bearer ${session.accessToken}` };

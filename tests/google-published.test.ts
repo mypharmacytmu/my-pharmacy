@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { PublicSheetsRepository } from '../src/google/published';
 import type { GoogleCloudConfig } from '../src/google/config';
 
-const config: GoogleCloudConfig = { schemaVersion: 1, oauthClientId: 'fixture.apps.googleusercontent.com', apiKey: 'abcdefghijk',
+const config: GoogleCloudConfig = { schemaVersion: 1, environment: 'production', oauthClientId: 'fixture.apps.googleusercontent.com', apiKey: 'abcdefghijk',
   privateSpreadsheetId: 'private_12345', publicSpreadsheetId: 'public_123456', imageFolderId: 'images_123456',
   backupFolderId: 'backups_12345', teacherAllowlist: ['teacher@example.edu'] };
 const range = (name: string, headers: string[], rows: unknown[][]) => ({ range: `${name}!A1:Z`, values: [headers, ...rows] });

@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { blankBank } from '../src/case-bank/model';
-import { validateGoogleCloudConfig } from '../src/google/config';
+import { hasGoogleResourceIds, validateGoogleBootstrapConfig, validateGoogleCloudConfig } from '../src/google/config';
 import { fetchGoogle, GoogleApiError } from '../src/google/http';
 import { inspectLegacyMigration } from '../src/google/migration';
 import { publishAtomically, setPublicationActive, type PublicationIndexRow, type PublicationPayload, type PublicationStore } from '../src/google/publication';
-import { privateSheetSchema, publicSheetSchema, validateSchemaDefinitions } from '../src/google/schema';
+import { headersFor, privateSheetSchema, publicSheetSchema, validateSchemaDefinitions } from '../src/google/schema';
 import { publishDriveImage } from '../src/google/drive';
 import { assertImmutableRows } from '../src/google/google-publication-store';
 import { setGoogleSession } from '../src/google/session';
+import { createGoogleTestResources } from '../src/google/resource-setup';
 
 afterEach(() => { vi.restoreAllMocks(); setGoogleSession(undefined); });
 
@@ -26,7 +27,52 @@ test('public config rejects secrets and requires separate private/public spreads
     backupFolderId: 'backups_12345', teacherAllowlist: ['Teacher@Example.edu'] };
   expect(validateGoogleCloudConfig(base).teacherAllowlist).toEqual(['teacher@example.edu']);
   expect(() => validateGoogleCloudConfig({ ...base, publicSpreadsheetId: base.privateSpreadsheetId })).toThrow('Google 設定未完成');
+  expect(() => validateGoogleCloudConfig({ ...base, backupFolderId: base.imageFolderId })).toThrow('Google 設定未完成');
   expect(() => validateGoogleCloudConfig({ ...base, clientSecret: 'must-not-ship' })).toThrow('不得包含');
+});
+
+test('test bootstrap config can omit resource IDs until Picker or app creation completes', () => {
+  const bootstrap = validateGoogleBootstrapConfig({ schemaVersion: 2, environment: 'test', googleProjectNumber: '123456789012',
+    oauthClientId: 'fixture.apps.googleusercontent.com', apiKey: 'abcdefghijk', teacherAllowlist: ['Teacher@Example.edu'],
+    privateSpreadsheetId: '', publicSpreadsheetId: '', imageFolderId: '', backupFolderId: '' });
+  expect(bootstrap.environment).toBe('test');
+  expect(hasGoogleResourceIds(bootstrap)).toBe(false);
+  expect(() => validateGoogleCloudConfig(bootstrap)).toThrow('尚未指定');
+});
+
+test('resource initializer is hard-blocked outside an explicit schema v2 test environment', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch');
+  const production = validateGoogleCloudConfig({ schemaVersion: 1, oauthClientId: 'fixture.apps.googleusercontent.com', apiKey: 'abcdefghijk',
+    privateSpreadsheetId: 'private_12345', publicSpreadsheetId: 'public_123456', imageFolderId: 'images_123456',
+    backupFolderId: 'backups_12345', teacherAllowlist: ['teacher@example.edu'] });
+  await expect(createGoogleTestResources(production, 'token')).rejects.toThrow('只允許');
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('test initializer creates private resources, writes both schemas, and only publishes the public sheet', async () => {
+  const ids = ['container_12345', 'private_12345', 'public_123456', 'images_123456', 'backups_12345'];
+  let created = 0;
+  const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } });
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = String(input);
+    if (url.includes('/drive/v3/files?') && init?.method === 'POST') return json({ id: ids[created], name: `resource-${created}`, mimeType: created++ < 1 ? 'application/vnd.google-apps.folder' : '' });
+    if (url.includes('/permissions?')) return json({ id: 'public-reader' });
+    if (url.includes('fields=sheets.properties')) return json({ sheets: [{ properties: { sheetId: 0, title: 'Sheet1' } }] });
+    if (url.endsWith(':batchUpdate') || url.includes('/values:batchUpdate?')) return json({});
+    if (url.includes('/values:batchGet?')) {
+      const definitions = url.includes(encodeURIComponent('private_12345')) ? privateSheetSchema : publicSheetSchema;
+      return json({ valueRanges: definitions.map((definition) => ({ range: `${definition.title}!A1:Z1`, values: [headersFor(definition)] })) });
+    }
+    throw new Error('Unexpected Google mock request: ' + url);
+  });
+  const config = validateGoogleBootstrapConfig({ schemaVersion: 2, environment: 'test', googleProjectNumber: '123456789012',
+    oauthClientId: 'fixture.apps.googleusercontent.com', apiKey: 'abcdefghijk', teacherAllowlist: ['teacher@example.edu'] });
+  await expect(createGoogleTestResources(config, 'token')).resolves.toMatchObject({
+    containerFolderId: ids[0], privateSpreadsheetId: ids[1], publicSpreadsheetId: ids[2], imageFolderId: ids[3], backupFolderId: ids[4],
+  });
+  const permissionCalls = fetch.mock.calls.filter(([input]) => String(input).includes('/permissions?'));
+  expect(permissionCalls).toHaveLength(1);
+  expect(String(permissionCalls[0][0])).toContain(ids[2]);
 });
 
 test('429 retries use backoff and eventually return a successful response', async () => {

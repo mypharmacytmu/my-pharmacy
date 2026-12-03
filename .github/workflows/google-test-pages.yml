@@ -1,0 +1,109 @@
+name: Build and deploy isolated Google test site
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_test_only:
+        description: 'Type TEST_ONLY to confirm this is not the production repository or Google project'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-site:
+    runs-on: ubuntu-latest
+    environment:
+      name: google-test-pages
+      url: ${{ vars.TEST_PAGES_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enforce isolated test destination
+        env:
+          CONFIRM: ${{ inputs.confirm_test_only }}
+          TARGET_REPOSITORY: ${{ vars.TEST_PAGES_REPOSITORY }}
+          TARGET_URL: ${{ vars.TEST_PAGES_URL }}
+        run: |
+          test "$CONFIRM" = TEST_ONLY
+          test -n "$TARGET_REPOSITORY"
+          [[ "$TARGET_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          test "${TARGET_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}"
+          test -n "$TARGET_URL"
+          normalized_url="${TARGET_URL%/}"
+          test "${normalized_url,,}" != "https://mypharmacytmu.github.io/my-pharmacy"
+          case "$TARGET_URL" in https://*) ;; *) echo "TEST_PAGES_URL must use https" >&2; exit 1;; esac
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Write public test-only Google configuration
+        env:
+          MY_PHARMACY_ENVIRONMENT: test
+          MY_PHARMACY_GOOGLE_PROJECT_NUMBER: ${{ vars.TEST_GOOGLE_PROJECT_NUMBER }}
+          MY_PHARMACY_OAUTH_CLIENT_ID: ${{ vars.TEST_GOOGLE_OAUTH_CLIENT_ID }}
+          MY_PHARMACY_PUBLIC_SHEETS_API_KEY: ${{ vars.TEST_GOOGLE_BROWSER_API_KEY }}
+          MY_PHARMACY_PRIVATE_SPREADSHEET_ID: ${{ vars.TEST_PRIVATE_SPREADSHEET_ID }}
+          MY_PHARMACY_PUBLIC_SPREADSHEET_ID: ${{ vars.TEST_PUBLIC_SPREADSHEET_ID }}
+          MY_PHARMACY_IMAGE_FOLDER_ID: ${{ vars.TEST_IMAGE_FOLDER_ID }}
+          MY_PHARMACY_BACKUP_FOLDER_ID: ${{ vars.TEST_BACKUP_FOLDER_ID }}
+          MY_PHARMACY_TEACHER_ALLOWLIST: ${{ vars.TEST_TEACHER_ALLOWLIST }}
+        run: npm run google:write-config
+      - name: Test and build for the separate Pages repository
+        env:
+          TARGET_REPOSITORY: ${{ vars.TEST_PAGES_REPOSITORY }}
+        run: |
+          repo_name="${TARGET_REPOSITORY#*/}"
+          if [[ "$repo_name" == *.github.io ]]; then export VITE_BASE_PATH=/; else export VITE_BASE_PATH="/$repo_name/"; fi
+          npm test
+          npm run build
+      - name: Reject secrets and production configuration in static artifact
+        run: |
+          node -e "const c=require('./dist/my-pharmacy-config.json'); if(c.environment!=='test'||c.schemaVersion!==2) process.exit(1)"
+          if grep -RIE 'GOCSPX-[A-Za-z0-9_-]+|ya29\.[A-Za-z0-9._-]+|gh[oprsu]_[A-Za-z0-9]+|BEGIN (RSA )?PRIVATE KEY|"(client_secret|private_key|refresh_token|access_token)"[[:space:]]*:[[:space:]]*"[^"[:space:]]+' dist; then
+            echo 'Forbidden secret-like content found in test artifact.' >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-test-pages-${{ github.sha }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy-test-site:
+    needs: build-test-site
+    runs-on: ubuntu-latest
+    environment:
+      name: google-test-pages
+      url: ${{ vars.TEST_PAGES_URL }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: google-test-pages-${{ github.sha }}
+          path: dist
+      - name: Configure test-repository deploy key
+        env:
+          DEPLOY_KEY: ${{ secrets.TEST_PAGES_DEPLOY_KEY }}
+        run: |
+          test -n "$DEPLOY_KEY"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H github.com >> ~/.ssh/known_hosts
+      - name: Publish without rewriting test-site history
+        env:
+          TARGET_REPOSITORY: ${{ vars.TEST_PAGES_REPOSITORY }}
+          TARGET_BRANCH: ${{ vars.TEST_PAGES_BRANCH }}
+        run: |
+          test -n "$TARGET_REPOSITORY"
+          test "$TARGET_REPOSITORY" != "$GITHUB_REPOSITORY"
+          branch="${TARGET_BRANCH:-gh-pages}"
+          git clone --branch "$branch" --single-branch "git@github.com:$TARGET_REPOSITORY.git" test-site
+          rsync -a --delete --exclude='.git/' dist/ test-site/
+          git -C test-site config user.name github-actions[bot]
+          git -C test-site config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git -C test-site add --all
+          if git -C test-site diff --cached --quiet; then echo 'Test site already matches this artifact.'; exit 0; fi
+          git -C test-site commit -m "deploy: Google test site ${GITHUB_SHA::12}"
+          git -C test-site push origin "HEAD:$branch"
