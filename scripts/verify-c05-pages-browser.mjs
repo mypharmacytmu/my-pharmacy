@@ -67,16 +67,8 @@ try {
   assert.equal(await page.locator('.position-list button').count(), 8);
 
   await page.goto(home + 'admin/');
-  await page.getByRole('button', { name: '新增教材藥品' }).click();
-  await page.getByLabel('英文學名').fill('Pages Draft Fixture');
-  await page.getByLabel('劑量').fill('10 mg');
-  await page.getByLabel(/^劑型/).selectOption('tablet');
-  await page.getByRole('button', { name: '新增藥品', exact: true }).click();
-  await page.getByLabel('主題名稱').fill('Pages isolation draft');
-  await page.getByLabel('主題代碼').fill('DRAFT1');
-  await page.getByRole('checkbox', { name: /Pages Draft Fixture/ }).check();
-  await page.getByRole('button', { name: '儲存主題草稿' }).click();
-  await page.getByText('主題草稿已儲存').waitFor();
+  await page.getByRole('heading', { name: 'Google 雲端設定尚未完成' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: '新增教材藥品' }).count(), 0);
 
   const previewPage = await context.newPage();
   await previewPage.addInitScript(() => {
@@ -109,12 +101,9 @@ try {
   }
   assert.deepEqual(problems, []);
   assert.deepEqual(await previewPage.evaluate(() => window.previewIndexedDbCalls), []);
-  await page.reload();
-  await page.getByRole('button', { name: 'Pages isolation draft', exact: true }).click();
-  assert.equal(await page.getByLabel('主題代碼').inputValue(), 'DRAFT1');
   await browser.close();
   browser = undefined;
-  console.log('Combined site: formal C-05 home and 8 positions; shared-origin admin draft preserved; C-05 assets isolated.');
+  console.log('Combined site: formal C-05 home and 8 positions; production admin safely stopped without Google config; C-05 assets isolated.');
   await runPinnedTests();
 } finally {
   await browser?.close();
