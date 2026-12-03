@@ -13,6 +13,9 @@ import { validateSimulationIndex, SimulationValidationError } from '../src/simul
 import { validateIndex } from '../src/teaching';
 
 function read(file: string) { return JSON.parse(readFileSync(file, 'utf8')); }
+function samePublishedJson(before: Buffer, current: Buffer) {
+  return before.toString('utf8').replace(/\r\n/g, '\n') === current.toString('utf8').replace(/\r\n/g, '\n');
+}
 
 if (process.argv[2] === '--fields') {
   console.log(JSON.stringify({
@@ -44,7 +47,7 @@ if (process.argv[2] === '--fields') {
         if (index.codes[code]?.manifest !== manifest) throw new Error(`既有教師代碼 ${code} 的版本不可重新指派或移除`);
         const edition = validateTeacherPublication(JSON.parse(previous(manifest).toString()), manifest).edition;
         for (const path of [manifest, `dialogue/teacher/${edition.version}.json`, `case-bank/${edition.version}.json`]) {
-          if (priorPaths.has(tracked(path)) && !previous(path).equals(readFileSync(join(root, path)))) {
+          if (priorPaths.has(tracked(path)) && !samePublishedJson(previous(path), readFileSync(join(root, path)))) {
             throw new Error(`已發布教師檔案不可修改：${path}`);
           }
         }
@@ -54,7 +57,7 @@ if (process.argv[2] === '--fields') {
     for (const trackedPath of priorPaths) {
       if (!/^public\/simulation\/taxonomies\/(?!index\.json$)[a-z0-9-]+\.json$/.test(trackedPath)) continue;
       const path = trackedPath.slice('public/simulation/'.length);
-      if (!previous(path).equals(readFileSync(join(root, path))))
+      if (!samePublishedJson(previous(path), readFileSync(join(root, path))))
         throw new Error(`已發布分類快照不可修改：${path}`);
     }
     const dictionaryIndexPath = 'taxonomies/index.json';

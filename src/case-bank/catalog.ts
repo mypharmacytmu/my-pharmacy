@@ -2,6 +2,7 @@ import { validateTeacherPublication } from '../simulation/teacher-publication';
 import { validateSimulationIndex } from '../simulation/validation';
 import { loadIndex } from '../teaching';
 import { revisionKey, validateDictionary, type Revision } from './model';
+import { publicSheetsRepository } from '../google/published';
 
 const base = import.meta.env.BASE_URL;
 export async function readPublic(path: string, optional = false): Promise<unknown> {
@@ -13,8 +14,9 @@ export async function readPublic(path: string, optional = false): Promise<unknow
 }
 
 export async function loadBankCatalog() {
+  const sheets = await publicSheetsRepository();
   const [teaching, rawIndex, rawDictionaryIndex] = await Promise.all([
-    loadIndex(), readPublic('simulation/index.json'), readPublic('simulation/taxonomies/index.json'),
+    loadIndex(), sheets ? sheets.simulationIndex() : readPublic('simulation/index.json'), readPublic('simulation/taxonomies/index.json'),
   ]);
   const index = validateSimulationIndex(rawIndex, teaching);
   const dictionaryIndex = rawDictionaryIndex as { schemaVersion?: number; current?: string; versions?: string[] };
@@ -35,8 +37,22 @@ export async function loadBankCatalog() {
 export async function loadPublishedHistory(catalog: Awaited<ReturnType<typeof loadBankCatalog>>) {
   const published = new Map<string, Revision>();
   const usage = new Map<string, string[]>();
+  const sheets = await publicSheetsRepository();
+  const tables = sheets ? await sheets.readAll() : undefined;
   const entries = await Promise.all(Object.entries(catalog.index.codes).map(async ([code, entry]) => {
     const version = entry.manifest.slice('versions/'.length, -'.json'.length);
+    if (sheets && tables) {
+      const publication = await sheets.assessment(version);
+      const caseRows = (tables.get('assessment_cases') ?? []).filter((row) => row.version_id === version);
+      const indexRow = [...(tables.get('publication_index') ?? [])].reverse().find((row) => row.content_type === 'assessment' && row.code === code);
+      const revisions: Revision[] = publication.edition.cases.map((question) => ({
+        caseId: question.id, question,
+        revisionId: String(caseRows.find((row) => row.case_id === question.id)?.revision_id || 'published-' + version),
+        review: '已核准', stage: 'published', status: 'active', taxonomyVersion: publication.edition.taxonomy.taxonomyVersion,
+        createdAt: String(indexRow?.published_at || '1970-01-01T00:00:00.000Z'), updatedAt: String(indexRow?.published_at || '1970-01-01T00:00:00.000Z'),
+      }));
+      return { code, revisions };
+    }
     const data = await readPublic(`simulation/case-bank/${version}.json`, true) as
       { schemaVersion?: number; code?: string; version?: string; revisions?: Revision[] } | undefined;
     if (data) {

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "oauthClientId": "REPLACE.apps.googleusercontent.com",
+  "apiKey": "REPLACE_WITH_RESTRICTED_BROWSER_KEY",
+  "privateSpreadsheetId": "REPLACE_PRIVATE_MASTER_SHEET_ID",
+  "publicSpreadsheetId": "REPLACE_PUBLIC_PUBLISHED_SHEET_ID",
+  "imageFolderId": "REPLACE_PRIVATE_IMAGE_FOLDER_ID",
+  "backupFolderId": "REPLACE_PRIVATE_BACKUP_FOLDER_ID",
+  "teacherAllowlist": ["teacher@example.edu"]
+}

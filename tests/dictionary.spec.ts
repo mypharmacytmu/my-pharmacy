@@ -30,7 +30,7 @@ test('teacher edits and downloads a dictionary, rechecks retained Excel', async 
   await expect(page.getByText('字典修改已儲存至本機草稿。')).toBeVisible();
 
   const incremental = info.outputPath('case-bank-unknown-taxonomy.xlsx');
-  execFileSync('python3', ['-c', `
+  execFileSync(process.env.PHARMACY_PYTHON || 'python3', ['-c', `
 from openpyxl import load_workbook
 import sys
 b=load_workbook(sys.argv[1])

@@ -262,5 +262,10 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
       }
     } catch (exception) { error('活頁簿', 1, '資料驗證', 'format', String(exception), '檢查工作簿內容。'); }
   }
-  return { issues, previews, updates, count: importedCases.length, existingCount: previews.filter(({ id }) => existingCaseIds.has(id)).length, newCount: previews.filter(({ id }) => id && !existingCaseIds.has(id)).length, next: issues.length ? undefined : next };
+  const affectedIds = new Set(updates.filter(({ action }) => action !== '略過').map(({ caseId }) => caseId));
+  const affectedAssessments = bank.assessments.filter((item) => (item.selectedCaseIds ?? item.selected.map((key) => key.split('/')[0]))
+    .some((id) => affectedIds.has(id))).map((item) => ({ name: item.name, code: item.code, version: item.version }));
+  return { issues, previews, updates, affectedAssessments, count: importedCases.length,
+    existingCount: previews.filter(({ id }) => existingCaseIds.has(id)).length,
+    newCount: previews.filter(({ id }) => id && !existingCaseIds.has(id)).length, next: issues.length ? undefined : next };
 }

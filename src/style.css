@@ -16,6 +16,9 @@
 body {
   margin: 0;
 }
+
+.cloud-warning { padding: .75rem 1rem; background: #fff4cc; color: #573f00; border-bottom: 1px solid #d8b94a; }
+.cloud-tools { margin: 1rem auto 2rem; max-width: 72rem; }
 button,
 input,
 select,

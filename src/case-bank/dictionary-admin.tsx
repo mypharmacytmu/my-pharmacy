@@ -6,6 +6,7 @@ import { dictionaryChanges, dictionaryKinds, dictionaryReferences, usableDiction
 import { dictionaryWorkbook, inspectDictionaryWorkbook } from './dictionary-workbook';
 import { loadBankCatalog } from './catalog';
 import { packageDictionary } from './publication';
+import { googleSession } from '../google/session';
 
 const names = { indications: '適應症', drugClasses: '藥理分類' };
 const xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -49,7 +50,7 @@ export function DictionaryAdmin({ bank, catalog, perform, persist }: {
     if (latest.dictionary.version !== official.version) throw new Error('網站已發布新版字典。請重新整理後核對差異。');
     const dictionary = { ...next, version: draft?.dictionary.version ?? 'taxonomy-' + crypto.randomUUID() };
     validateDictionaryTransition(official, dictionary);
-    await persist({ ...bank, dictionaryDraft: { baseVersion: official.version, dictionary } }, '字典修改已儲存至本機草稿。');
+    await persist({ ...bank, dictionaryDraft: { baseVersion: official.version, dictionary } }, `字典修改已儲存至${googleSession() ? '雲端' : '本機'}草稿。`);
     setPreview(undefined);
   }
 
@@ -78,8 +79,8 @@ export function DictionaryAdmin({ bank, catalog, perform, persist }: {
   return <>
     <div className="bank-grid">
       <p>網站已發布字典 <strong>{official.version}</strong></p>
-      <p>本機字典 <strong>{draft?.dictionary.version ?? (stale ? bank.dictionaryDraft!.dictionary.version : '尚無草稿')}</strong>
-        {draft && (draft.approvedAt ? ' · 已核准待發布' : ' · 未發布草稿')}</p>
+    <p>{googleSession() ? '私人主資料庫字典' : '本機字典'} <strong>{draft?.dictionary.version ?? (stale ? bank.dictionaryDraft!.dictionary.version : '尚無草稿')}</strong>
+        {draft && (draft.approvedAt ? (googleSession() ? ' · 已核准，將固定於評量快照' : ' · 已核准待發布') : ' · 未發布草稿')}</p>
       <p>適應症 {editing.indications.length} 筆 · 藥理分類 {editing.drugClasses.length} 筆</p>
     </div>
     {pinned && <p>此草稿已綁定案例，可核准與匯出。內容會固定至發布，以保護這些案例的分類快照。</p>}
@@ -139,7 +140,7 @@ export function DictionaryAdmin({ bank, catalog, perform, persist }: {
     </form>}
     <div className="actions">
       <button disabled={!draft || Boolean(draft.approvedAt)} onClick={() => setVersionQuestion(true)}>檢查並建立新版本</button>
-      {draft?.approvedAt && <button onClick={() => void perform(async () => {
+      {draft?.approvedAt && !googleSession() && <button onClick={() => void perform(async () => {
         const bytes = await packageDictionary(draft, await loadBankCatalog());
         download(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), draft.dictionary.version + '-字典審核包.zip');
       })}>匯出字典審核包</button>}

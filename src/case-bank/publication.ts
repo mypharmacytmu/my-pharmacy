@@ -37,7 +37,9 @@ export function prepareAssessment(bank: Bank, assessment: Assessment, dictionary
       pharmacy: { source: 'teacher', layoutVersion: 'c05', medicines: bank.medicines, racks: assessment.racks },
       cases,
     },
-    schedule: { kind: 'fixed', caseIds },
+    schedule: assessment.schedule?.kind === 'pool'
+      ? { kind: 'pool', caseIds, counts: assessment.schedule.counts }
+      : { kind: 'fixed', caseIds },
     review: { taxonomyVersion: dictionary.version, approvedCaseIds: caseIds },
   }, manifest);
   const dialogue = {

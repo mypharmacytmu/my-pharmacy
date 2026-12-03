@@ -39,6 +39,7 @@ export interface Assessment {
   exportedSignature?: string;
   racks: PharmacySnapshot['racks'];
   active: boolean;
+  schedule?: { kind: 'fixed' } | { kind: 'pool'; counts: { otc: number; prescription: number } };
 }
 export interface Bank {
   schemaVersion: 1;
@@ -230,6 +231,10 @@ export function validateBackup(value: unknown, dictionary: Dictionary, publicRev
         (item.selectedCaseIds !== undefined && (!Array.isArray(item.selectedCaseIds) || !item.selectedCaseIds.every((id) => typeof id === 'string'))) ||
         typeof item.name !== 'string' || typeof item.code !== 'string' || typeof item.version !== 'string' ||
         typeof item.active !== 'boolean' || !Array.isArray(item.racks) ||
+        (item.schedule !== undefined && (item.schedule.kind === 'pool'
+          ? !Number.isSafeInteger(item.schedule.counts?.otc) || item.schedule.counts.otc < 0 ||
+            !Number.isSafeInteger(item.schedule.counts?.prescription) || item.schedule.counts.prescription < 0
+          : item.schedule.kind !== 'fixed')) ||
         item.racks.some((rack: PharmacySnapshot['racks'][number]) => typeof rack?.rackId !== 'string' ||
           !Array.isArray(rack.placements) || rack.placements.some((placement: PharmacySnapshot['racks'][number]['placements'][number]) =>
             !medicineIds.has(placement?.medicineId) || !Number.isInteger(placement.slotIndex) ||

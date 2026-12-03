@@ -10,7 +10,7 @@ test('imports and updates cases, validates web assessments, and publishes an ind
   const file = info.outputPath('cases.xlsx');
   const changed = info.outputPath('updated.xlsx');
   const assessment = info.outputPath('assessment.zip');
-  execFileSync('python3', ['-c', `
+  execFileSync(process.env.PHARMACY_PYTHON || 'python3', ['-c', `
 from openpyxl import load_workbook
 import sys
 b=load_workbook(sys.argv[1])

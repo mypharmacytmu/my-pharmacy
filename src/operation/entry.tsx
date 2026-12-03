@@ -50,7 +50,22 @@ const teacherErrors = {
   validation_failed: '教師評量資料未通過驗證，請聯絡教師。',
 };
 
-export function TeacherStart({ onStart }: { onStart: (run: OperationRun) => void }) {
+function selectedTeacherCaseIds(publication: Extract<TeacherLoadResult, { status: 'loaded' }>['publication']) {
+  if (publication.schedule.kind === 'fixed') return [...publication.schedule.caseIds];
+  const byId = new Map(publication.edition.cases.map((item) => [item.id, item]));
+  const shuffle = (items: string[]) => {
+    for (let i = items.length - 1; i > 0; i--) {
+      const random = new Uint32Array(1); crypto.getRandomValues(random);
+      const index = random[0] % (i + 1); [items[i], items[index]] = [items[index], items[i]];
+    }
+    return items;
+  };
+  const otc = shuffle(publication.schedule.caseIds.filter((id) => byId.get(id)?.kind === 'otc')).slice(0, publication.schedule.counts.otc);
+  const prescription = shuffle(publication.schedule.caseIds.filter((id) => byId.get(id)?.kind === 'prescription')).slice(0, publication.schedule.counts.prescription);
+  return shuffle([...otc, ...prescription]);
+}
+
+export function TeacherStart({ onStart, initialCode = '' }: { onStart: (run: OperationRun) => void; initialCode?: string }) {
   const [loaded, setLoaded] = useState<Extract<TeacherLoadResult, { status: 'loaded' }>>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -72,9 +87,7 @@ export function TeacherStart({ onStart }: { onStart: (run: OperationRun) => void
       pending.current = null;
       setBusy(false);
       if (result.status === 'loaded') {
-        if (result.publication.schedule.kind !== 'fixed') {
-          setMessage('此評量版本的出題方式目前不受支援。請向教師索取固定案例版本。');
-        } else setLoaded(result);
+        setLoaded(result);
       } else {
         console.debug('Teacher operation load failed', result);
         setMessage(result.status === 'load_failed' && result.stage === 'v2_index' &&
@@ -83,16 +96,15 @@ export function TeacherStart({ onStart }: { onStart: (run: OperationRun) => void
           : teacherErrors[result.status]);
       }
     }}>
-      <label>教師代碼<input required name="code" autoComplete="off" /></label>
+      <label>教師代碼<input required name="code" autoComplete="off" defaultValue={initialCode} /></label>
       <button className="primary" disabled={busy}>{busy ? '載入中…' : '載入教師藥局'}</button>
     </form> : <form key="student-name" onSubmit={(event) => {
       event.preventDefault();
-      if (publication.schedule.kind !== 'fixed') return;
       const name = String(new FormData(event.currentTarget).get('student')).trim();
       if (!name) { setMessage('請輸入學生姓名。'); return; }
       onStart({
         mode: 'teacher',
-        session: createTeacherSession(publication, name, publication.schedule.caseIds),
+        session: createTeacherSession(publication, name, selectedTeacherCaseIds(publication)),
         scene: snapshotScene(publication.edition.pharmacy),
       });
     }}>

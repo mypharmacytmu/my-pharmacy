@@ -41,6 +41,15 @@ export const safeManifest = (path: unknown): path is string =>
 export const safeImage = (path: unknown): path is string =>
   typeof path === 'string' &&
   /^images\/[a-z0-9-]{1,120}\.(png|jpg|webp)$/.test(path);
+export const safePublishedImage = (path: unknown): path is string => {
+  if (safeImage(path)) return true;
+  if (typeof path !== 'string') return false;
+  try {
+    const url = new URL(path);
+    return url.protocol === 'https:' && (url.hostname === 'drive.google.com' ||
+      url.hostname === 'lh3.googleusercontent.com' || url.hostname.endsWith('.googleusercontent.com'));
+  } catch { return false; }
+};
 
 export function validateIndex(value: unknown): CodeIndex {
   const data = value as CodeIndex;
@@ -111,7 +120,7 @@ export function validatePack(value: unknown, path: string): TeachingPack {
       validateMedicine(med);
       if (Object.keys(med).some((key) => !fields.has(key)))
         throw new Error('藥品含未定義的欄位。');
-      if (med.image !== undefined && !safeImage(med.image))
+      if (med.image !== undefined && !safePublishedImage(med.image))
         throw new Error('圖片路徑無效。');
     } catch (err) {
       throw new Error(`第 ${i + 1} 項藥品無效。`, { cause: err });
@@ -128,11 +137,17 @@ async function fetchResource(path: string, signal?: AbortSignal) {
   return response;
 }
 export async function loadIndex(signal?: AbortSignal) {
+  const { publicSheetsRepository } = await import('./google/published');
+  const sheets = await publicSheetsRepository(signal);
+  if (sheets) return validateIndex(await sheets.teachingIndex(signal));
   return validateIndex(
     await (await fetchResource('index.json', signal)).json(),
   );
 }
 export async function loadPack(raw: string, signal: AbortSignal) {
+  const { publicSheetsRepository } = await import('./google/published');
+  const sheets = await publicSheetsRepository(signal);
+  if (sheets) return loadPackImages(await sheets.loadTeachingPack(raw, signal), signal);
   const code = normalizeCode(raw);
   const index = await loadIndex(signal);
   const entry = index.codes[code];
@@ -142,12 +157,16 @@ export async function loadPack(raw: string, signal: AbortSignal) {
     await (await fetchResource(entry.manifest, signal)).json(),
     entry.manifest,
   );
+  return loadPackImages(pack, signal);
+}
+
+async function loadPackImages(pack: TeachingPack, signal: AbortSignal) {
   const requests = new Map<string, Promise<string>>();
   const getImage = (path: string) => {
     const existing = requests.get(path);
     if (existing) return existing;
     const request = (async () => {
-      const blob = await (await fetchResource(path, signal)).blob();
+      const blob = await (await (safeImage(path) ? fetchResource(path, signal) : fetch(path, { signal, cache: 'force-cache' }))).blob();
       if (blob.size > maxImageBytes || !(await matchesImageType(blob)))
         throw new Error('教材圖片格式或容量錯誤。');
       const data = await blobDataUrl(blob);
