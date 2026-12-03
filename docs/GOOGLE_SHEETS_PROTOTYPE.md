@@ -37,15 +37,18 @@
 5. 建立 browser API key，只啟用 Sheets API，Application restrictions 限制到正式 GitHub Pages origin；此 key 只給學生讀公開發布試算表，不能寫私人資料。
 6. 複製 `public/my-pharmacy-config.example.json` 為 `public/my-pharmacy-config.json`，填入 OAuth Client ID、受限 API key、兩份試算表 ID、兩個資料夾 ID及教師 email 白名單。實際設定檔已列入 `.gitignore`；部署時應由受控 GitHub Actions Variables 執行 `npm run google:write-config`產生，並確認没有任何 secret。靜態網站中的這些值都可被訪客看見。
 
-### `drive.file` 前置授權（測試前阻擋點）
+### `drive.file`、Google Picker 與測試資源初始化
 
 原型刻意使用非廣泛的 `drive.file`，而不是可讀寫教師整個 Drive 的 `drive` scope。Google 對 `drive.file` 的定義是：應用只能存取由它建立，或使用者透過 Google Picker 選取並分享給應用的特定檔案。單純把手動建立的 Sheet／folder ID 寫進公開設定檔，不等於完成 app authorization。
 
-現階段尚未實作 Google Picker 或「由應用建立四個資源」的 bootstrap UI，因此真實 Google 測試必須在這裡停下，不可假設手填 ID 即可存取。安全的後續選擇是：
+管理頁現在提供兩條安全路徑，兩者都保留 `drive.file`：
 
-- 建議：補上 Google Picker，讓管理者明確選取兩份試算表與兩個資料夾，維持 `drive.file`。
-- 或改由應用在首次設定時建立資源，再由管理者加上第二位管理者的 ACL。
-- 不建議的快速繞道：改用 `https://www.googleapis.com/auth/drive`。這會授權應用存取使用者整個 Drive，是 restricted scope，對外應用可能需要更嚴格的 OAuth 驗證，不應在未經校方安全審查前採用。
+- **Google Picker**：管理者逐一選取兩份試算表與兩個資料夾。設定檔已有 ID 時，Picker 回傳 ID 必須完全相同；Picker 使用 OAuth access token、受限制的 browser key 與 Cloud project number。參考 [Google Picker Web 指南](https://developers.google.com/workspace/drive/picker/guides/web-picker)。
+- **應用建立隔離測試資源**：只在 `schemaVersion: 2` 且 `environment: "test"` 開放。應用建立標示 TEST 的容器、兩份試算表及兩個私人資料夾，建立所有 schema 分頁與表頭；公開發布試算表才加 `anyone/reader`，私人主資料庫、圖片與備份維持私人。建立後必須把新 ID 回填測試站 Actions Variables 並重新部署。
+
+Google 官方將 `drive.file` 定義為非敏感、逐檔授權 scope，可存取應用建立或由使用者透過 Picker 分享給應用的檔案；不要改成可讀寫整個 Drive 的 `https://www.googleapis.com/auth/drive`。參考 [Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)。
+
+`public/my-pharmacy-config.json` schema v2 另需 `environment` 與 `googleProjectNumber`。測試站可先不填四個資源 ID，以進入初始化畫面；production 設定產生器仍要求四個 ID 全部存在。資源 ID、OAuth client ID 與受限 browser key 會公開在靜態網站，不是 secret。
 
 若設定檔缺失或不完整，正式 build 的管理頁會停止，不會假裝已連線，也不會退回公開寫入。開發模式仍顯示清楚的「本機原型模式」警告，僅供既有 IndexedDB 搬移和自動測試。
 

@@ -3,7 +3,7 @@ import type { MedicineReference, PharmacySnapshot, SimulationCase, TeachingTaxon
 import type { TeacherVersionReader } from '../simulation/teacher-loader';
 import type { SimulationIndex } from '../simulation/validation';
 import { normalizeCode, validatePack, type TeachingPack } from '../teaching';
-import { loadGoogleCloudConfig, type GoogleCloudConfig } from './config';
+import { hasGoogleResourceIds, loadGoogleCloudConfig, type GoogleCloudConfig } from './config';
 import { recordsByRange, SheetsClient } from './sheets';
 
 const publicRanges = [
@@ -129,7 +129,7 @@ export class PublicSheetsRepository {
 
 let repositoryPromise: Promise<PublicSheetsRepository | undefined> | undefined;
 export function publicSheetsRepository(signal?: AbortSignal) {
-  repositoryPromise ??= loadGoogleCloudConfig(signal).then((config) => config ? new PublicSheetsRepository(config) : undefined)
+  repositoryPromise ??= loadGoogleCloudConfig(signal).then((config) => config && hasGoogleResourceIds(config) ? new PublicSheetsRepository(config) : undefined)
     .catch((error) => { repositoryPromise = undefined; throw error; });
   return repositoryPromise;
 }
