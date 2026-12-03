@@ -1,7 +1,7 @@
 # My Pharmacy v25
 Interactive 3D pharmacy education game.
 
-短暫體驗的繁體中文 3D 藥學教育遊戲。遊戲只在記憶體保存個人進度，教材草稿則保存在管理端瀏覽器的 IndexedDB。
+短暫體驗的繁體中文 3D 藥學教育遊戲。遊戲只在記憶體保存個人進度。Google Sheets／Drive 教材資料庫原型將團隊草稿移到私人 Google 資源，學生只讀另一份公開發布試算表；未設定 Google 的開發模式仍保留舊 IndexedDB，僅供遷移與相容測試。
 
 學生上架一次即可自動填滿同品項的橫列及縱深。新版使用固定 1.5 倍包裝、彩色通用標籤、全正面及曲面貼圖，獨立藥架支援縮放及平移。
 
@@ -30,7 +30,7 @@ CI 在 Pull Request 與 main 上驗證教材歷史、測試與建置。GitHub �
 
 ## 教師操作與評量教材
 
-Phase 1 題庫管理從 admin 的四個入口開始。教師可從瀏覽器預覽 Excel、建立案例修訂和固定題序，再下載 ZIP 交給維護者。
+題庫管理從 admin 入口開始。教師可預覽 Excel、建立案例修訂、固定題序或題庫抽題；Google 設定完成後由管理頁直接發布。Phase 1 文件保留舊 ZIP 流程作為歷史與相容參考。
 
 - [Phase 1 教師手冊（HTML）](public/CASE_BANK_GUIDE.html)
 - [Phase 1 教師手冊（PDF）](public/CASE_BANK_GUIDE.pdf)
@@ -52,6 +52,8 @@ npm exec tsx -- scripts/validate-teacher-workbook.ts public/simulation
 ```
 
 ## 教材發布
+
+Google Sheets／Drive 原型的設定、遷移、備份、配額與交接請見 [Google Sheets／Drive 原型手冊](docs/GOOGLE_SHEETS_PROTOTYPE.md)。完成設定後，管理頁會直接發布不可變版本到公開試算表，不再要求教材 PR；下列 ZIP 流程只保留為未設定 Google 的本機相容測試與歷史說明。
 
 1. 在管理端驗證並匯出 ZIP 後，先解壓縮。確認有 `public/teaching/index.json`、新的 `versions/*.json`，有圖片時另有 `images/*`。
 2. 將檔案合併到從最新 `main` 建立的 Git 分支，維持這些相對路徑。新版本與圖片放進各自資料夾；比對索引，確認保留原有代碼和版本對應。若匯出後 `main` 又收錄其他教材，取得最新索引並重新匯出，或合併索引時只增加本次代碼。

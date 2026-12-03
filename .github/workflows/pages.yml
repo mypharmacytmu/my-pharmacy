@@ -42,7 +42,15 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - name: Build isolated legacy-admin E2E fixture
+        env:
+          VITE_E2E_LEGACY_ADMIN: 'true'
+        run: |
+          npm exec vite -- build
+          node scripts/build-viewer.mjs
       - run: npm run e2e -- --reporter=line,github
+      - name: Restore production build after E2E fixture
+        run: npm run build
       - name: Check out the fixed C-05 source
         uses: actions/checkout@v4
         with:

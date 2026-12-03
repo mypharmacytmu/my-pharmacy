@@ -11,7 +11,9 @@
     "e2e": "playwright test",
     "check:teaching": "tsx scripts/check-teaching.ts",
     "teaching:convert": "python3 scripts/teacher-workbook.py",
-    "teaching:test-workbook": "python3 tests/teacher-workbook-check.py"
+    "teaching:test-workbook": "python3 tests/teacher-workbook-check.py",
+    "google:migration-seed": "tsx scripts/google-migration-seed.ts",
+    "google:write-config": "tsx scripts/write-google-config.ts"
   },
   "repository": {
     "type": "git",

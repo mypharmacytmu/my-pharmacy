@@ -33,7 +33,9 @@ const titles = {
 };
 
 function App() {
-  const [page, setPage] = useState<Page>('home');
+  const sharedTeachingCode = new URLSearchParams(location.search).get('teaching') ?? '';
+  const sharedAssessmentCode = new URLSearchParams(location.search).get('assessment') ?? '';
+  const [page, setPage] = useState<Page>(sharedTeachingCode ? 'code' : sharedAssessmentCode ? 'teacher-start' : 'home');
   const [game, setGame] = useState(initialGame);
   const [operation, setOperation] = useState<OperationRun>();
   const startOperation = useCallback((run: OperationRun) => {
@@ -47,6 +49,20 @@ function App() {
   const [error, setError] = useState('');
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (!sharedTeachingCode || page !== 'code' || pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    loadPack(sharedTeachingCode, controller.signal).then((next) => {
+      if (pending.current === controller) setPack(next);
+    }).catch((err: unknown) => {
+      if (pending.current === controller) setError(errorText(err));
+    }).finally(() => {
+      if (pending.current === controller) { pending.current = null; setBusy(false); }
+    });
+    return () => controller.abort();
+  }, [page, sharedTeachingCode]);
 
   function cancelRequest() {
     pending.current?.abort();
@@ -252,6 +268,7 @@ function App() {
                       required
                       autoComplete="off"
                       spellCheck={false}
+                      defaultValue={sharedTeachingCode}
                     />
                   </label>
                   <button className="primary" disabled={busy}>
@@ -305,7 +322,7 @@ function App() {
               </div>
             )}
             {page === 'personal-start' && <PersonalStart game={game} onStart={startOperation} onBack={() => navigate('scene')} />}
-            {page === 'teacher-start' && <TeacherStart onStart={startOperation} />}
+            {page === 'teacher-start' && <TeacherStart onStart={startOperation} initialCode={sharedAssessmentCode} />}
             {page === 'operation' && operation && <Operation initial={operation}
               onExit={() => navigate(operation.mode === 'personal' ? 'scene' : 'home')}
               onRestart={operation.mode === 'teacher' ? () => navigate('teacher-start') : undefined} />}

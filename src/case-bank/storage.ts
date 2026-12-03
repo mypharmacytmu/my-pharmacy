@@ -1,4 +1,6 @@
 import { blankBank, type Bank } from './model';
+import { googleSession } from '../google/session';
+import { readCloudBank, saveCloudBank } from '../google/private-bank';
 
 function openDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -10,6 +12,7 @@ function openDatabase() {
 }
 
 export async function readBank(): Promise<Bank> {
+  if (googleSession()) return readCloudBank();
   const db = await openDatabase();
   try {
     return await new Promise((resolve, reject) => {
@@ -21,6 +24,7 @@ export async function readBank(): Promise<Bank> {
 }
 
 export async function saveBank(next: Bank, expectedUpdatedAt: string) {
+  if (googleSession()) return saveCloudBank(next, expectedUpdatedAt);
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {

@@ -3,6 +3,7 @@ import { identity, type Game } from '../model';
 import { planPersonalPractice, type PersonalCaseSource, type PersonalPracticeConfig } from '../simulation/personal-practice';
 import type { PrescriptionIdentity } from '../simulation/model';
 import type { TeacherVersionReader } from '../simulation/teacher-loader';
+import { publicSheetsRepository, sheetsTeacherReader } from '../google/published';
 
 export interface PersonalPracticeResource {
   source: PersonalCaseSource;
@@ -25,11 +26,16 @@ async function read(path: string, signal?: AbortSignal): Promise<unknown> {
 }
 
 export function browserTeacherReader(signal?: AbortSignal): TeacherVersionReader {
+  const legacy = () => read('teaching/index.json', signal);
   return {
-    readV1Index: () => read('teaching/index.json', signal),
-    readV2Index: () => read('simulation/index.json', signal),
+    readV1Index: legacy,
+    readV2Index: async () => (await publicSheetsRepository(signal))?.simulationIndex(signal) ?? read('simulation/index.json', signal),
     // The common loader verifies the path and edition version before exposing content.
-    readManifest: (path) => read('simulation/' + path, signal),
+    readManifest: async (path) => {
+      const repository = await publicSheetsRepository(signal);
+      if (!repository) return read('simulation/' + path, signal);
+      return sheetsTeacherReader(repository, legacy, signal).readManifest(path);
+    },
   };
 }
 
@@ -75,6 +81,17 @@ export async function loadPersonalPractice(game: Game, signal?: AbortSignal) {
 export async function loadPatientDialogue(
   mode: 'personal' | 'teacher', version: string, signal: AbortSignal,
 ) {
+  if (mode === 'teacher') {
+    try {
+      const repository = await publicSheetsRepository(signal);
+      if (repository) return {
+        schemaVersion: 1 as const, personalSourceVersion: '', teacherVersion: version,
+        cases: await repository.dialogue(version, signal), teacherBrands: {},
+      };
+    } catch {
+      if (signal.aborted) return undefined;
+    }
+  }
   const paths = mode === 'teacher'
     ? [`simulation/dialogue/teacher/${encodeURIComponent(version)}.json`, 'simulation/dialogue.json']
     : ['simulation/dialogue.json'];

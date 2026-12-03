@@ -24,6 +24,9 @@ const legacyFiles: Record<string, string> = {
 };
 const uuid = '[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
 const exportedImage = new RegExp(`(?:^|/)${uuid}-${uuid}\\.(png|jpg|webp)$`);
+const samePublishedBytes = (path: string, before: Buffer, current: Buffer) => path.endsWith('.json')
+  ? before.toString('utf8').replace(/\r\n/g, '\n') === current.toString('utf8').replace(/\r\n/g, '\n')
+  : before.equals(current);
 
 async function statIfPresent(path: string) {
   try {
@@ -71,7 +74,8 @@ async function listTeachingResources() {
       continue;
     }
     if (info.isFile() && Object.hasOwn(legacyFiles, path)) {
-      const digest = createHash('sha256').update(await readFile(path)).digest('hex');
+      // Git may check JSON out as CRLF on Windows; legacy identity is the normalized text content.
+      const digest = createHash('sha256').update((await readFile(path, 'utf8')).replace(/\r\n/g, '\n')).digest('hex');
       if (digest === legacyFiles[path]) continue;
     }
     if (
@@ -127,7 +131,7 @@ async function checkFile(path: string) {
   const existing = files.get(path);
   if (existing) return existing;
   const data = await read(path);
-  if (isOld(path) && !historical(path).equals(data))
+  if (isOld(path) && !samePublishedBytes(path, historical(path), data))
     throw new Error(`已發布的資源不得改寫：${path}`);
   files.set(path, data);
   return data;

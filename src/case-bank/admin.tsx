@@ -16,13 +16,16 @@ import { mergeLibraryMedicines, packageLibrary } from './library';
 import { PlacementEditor } from './placement-editor';
 import { evaluateFeasibility, incompleteScoringMedicineIds, availableInventory } from '../simulation/engine';
 import './style.css';
+import { googleSession } from '../google/session';
+import { publishPreparedAssessment } from '../google/google-publication-store';
+import { publicSheetsRepository } from '../google/published';
 
 export type BankTab = 'cases' | 'import' | 'release' | 'dictionary' | 'publish';
 type Catalog = Awaited<ReturnType<typeof loadBankCatalog>>;
 type History = Awaited<ReturnType<typeof loadPublishedHistory>>;
 const base = import.meta.env.BASE_URL;
 const emptyHistory: History = { published: [], usage: new Map() };
-const emptyAssessment = (): Assessment => ({ name: '', code: '', version: '', selected: [], selectedCaseIds: [], racks: [], active: true });
+const emptyAssessment = (): Assessment => ({ name: '', code: '', version: '', selected: [], selectedCaseIds: [], racks: [], active: true, schedule: { kind: 'fixed' } });
 function message(error: unknown) {
   if (error instanceof SimulationValidationError) {
     const context = error.caseId ? '案例 ' + error.caseId + '。' : '';
@@ -89,7 +92,7 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
 
   return <section className="bank-workspace">
     <h1>{tab === 'cases' ? '案例題庫管理' : tab === 'import' ? 'Excel 匯入' : tab === 'dictionary' ? '分類字典管理' : tab === 'publish' ? '案例與評量發布' : '評量管理與組卷'}</h1>
-    <p>尚未發布的資料僅存在目前瀏覽器。更換裝置或清除瀏覽器資料可能遺失草稿。</p>
+    <p>{googleSession() ? '草稿同步至團隊私人 Google 試算表；每次儲存都會檢查雲端版本，避免靜默覆寫。' : '本機原型模式：尚未發布的資料只供 IndexedDB 遷移測試，不是團隊權威草稿。'}</p>
     <p>最後更新 {date(state.updatedAt)}{catalog && ' · 分類字典 ' + catalog.dictionary.version}</p>
     <p><a href={base + 'CASE_BANK_GUIDE.html'}>開啟題庫操作手冊</a> · <a href={base + 'CASE_BANK_GUIDE.pdf'}>PDF</a></p>
     {loading && <p role="status">正在讀取題庫…</p>}
@@ -98,7 +101,8 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
         <legend>{tab === 'cases' ? '修訂與歷史' : tab === 'dictionary' ? '版本與分類' : tab === 'publish' ? '選擇發布包' : '組卷與驗證'}</legend>
         {tab === 'cases' && effective && library && <CaseList library={library} bank={state} history={history} dictionary={effective} perform={perform} persist={persist} />}
         {tab === 'dictionary' && <DictionaryAdmin bank={state} catalog={catalog} perform={perform} persist={persist} />}
-        {tab === 'publish' && library && <LibraryRelease bank={state} library={library} history={history} perform={perform} persist={persist} />}
+        {tab === 'publish' && library && (googleSession() ? <CloudPublicationOverview /> :
+          <LibraryRelease bank={state} library={library} history={history} perform={perform} persist={persist} />)}
         {tab === 'release' && <ReleaseForm bank={state} catalog={catalog} history={history} perform={perform} persist={persist} />}
       </fieldset>
       <fieldset className="bank-panel" disabled={busy} hidden={tab !== 'import'}>
@@ -348,6 +352,7 @@ function ImportForm({ bank, history, catalog, persist, perform }: Actions & { ca
       <p>重複／衝突 {currentPreview.issues.filter((item) => item.kind === 'duplicate').length} · 藥品引用 {currentPreview.issues.filter((item) => item.kind === 'medicine').length} · 分類 {currentPreview.issues.filter((item) => item.kind === 'taxonomy').length} · 答案 {currentPreview.issues.filter((item) => item.kind === 'answer').length}</p>
       <ul>{currentPreview.previews.map((row) => <li key={row.row}>{row.row} 列 · {row.id} {row.title} · {row.valid ? '案例欄位可讀取' : '需要修正'}</li>)}</ul>
       <ul>{currentPreview.updates.map(({ caseId, action, differences }) => <li key={caseId}>{caseId} · {action}{Boolean(differences?.length) && <details><summary>查看欄位差異</summary><dl>{differences?.map(({ field, from, to }) => <div key={field}><dt>{field}</dt><dd>{from} → {to}</dd></div>)}</dl></details>}</li>)}</ul>
+      <p>受影響評量：{currentPreview.affectedAssessments.length ? currentPreview.affectedAssessments.map((item) => `${item.name}（${item.code || item.version}）`).join('、') : '無'}</p>
       {currentPreview.issues.length > 0 && <div className="bank-scroll">
         <table><caption>工作簿錯誤</caption><thead><tr><th>工作表／列</th><th>欄位</th><th>原因</th><th>建議</th></tr></thead>
           <tbody>{currentPreview.issues.map((issue, index) => <tr key={index}><td>{issue.sheet} 第 {issue.row} 列</td>
@@ -378,6 +383,7 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
   const [filter, setFilter] = useState('');
   const [kind, setKind] = useState('');
   const [publicDetails, setPublicDetails] = useState('');
+  const [published, setPublished] = useState<{ code: string; version: string; url: string }>();
   const [rack, setRack] = useState('OTC-01');
   const [slot, setSlot] = useState(1);
   const [medicine, setMedicine] = useState('');
@@ -391,7 +397,7 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
   const candidates = [...latestById.values()].filter((item) => caseEnabled(bank, item) &&
     (catalog.dictionaries.has(item.taxonomyVersion) || localDictionary?.version === item.taxonomyVersion) &&
     (!kind || item.question.kind === kind) && (item.caseId + ' ' + item.question.title).toLowerCase().includes(filter.toLowerCase()));
-  const signature = JSON.stringify([draft.name, draft.code, draft.version, draft.racks, draft.active,
+  const signature = JSON.stringify([draft.name, draft.code, draft.version, draft.racks, draft.active, draft.schedule,
     ids.map((id) => [id, latestById.get(id), latestById.get(id) && caseEnabled(bank, latestById.get(id)!)]), bank.medicines, bank.brands,
     bank.dictionaryDraft, catalog.dictionary.version]);
   function change(value: Assessment) { setDraft(value); setChecked(''); setDiagnostics(undefined); }
@@ -444,12 +450,15 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
     <h2>已發布評量</h2>
     <ul className="bank-list">{Object.entries(catalog.index.codes).map(([code, entry]) => <li key={code}>
       <button onClick={() => void perform(async () => {
-        const release = validateTeacherPublication(await readPublic('simulation/' + entry.manifest), entry.manifest);
+        const repository = await publicSheetsRepository();
+        const release = validateTeacherPublication(repository
+          ? await repository.assessment(entry.manifest.slice('versions/'.length, -'.json'.length))
+          : await readPublic('simulation/' + entry.manifest), entry.manifest);
         setPublicDetails(code + ' · ' + release.edition.version + ' · ' + release.edition.cases.map(({ title }) => title).join('、'));
       })}>{code} · {entry.active ? '啟用' : '停用'}</button>
     </li>)}</ul>
     {publicDetails && <p role="status">{publicDetails}</p>}
-    <h2>新評量與本機草稿</h2>
+    <h2>新評量與{googleSession() ? '雲端草稿' : '本機草稿'}</h2>
     <div className="actions">
       <button onClick={() => { setIndex(-1); change({ ...emptyAssessment(), name: '新教師評量', version: 'assessment-' + crypto.randomUUID() }); }}>新增空白評量</button>
       {bank.assessments.map((item, i) => <button key={i} onClick={() => { setIndex(i); change(item); }}>{item.name} {item.code} · {assessmentCaseIds(item).length} 題</button>)}
@@ -459,9 +468,16 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
       <label>教師代碼<input value={draft.code} maxLength={6} onChange={(event) => change({ ...draft, code: event.target.value })} /></label>
       <label>教師版本 ID<input value={draft.version} onChange={(event) => change({ ...draft, version: event.target.value })} /></label>
       <label><input type="checkbox" checked={draft.active} onChange={(event) => change({ ...draft, active: event.target.checked })} /> 發布後啟用代碼</label>
+      <label>出題方式<select value={draft.schedule?.kind ?? 'fixed'} onChange={(event) => change({ ...draft,
+        schedule: event.target.value === 'pool' ? { kind: 'pool', counts: { otc: 1, prescription: 1 } } : { kind: 'fixed' } })}>
+        <option value="fixed">固定題序</option><option value="pool">題庫抽題</option></select></label>
+      {draft.schedule?.kind === 'pool' && <><label>抽 OTC 題數<input type="number" min={0} value={draft.schedule.counts.otc}
+        onChange={(event) => change({ ...draft, schedule: { kind: 'pool', counts: { ...(draft.schedule?.kind === 'pool' ? draft.schedule.counts : { otc: 0, prescription: 0 }), otc: Number(event.target.value) } } })} /></label>
+        <label>抽 RX 題數<input type="number" min={0} value={draft.schedule.counts.prescription}
+          onChange={(event) => change({ ...draft, schedule: { kind: 'pool', counts: { ...(draft.schedule?.kind === 'pool' ? draft.schedule.counts : { otc: 0, prescription: 0 }), prescription: Number(event.target.value) } } })} /></label></>}
     </div>
     <p>{Object.hasOwn(catalog.index.codes, draft.code.toUpperCase()) ? '此代碼已正式發布，請用新代碼建立另一份評量。' :
-      draft.exportedSignature === signature ? '發布包已匯出，但尚未正式發布' :
+      draft.exportedSignature === signature ? (googleSession() ? '此草稿內容已發布' : '發布包已匯出，但尚未正式發布') :
       draft.verifiedSignature && draft.verifiedSignature !== signature ? '案例或配置已更新，需要重新驗證'
       : draft.exportedSignature ? '有尚未發布的修改' : '本機草稿'}</p>
     <h3>選題與題序</h3>
@@ -519,15 +535,40 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
         diagnose();
         const dictionary = releaseDictionary(latest);
         const result = prepareAssessment(releaseBank, draft, dictionary, latest);
+        const session = googleSession();
+        if (session) {
+          const publication = await publishPreparedAssessment(result, session.email);
+          const url = new URL(import.meta.env.BASE_URL, location.origin);
+          url.searchParams.set('assessment', publication.code);
+          await save({ ...draft, selectedCaseIds: ids, verifiedSignature: signature, exportedSignature: signature },
+            { ...bank, exportedCases: [...new Set([...(bank.exportedCases ?? []), ...result.revisions.map(revisionKey)])] });
+          setPublished({ code: publication.code, version: publication.versionId, url: url.href });
+          setChecked('發布成功。公開資料讀回驗證完成後才啟用代碼；不需要 GitHub PR。');
+          return;
+        }
         const bytes = await packageAssessment(releaseBank, draft, dictionary, latest);
         await save({ ...draft, selectedCaseIds: ids, verifiedSignature: signature, exportedSignature: signature },
           { ...bank, exportedCases: [...new Set([...(bank.exportedCases ?? []), ...result.revisions.map(revisionKey)])] });
         download(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), 'my-pharmacy-' + draft.code + '-review.zip');
         setChecked('發布包已匯出。交給維護者審閱與發布。');
-      })}>檢查並匯出</button>
+      })}>{googleSession() ? '檢查並發布到 Google Sheets' : '檢查並匯出（本機相容測試）'}</button>
     </div>
     {diagnostics && <section className="bank-preview"><p>已選 {ids.length} 題 · 可作答 {diagnostics.ok} 題 · 無法作答 {diagnostics.errors.length} 題</p>
       <ul>{diagnostics.errors.map((issue, i) => <li key={i}>{issue}</li>)}</ul></section>}
     {checked && <p role="status" className="bank-feedback">{checked}</p>}
+    {published && <section className="bank-preview" aria-label="發布分享資訊"><h3>發布完成</h3>
+      <p>代碼 <strong>{published.code}</strong> · 版本 {published.version}</p>
+      <p><a href={published.url}>學生直接連結（已自動帶入代碼）</a></p>
+      <img width="180" height="180" alt={`評量 ${published.code} 的 QR code`}
+        src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(published.url)}`} />
+      <p><small>QR 只編碼公開學生連結，不含 OAuth token、教師 email 或私人試算表 ID。</small></p>
+    </section>}
   </>;
+}
+
+function CloudPublicationOverview() {
+  return <section><h2>Google Sheets 發布</h2>
+    <p>案例、藥品與分類草稿已儲存在私人主資料庫；請到<a href="#release">評量管理與組卷</a>完成審核並發布。每份評量會固定案例修訂、藥品、分類與教師藥局快照。</p>
+    <p>發布會直接寫入公開發布資料庫並在讀回驗證後啟用代碼，不需要下載 ZIP、套用腳本或建立 GitHub PR。</p>
+  </section>;
 }

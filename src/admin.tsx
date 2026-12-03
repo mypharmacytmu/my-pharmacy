@@ -24,6 +24,13 @@ import {
 import './style.css';
 import './case-bank/style.css';
 import type { BankTab } from './case-bank/admin';
+import { CloudAdminGate } from './google/cloud-admin';
+import { googleSession } from './google/session';
+import { readCloudTeachingDraft, saveCloudTeachingDraft } from './google/private-teaching';
+import { publishTeachingTheme } from './google/teaching-publication';
+import { GooglePublicationStore } from './google/google-publication-store';
+import { setPublicationActive } from './google/publication';
+import { publicSheetsRepository } from './google/published';
 
 const CaseBankAdmin = lazy(() => import('./case-bank/admin'));
 const sections = [['medicine', '藥品教材管理'], ['cases', '案例題庫管理'], ['import', 'Excel 匯入'], ['release', '評量管理與組卷'], ['dictionary', '分類字典管理'], ['publish', '案例與評量發布']] as const;
@@ -55,6 +62,7 @@ async function openDatabase() {
   });
 }
 async function readDraft(): Promise<Draft> {
+  if (googleSession()) return readCloudTeachingDraft();
   const db = await openDatabase();
   try {
     return await new Promise((resolve, reject) => {
@@ -71,6 +79,7 @@ async function readDraft(): Promise<Draft> {
   }
 }
 async function saveDraft(draft: Draft) {
+  if (googleSession()) return saveCloudTeachingDraft(draft);
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -197,15 +206,15 @@ function Admin() {
         </Suspense> : <>
         <h1>教材管理</h1>
         <p>
-          草稿保存在此瀏覽器。由 GitHub
-          維護者提交發布包並部署後，學生即可使用有效代碼。
+          {googleSession() ? '草稿同步至團隊私人 Google 資源；發布後學生由公開試算表載入，不需要教材 GitHub PR。' :
+            '本機原型模式只供舊 IndexedDB 搬移與相容測試，不是權威草稿。'}
         </p>
         <p>
           <a href={`${import.meta.env.BASE_URL}ADMIN_GUIDE.html`}>
             開啟新手管理手冊
           </a>
         </p>
-        <details className="panel" id="publication-guide">
+        {!googleSession() && <details className="panel" id="publication-guide">
           <summary>如何在 GitHub 網頁上傳教材</summary>
           <ol>
             <li>先從最新 main 建立教材分支，再解壓 ZIP。包內可能包含 <code>public/teaching/</code>。</li>
@@ -215,7 +224,7 @@ function Admin() {
             <li>開啟 PR 供審查。合併後等 Actions 的部署成功，再到正式遊戲輸入教材代碼並預覽進貨。</li>
           </ol>
           <a href={`${import.meta.env.BASE_URL}ADMIN_GUIDE.html#c13`}>查看手冊的提交教材步驟</a>
-        </details>
+        </details>}
         {draft && (
           <fieldset disabled={busy}>
             <section className="panel">
@@ -250,7 +259,7 @@ function Admin() {
                           onClick={() => {
                             if (
                               !confirm(
-                                `從本機草稿移除 ${med.genericName} 及其主題草稿引用？`,
+                                `從草稿移除 ${med.genericName} 及其主題草稿引用？`,
                               )
                             )
                               return;
@@ -369,12 +378,20 @@ function Admin() {
                   className="primary"
                   onClick={() =>
                     void run(async () => {
-                      setPublicationPaths(await exportTheme(theme, draft.catalog));
-                      setFeedback('已匯出教材發布包。');
+                      if (googleSession()) {
+                        const published = await publishTeachingTheme(theme, draft.catalog);
+                        const url = new URL(import.meta.env.BASE_URL, location.origin);
+                        url.searchParams.set('teaching', published.code);
+                        setPublicationPaths([`代碼 ${published.code}`, `版本 ${published.versionId}`, url.href]);
+                        setFeedback('教材已發布到 Google Sheets，學生直接連結已產生。');
+                      } else {
+                        setPublicationPaths(await exportTheme(theme, draft.catalog));
+                        setFeedback('已匯出教材發布包（本機相容測試）。');
+                      }
                     })
                   }
                 >
-                  驗證並匯出發布包
+                  {googleSession() ? '驗證並發布到 Google Sheets' : '驗證並匯出發布包'}
                 </button>
               </div>
             </section>
@@ -407,6 +424,13 @@ function Admin() {
                                 latest.codes[code].active !== entry.active
                               )
                                 throw new Error('索引狀態已變更，請重新載入。');
+                              if (googleSession()) {
+                                await setPublicationActive(new GooglePublicationStore(), 'teaching', code, !entry.active);
+                                (await publicSheetsRepository())?.clearPageCache();
+                                setIndex(await loadIndex());
+                                setFeedback(entry.active ? '教材代碼已停用；歷史版本仍保留。' : '教材代碼已重新啟用，仍指向原不可變版本。');
+                                return;
+                              }
                               const next = {
                                 ...latest,
                                 codes: {
@@ -421,7 +445,7 @@ function Admin() {
                             })
                           }
                         >
-                          {entry.active ? '匯出停用變更' : '匯出重新啟用變更'}
+                          {googleSession() ? (entry.active ? '停用代碼' : '重新啟用代碼') : (entry.active ? '匯出停用變更' : '匯出重新啟用變更')}
                         </button>
                       </li>
                     ))}
@@ -431,11 +455,13 @@ function Admin() {
           </fieldset>
         )}
         {publicationPaths.length > 0 && (
-          <section className="panel" aria-label="本次發布包的 GitHub 路徑">
-            <h2>本次發布包的 GitHub 路徑</h2>
-            <p>提交前逐項比對完整路徑。<a href="#publication-guide">回到上傳說明</a></p>
+          <section className="panel" aria-label={googleSession() ? '本次發布結果' : '本次發布包的 GitHub 路徑'}>
+            <h2>{googleSession() ? '本次 Google Sheets 發布結果' : '本次發布包的 GitHub 路徑'}</h2>
+            {!googleSession() && <p>提交前逐項比對完整路徑。<a href="#publication-guide">回到上傳說明</a></p>}
             <ul>
-              {publicationPaths.map((path) => <li key={path}><code>{path}</code></li>)}
+              {publicationPaths.map((path) => <li key={path}>{/^https:\/\//.test(path) ? <><a href={path}>學生直接連結</a><br />
+                <img width="180" height="180" alt="藥品教案直接連結 QR code"
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(path)}`} /></> : <code>{path}</code>}</li>)}
             </ul>
           </section>
         )}
@@ -454,4 +480,4 @@ function Admin() {
     </>
   );
 }
-createRoot(document.getElementById('root')!).render(<Admin />);
+createRoot(document.getElementById('root')!).render(<CloudAdminGate><Admin /></CloudAdminGate>);
