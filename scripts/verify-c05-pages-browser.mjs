@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { readAdminBuildScenario } from './pages-admin-scenario.mjs';
 
 if (!process.argv[2]) throw new Error('Usage: verify-c05-pages-browser.mjs C05_SOURCE [COMBINED_DIST]');
 const source = resolve(process.argv[2]);
@@ -10,6 +11,7 @@ const dist = resolve(process.argv[3] ?? 'dist');
 const origin = 'http://127.0.0.1:4176';
 const home = origin + '/my-pharmacy/';
 const preview = home + 'preview/c05/';
+const adminScenario = await readAdminBuildScenario(dist);
 const launchOptions = {
   executablePath: process.env.PHARMACY_CHROMIUM,
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -66,9 +68,46 @@ try {
   await page.locator('.position-list').waitFor();
   assert.equal(await page.locator('.position-list button').count(), 8);
 
+  const googleRequestHosts = [];
+  page.on('request', (request) => {
+    const hostname = new URL(request.url()).hostname;
+    if (
+      hostname === 'accounts.google.com' ||
+      hostname === 'apis.google.com' ||
+      hostname.endsWith('.googleapis.com')
+    ) {
+      googleRequestHosts.push(hostname);
+    }
+  });
   await page.goto(home + 'admin/');
-  await page.getByRole('heading', { name: 'Google 雲端設定尚未完成' }).waitFor();
+  if (adminScenario === 'unconfigured') {
+    await page
+      .getByRole('heading', { name: 'Google 雲端設定尚未完成', exact: true })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByRole('button', { name: '使用 Google 教師帳號登入', exact: true })
+        .count(),
+      0,
+    );
+  } else {
+    await page.getByRole('heading', { name: '教材管理登入', exact: true }).waitFor();
+    await page
+      .getByRole('button', { name: '使用 Google 教師帳號登入', exact: true })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByRole('heading', { name: 'Google 雲端設定尚未完成', exact: true })
+        .count(),
+      0,
+    );
+  }
   assert.equal(await page.getByRole('button', { name: '新增教材藥品' }).count(), 0);
+  assert.deepEqual(
+    googleRequestHosts,
+    [],
+    'Admin verification must not contact Google sign-in or APIs',
+  );
 
   const previewPage = await context.newPage();
   await previewPage.addInitScript(() => {
@@ -103,7 +142,13 @@ try {
   assert.deepEqual(await previewPage.evaluate(() => window.previewIndexedDbCalls), []);
   await browser.close();
   browser = undefined;
-  console.log('Combined site: formal C-05 home and 8 positions; production admin safely stopped without Google config; C-05 assets isolated.');
+  const adminResult =
+    adminScenario === 'production'
+      ? 'production admin login entry loaded without contacting Google'
+      : 'production admin safely stopped without Google config';
+  console.log(
+    `Combined site: formal C-05 home and 8 positions; ${adminResult}; C-05 assets isolated.`,
+  );
   await runPinnedTests();
 } finally {
   await browser?.close();
