@@ -97,6 +97,7 @@ export class PublicSheetsRepository {
       ...(text(row, 'drug_class_id') && { drugClassId: text(row, 'drug_class_id') }),
       ...(text(row, 'indication_ids_json') && { indicationIds: json<string[]>(row, 'indication_ids_json') }),
       ...(text(row, 'pregnancy_status') && { pregnancyStatus: text(row, 'pregnancy_status') as MedicineReference['pregnancyStatus'] }),
+      ...(text(row, 'image_url') && { image: text(row, 'image_url') }),
     }));
     const slots = (tables.get('assessment_slots') ?? []).filter((row) => text(row, 'version_id') === version);
     const racks = new Map<string, PharmacySnapshot['racks'][number]['placements'][number][]>();

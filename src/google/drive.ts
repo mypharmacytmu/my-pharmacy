@@ -1,6 +1,7 @@
 import { decodeImage, maxImageBytes, maxImageSide, matchesImageType } from '../images';
 import { fetchGoogle } from './http';
 import { googleSession } from './session';
+import { readMedicineImageRecords } from './case-images';
 
 function sessionOrThrow() {
   const session = googleSession();
@@ -35,8 +36,11 @@ export async function uploadDraftMedicineImage(blob: Blob, name: string, signal?
   return { ...file, draftUrl: `https://www.googleapis.com/drive/v3/files/${file.id}?alt=media` };
 }
 
-export async function uploadTrackedMedicineImage(medicineId: string, blob: Blob, name: string, signal?: AbortSignal) {
+export async function uploadTrackedMedicineImage(medicineId: string, blob: Blob, name: string,
+  expectedImageId?: string, signal?: AbortSignal) {
   const session = sessionOrThrow();
+  const current = (await readMedicineImageRecords(signal)).get(medicineId)?.imageId;
+  if (current !== expectedImageId) throw new Error('此藥品圖片已由另一位教師更新；請重新載入後比較，未上傳任何新檔案。');
   const file = await uploadDraftMedicineImage(blob, name, signal);
   const localUrl = URL.createObjectURL(blob);
   let width = 0; let height = 0;
@@ -51,19 +55,29 @@ export async function uploadTrackedMedicineImage(medicineId: string, blob: Blob,
 
 export async function publishDriveImage(fileId: string, signal?: AbortSignal) {
   const session = sessionOrThrow();
-  const response = await fetchGoogle(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions?fields=id`, {
-    method: 'POST', signal, headers: { authorization: `Bearer ${session.accessToken}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ type: 'anyone', role: 'reader', allowFileDiscovery: false }),
-  });
-  const permission = await response.json() as { id?: string };
-  if (!permission.id) throw new Error('圖片公開權限沒有回傳 permission ID；發布索引尚未啟用。');
+  const endpoint = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions`;
+  const headers = { authorization: `Bearer ${session.accessToken}` };
+  const existing = await fetchGoogle(`${endpoint}?fields=permissions(id,type,role)`, { signal, headers })
+    .then((response) => response.json() as Promise<{ permissions?: { id?: string; type?: string; role?: string }[] }>);
+  let permissionId = existing.permissions?.find(({ type, role }) => type === 'anyone' && role === 'reader')?.id;
+  let created = false;
+  if (!permissionId) {
+    const response = await fetchGoogle(`${endpoint}?fields=id`, {
+      method: 'POST', signal, headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'anyone', role: 'reader', allowFileDiscovery: false }),
+    });
+    const permission = await response.json() as { id?: string };
+    permissionId = permission.id;
+    created = true;
+  }
+  if (!permissionId) throw new Error('圖片公開權限沒有回傳 permission ID；發布索引尚未啟用。');
   const publishedUrl = `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}`;
   const check = await fetch(publishedUrl, { method: 'GET', signal, cache: 'no-store' });
   if (!check.ok || !check.headers.get('content-type')?.startsWith('image/')) {
-    await revokePublishedImage(fileId, permission.id, signal).catch(() => false);
+    if (created) await revokePublishedImage(fileId, permissionId, signal).catch(() => false);
     throw new Error('圖片公開權限讀回檢查失敗；發布索引尚未啟用。');
   }
-  return { publishedUrl, permissionId: permission.id };
+  return { publishedUrl, permissionId, created };
 }
 
 export async function revokePublishedImage(fileId: string, permissionId: string, signal?: AbortSignal) {

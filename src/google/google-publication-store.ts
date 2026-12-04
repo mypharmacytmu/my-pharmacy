@@ -4,6 +4,8 @@ import { PublicSheetsRepository } from './published';
 import { headersFor, publicSheetSchema } from './schema';
 import { SheetsClient } from './sheets';
 import { publishAtomically, type PublicationIndexRow, type PublicationPayload, type PublicationStore } from './publication';
+import { markMedicineImagePublished, readMedicineImageRecords, type MedicineImageRecord } from './case-images';
+import { publishDriveImage, revokePublishedImage } from './drive';
 
 type PublishedRow = Record<string, string | number | boolean>;
 
@@ -64,10 +66,58 @@ export class GooglePublicationStore implements PublicationStore {
     await this.privateClient.append('publication_audit!A:J', [[event.publicationId, event.payload.kind, event.payload.code, event.payload.versionId,
       event.payload.code, event.result, event.payload.sha256, event.actor, event.at, JSON.stringify(event.error ? { error: event.error } : {})]]);
   }
+  async isPublishedImageReferenced(imageUrl: string) {
+    this.repository.clearPageCache();
+    const tables = await this.repository.readAll();
+    const indexedVersions = new Set((tables.get('publication_index') ?? []).map((row) => String(row.version_id ?? '')));
+    return ['assessment_medicines', 'teaching_medicines'].some((sheet) =>
+      (tables.get(sheet) ?? []).some((row) => indexedVersions.has(String(row.version_id ?? '')) && row.image_url === imageUrl));
+  }
+}
+
+export interface NewImageGrant { fileId: string; permissionId: string; publishedUrl: string; created: boolean }
+
+export function assessmentImageMedicineIds(result: ReturnTypeOfPrepareAssessment) {
+  return new Set(result.publication.edition.pharmacy.racks
+    .flatMap(({ placements }) => placements.map(({ medicineId }) => medicineId)));
+}
+
+export async function rollbackNewImagePermissions(
+  grants: readonly NewImageGrant[],
+  isReferenced: (publishedUrl: string) => Promise<boolean>,
+  revoke: (fileId: string, permissionId: string) => Promise<unknown>,
+) {
+  await Promise.allSettled(grants.filter(({ created }) => created).map(async ({ fileId, permissionId, publishedUrl }) => {
+    if (!(await isReferenced(publishedUrl))) await revoke(fileId, permissionId);
+  }));
 }
 
 export async function publishPreparedAssessment(result: ReturnTypeOfPrepareAssessment, actor: string) {
   const { assessmentPublicationPayload } = await import('./publication-converter');
-  const payload = await assessmentPublicationPayload(result);
-  return publishAtomically(new GooglePublicationStore(), payload, actor);
+  const store = new GooglePublicationStore();
+  const records = await readMedicineImageRecords();
+  const grants: NewImageGrant[] = [];
+  const publishedRecords: { record: MedicineImageRecord; url: string }[] = [];
+  const imageUrls = new Map<string, string>();
+  const referencedMedicineIds = assessmentImageMedicineIds(result);
+  try {
+    for (const medicine of result.publication.edition.pharmacy.medicines) {
+      if (!referencedMedicineIds.has(medicine.id)) continue;
+      const record = records.get(medicine.id);
+      if (!record?.fileId || record.status === 'removed') continue;
+      const grant = await publishDriveImage(record.fileId);
+      grants.push({ fileId: record.fileId, ...grant });
+      imageUrls.set(medicine.id, grant.publishedUrl);
+      publishedRecords.push({ record, url: grant.publishedUrl });
+    }
+    const payload = await assessmentPublicationPayload(result, imageUrls);
+    const publication = await publishAtomically(store, payload, actor);
+    const checkedAt = new Date().toISOString();
+    await Promise.allSettled(publishedRecords.map(({ record, url }) => markMedicineImagePublished(record, url, checkedAt)));
+    return publication;
+  } catch (error) {
+    await rollbackNewImagePermissions(grants, (url) => store.isPublishedImageReferenced(url),
+      (fileId, permissionId) => revokePublishedImage(fileId, permissionId));
+    throw error;
+  }
 }

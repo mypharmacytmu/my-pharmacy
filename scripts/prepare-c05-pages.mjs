@@ -1,5 +1,5 @@
 import { cp, lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 import { createHash } from 'node:crypto';
 
@@ -16,7 +16,7 @@ async function inventory(root) {
     if (item.isDirectory()) continue;
     const file = join(item.parentPath, item.name);
     if (!item.isFile()) throw new Error('Non-regular artifact: ' + file);
-    hashes.set(file.slice(root.length + 1), createHash('sha256').update(await readFile(file)).digest('hex'));
+    hashes.set(relative(root, file).replaceAll('\\', '/'), createHash('sha256').update(await readFile(file)).digest('hex'));
   }
   return hashes;
 }
@@ -71,7 +71,7 @@ const credentialPattern = /(?:gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[a-zA-Z0-9_]
 const files = await readdir(dist, { recursive: true, withFileTypes: true });
 for (const file of files) {
   if (file.isDirectory()) continue;
-  const path = join(file.parentPath, file.name).slice(dist.length + 1);
+  const path = relative(dist, join(file.parentPath, file.name)).replaceAll('\\', '/');
   if (!file.isFile() || (!required.includes(path) && !/^assets\/[a-zA-Z0-9_-]+\.(js|css)$/.test(path)))
     throw new Error('Unexpected published file: ' + path);
   if (path.startsWith('teaching/')) {

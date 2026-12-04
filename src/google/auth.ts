@@ -3,6 +3,7 @@ import { isAllowedTeacher, type GoogleBootstrapConfig, type GoogleCloudConfig } 
 import type { GoogleSession } from './session';
 
 export interface GoogleIdentity { accessToken: string; email: string; expiresAt: number }
+export const teacherOAuthScopes = 'openid email https://www.googleapis.com/auth/drive.file';
 
 let script: Promise<void> | undefined;
 function loadIdentityScript() {
@@ -21,7 +22,7 @@ export async function signInTeacher(config: GoogleBootstrapConfig): Promise<Goog
   const token = await new Promise<{ access_token: string; expires_in: number; error?: string }>((resolve, reject) => {
     const client = window.google!.accounts.oauth2.initTokenClient({
       client_id: config.oauthClientId,
-      scope: 'openid email https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file',
+      scope: teacherOAuthScopes,
       callback: (response: { access_token: string; expires_in: number; error?: string }) => response.error ? reject(new Error('Google 登入失敗：' + response.error)) : resolve(response),
       error_callback: () => reject(new Error('Google 登入視窗未完成。')),
     });

@@ -20,6 +20,7 @@ export function snapshotScene(snapshot: PharmacySnapshot, personal?: Game): Game
       return {
         ...(art && structuredClone(art)), id: medicine.id, genericName: medicine.genericName,
         strength: medicine.strength, dosageFormId: medicine.dosageFormId,
+        ...(medicine.image && { image: medicine.image }),
       };
     }),
     racks: snapshot.racks.map(({ rackId, placements }) => ({

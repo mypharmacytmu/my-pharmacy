@@ -37,10 +37,11 @@ test('a new question gets an independent epoch after an arbitrary inter-question
 test('scene keeps nonselectable stock visible and never treats empty slots as answers', () => {
   const stock: PharmacySnapshot = {
     source: 'teacher', layoutVersion: 'c05',
-    medicines: [{ id: 'fixture', genericName: 'Fixture', strength: '1 unit', dosageFormId: 'tablet' }],
+    medicines: [{ id: 'fixture', genericName: 'Fixture', strength: '1 unit', dosageFormId: 'tablet', image: 'https://images.example/fixture.webp' }],
     racks: [{ rackId: 'RX-03', placements: [{ slotIndex: 0, medicineId: 'fixture', selectable: false }] }],
   };
   expect(snapshotScene(stock).racks[0].items[0]).toBe('fixture');
+  expect(snapshotScene(stock).catalog[0].image).toBe('https://images.example/fixture.webp');
   expect(selectableSlot(stock, 'RX-03', 0)).toBeUndefined();
   expect(selectableSlot(stock, 'RX-03', 1)).toBeUndefined();
 });

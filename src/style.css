@@ -626,6 +626,20 @@ fieldset {
   overscroll-behavior-y: contain;
   scrollbar-gutter: stable;
 }
+.medicine-thumbnail {
+  width: 4.5rem;
+  height: 4.5rem;
+  flex: none;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: white;
+}
+.item-details .medicine-thumbnail {
+  width: min(100%, 12rem);
+  height: 9rem;
+  margin-block-end: .75rem;
+}
 @media (max-width: 420px) {
   .home-header {
     gap: 0.35rem;

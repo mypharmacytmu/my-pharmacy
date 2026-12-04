@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MedicineList, errorText } from './forms';
+import { MedicineList, MedicineThumbnail, errorText } from './forms';
 import { PharmacyHelp } from './game-help';
 import { Scene } from './scene';
 import { c05Positions } from './c05';
@@ -186,6 +186,7 @@ export function Pharmacy({ game, editing, onStartOperation }: {
             {selected && (
               <section className="item-details" aria-label="上架藥品資訊">
                 <h2>{selected.genericName}</h2>
+                <MedicineThumbnail medicine={selected} />
                 {selected.brand && <p>{selected.brand}</p>}
                 <p>
                   {selected.strength} · {formLabel(selected.dosageFormId)}

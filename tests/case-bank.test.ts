@@ -7,6 +7,7 @@ import { packageAssessment, prepareAssessment } from '../src/case-bank/publicati
 import { inspectWorkbook, type Sheet } from '../src/case-bank/workbook';
 import { validateSimulationIndex } from '../src/simulation/validation';
 import { validateIndex } from '../src/teaching';
+import { assessmentPublicationPayload } from '../src/google/publication-converter';
 
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 const dictionary = validateDictionary(read('public/simulation/taxonomies/case-bank-taxonomy-v1.json'));
@@ -31,6 +32,10 @@ test('workbook round-trip keeps fixed teacher order and existing individual sett
   expect(release.publication.edition.rulesVersion).toBe('phase2a-2');
   expect(release.publication.edition.cases[1]).toHaveProperty('answerMedicineIds', ['A10BA02']);
   expect(release.dialogue.personalSourceVersion).toBe('');
+  const picturedMedicine = release.publication.edition.pharmacy.medicines[0];
+  const cloud = await assessmentPublicationPayload(release, new Map([[picturedMedicine.id, 'https://lh3.googleusercontent.com/d/test-image']]));
+  const picturedRow = cloud.immutableRows.assessment_medicines.find((row) => row[1] === picturedMedicine.id);
+  expect(picturedRow?.[9]).toBe('https://lh3.googleusercontent.com/d/test-image');
   const files = unzipSync(await packageAssessment(bank, draft, dictionary, catalog));
   expect(JSON.parse(strFromU8(files['index-proposal.json']))).toEqual({
     code: 'RX2501', entry: { active: true, manifest: 'versions/rx-multiple-teacher-v1.json' },

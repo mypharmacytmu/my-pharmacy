@@ -73,14 +73,69 @@ jobs:
         run: node scripts/prepare-c05-pages.mjs dist "$C05_DIST" .c05-source/public
       - name: Test the combined Pages site
         run: node scripts/verify-c05-pages-browser.mjs .c05-source
+
+  build-production:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Write public production Google configuration
+        env:
+          MY_PHARMACY_ENVIRONMENT: production
+          MY_PHARMACY_GOOGLE_PROJECT_NUMBER: ${{ vars.PROD_GOOGLE_PROJECT_NUMBER }}
+          MY_PHARMACY_OAUTH_CLIENT_ID: ${{ vars.PROD_GOOGLE_OAUTH_CLIENT_ID }}
+          MY_PHARMACY_PUBLIC_SHEETS_API_KEY: ${{ vars.PROD_GOOGLE_BROWSER_API_KEY }}
+          MY_PHARMACY_PRIVATE_SPREADSHEET_ID: ${{ vars.PROD_PRIVATE_SPREADSHEET_ID }}
+          MY_PHARMACY_PUBLIC_SPREADSHEET_ID: ${{ vars.PROD_PUBLIC_SPREADSHEET_ID }}
+          MY_PHARMACY_IMAGE_FOLDER_ID: ${{ vars.PROD_IMAGE_FOLDER_ID }}
+          MY_PHARMACY_BACKUP_FOLDER_ID: ${{ vars.PROD_BACKUP_FOLDER_ID }}
+          MY_PHARMACY_TEACHER_ALLOWLIST: ${{ vars.PROD_TEACHER_ALLOWLIST }}
+        run: npm run google:write-config
+      - name: Build production application
+        run: npm run build
+      - name: Check out the fixed C-05 source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.C05_COMMIT }}
+          path: .c05-source
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Build C-05 for the production Pages artifact
+        working-directory: .c05-source
+        run: |
+          test "$(git rev-parse HEAD)" = "$C05_COMMIT"
+          npm ci
+          preview_dist=$(mktemp -d "$RUNNER_TEMP/c05-production.XXXXXX")
+          npm exec vite -- build --base="$C05_BASE" --outDir "$preview_dist"
+          node scripts/build-viewer.mjs "$preview_dist"
+          echo "C05_DIST=$preview_dist" >> "$GITHUB_ENV"
+      - run: npx playwright install --with-deps chromium
+      - name: Assemble and verify production Pages artifact
+        run: |
+          node scripts/prepare-c05-pages.mjs dist "$C05_DIST" .c05-source/public
+          node scripts/verify-c05-pages-browser.mjs .c05-source
+      - name: Reject secrets and non-production configuration
+        run: |
+          node -e "const c=require('./dist/my-pharmacy-config.json'); if(c.environment!=='production'||c.schemaVersion!==2) process.exit(1)"
+          if grep -RIE 'GOCSPX-[A-Za-z0-9_-]+|ya29\.[A-Za-z0-9._-]+|gh[oprsu]_[A-Za-z0-9]+|BEGIN (RSA )?PRIVATE KEY|"(client_secret|private_key|refresh_token|access_token)"[[:space:]]*:[[:space:]]*"[^"[:space:]]+' dist; then
+            echo 'Forbidden secret-like content found in production artifact.' >&2
+            exit 1
+          fi
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: dist
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: build-production
     runs-on: ubuntu-latest
     permissions:
       pages: write

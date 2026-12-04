@@ -9,6 +9,8 @@ export interface PrescriptionIdentity {
 
 export interface MedicineReference extends PrescriptionIdentity {
   readonly id: string;
+  /** Public immutable publication URL. Private draft URLs must never be placed here. */
+  readonly image?: string;
   /** Omission means unreviewed. An empty list explicitly covers no indications. */
   readonly indicationIds?: readonly string[];
   readonly drugClassId?: string;

@@ -19,6 +19,7 @@ import './style.css';
 import { googleSession } from '../google/session';
 import { publishPreparedAssessment } from '../google/google-publication-store';
 import { publicSheetsRepository } from '../google/published';
+import { MedicineImageManager } from './medicine-image-manager';
 
 export type BankTab = 'cases' | 'import' | 'release' | 'dictionary' | 'publish';
 type Catalog = Awaited<ReturnType<typeof loadBankCatalog>>;
@@ -148,6 +149,7 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
       </select></label>
     </div>
     <button className="primary" onClick={() => setEditor({ copy: false })}>新增案例</button>
+    <MedicineImageManager medicines={bank.medicines} />
     {editor && <CaseEditor key={editor.row ? revisionKey(editor.row) + String(editor.copy) : 'new'} dictionary={dictionary}
       revision={editor.row} copy={editor.copy} bank={bank} publishedIds={history.published.map(({ caseId }) => caseId)}
       onCancel={() => setEditor(undefined)} onSave={(row) => void perform(async () => {

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { defaultCrop, legacyCrop, imageFromBlob } from './images';
 import {
   forms,
@@ -15,6 +15,15 @@ import { PackagePreview } from './scene';
 
 export const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+export function MedicineThumbnail({ medicine }: { medicine: Pick<Medicine, 'genericName' | 'image'> }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [medicine.image]);
+  if (!medicine.image || failed) return null;
+  return <img className="medicine-thumbnail" src={medicine.image}
+    alt={`${medicine.genericName} 藥品照片`} loading="lazy" decoding="async"
+    onError={() => setFailed(true)} />;
+}
 export function MedicineForm({
   item,
   onSave,
@@ -350,6 +359,7 @@ export function MedicineList({
           <ul className="medicine-list">
             {matches.map((m) => (
               <li key={m.id}>
+                <MedicineThumbnail medicine={m} />
                 <div>
                   <strong>{m.genericName}</strong> <span>{m.strength}</span>
                   {m.brand && <small>{m.brand}</small>}

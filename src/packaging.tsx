@@ -258,12 +258,7 @@ function useLabel(
       if (!image) paintColor(label, { genericName, strength }, color);
       else if (photo?.src === image)
         paintPhoto(label, photo.img, { mode, x, y, zoom });
-      else {
-        const ctx = label.canvas.getContext('2d')!;
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(0, 0, label.canvas.width, label.canvas.height);
-        label.texture.needsUpdate = true;
-      }
+      else paintColor(label, { genericName, strength }, color);
       invalidate();
     });
     return () => cancelAnimationFrame(frame);
@@ -310,9 +305,9 @@ function useLabel(
             })
             .catch(() => {})
             .finally(source.release);
-          const ctx = next.canvas.getContext('2d')!;
-          ctx.fillStyle = '#fff';
-          ctx.fillRect(0, 0, next.canvas.width, next.canvas.height);
+          // Show the generic medicine label while loading and keep it if the
+          // public image is unavailable. A broken image must not blank a shelf.
+          paintColor(next, { genericName, strength }, color);
         }
         return next;
       },

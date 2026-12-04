@@ -1,7 +1,7 @@
 import type { Medicine } from '../model';
 import { manifestPath, normalizeCode, uniqueForPublication, validatePack, type TeachingPack } from '../teaching';
 import { publishDriveImage, revokePublishedImage, uploadDraftMedicineImage } from './drive';
-import { GooglePublicationStore } from './google-publication-store';
+import { GooglePublicationStore, rollbackNewImagePermissions, type NewImageGrant } from './google-publication-store';
 import { draftImageFileId } from './private-teaching';
 import { publishAtomically } from './publication';
 import { googleSession } from './session';
@@ -16,7 +16,8 @@ export async function publishTeachingTheme(theme: { title: string; code: string;
     if (!item) throw new Error('主題包含已移除的藥品：' + id);
     return item;
   }));
-  const grantedPermissions: { fileId: string; permissionId: string }[] = [];
+  const store = new GooglePublicationStore();
+  const grantedPermissions: NewImageGrant[] = [];
   try {
     const medicineRows = [];
     const packMedicines: TeachingPack['medicines'] = [];
@@ -31,7 +32,7 @@ export async function publishTeachingTheme(theme: { title: string; code: string;
         }
         const published = await publishDriveImage(fileId);
         imageUrl = published.publishedUrl;
-        grantedPermissions.push({ fileId, permissionId: published.permissionId });
+        grantedPermissions.push({ fileId, ...published });
       }
       const published = { ...fields, ...(imageUrl && { image: imageUrl }) };
       packMedicines.push(published);
@@ -43,9 +44,10 @@ export async function publishTeachingTheme(theme: { title: string; code: string;
     const immutableRows = { teaching_versions: [[version, pack.title, new Date().toISOString(), '']], teaching_medicines: medicineRows };
     const sha256 = await fileHash(new TextEncoder().encode(JSON.stringify(immutableRows)));
     immutableRows.teaching_versions[0][3] = sha256;
-    return await publishAtomically(new GooglePublicationStore(), { kind: 'teaching', code, versionId: version, sha256, immutableRows }, session.email);
+    return await publishAtomically(store, { kind: 'teaching', code, versionId: version, sha256, immutableRows }, session.email);
   } catch (error) {
-    await Promise.allSettled(grantedPermissions.map(({ fileId, permissionId }) => revokePublishedImage(fileId, permissionId)));
+    await rollbackNewImagePermissions(grantedPermissions, (url) => store.isPublishedImageReferenced(url),
+      (fileId, permissionId) => revokePublishedImage(fileId, permissionId));
     throw error;
   }
 }
