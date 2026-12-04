@@ -57,6 +57,8 @@ Google Sheets／Drive 原型的設定、遷移、備份、配額與交接請見 
 
 隔離測試站使用 [Google 測試部署與驗收清單](docs/GOOGLE_TEST_DEPLOYMENT_CHECKLIST.md) 與手動 workflow `Build and deploy isolated Google test site`。測試站保留 `drive.file`，可透過 Google Picker 授權既有測試資源，或在明確的 `environment: test` 設定下由應用建立 TEST 資源；workflow 只部署到另一個測試 repository，不會更新正式 Pages。
 
+正式 Google 教材管理上線前，依 [正式部署與交接清單](docs/GOOGLE_PRODUCTION_DEPLOYMENT_CHECKLIST.md) 建立受保護的 `production` GitHub Environment、完成雙管理者交接並先通過隔離測試；案例藥品照片的生命週期與權限規則記載於 [Google Sheets／Drive 原型文件](docs/GOOGLE_SHEETS_PROTOTYPE.md#案例藥品圖片生命週期)。
+
 1. 在管理端驗證並匯出 ZIP 後，先解壓縮。確認有 `public/teaching/index.json`、新的 `versions/*.json`，有圖片時另有 `images/*`。
 2. 將檔案合併到從最新 `main` 建立的 Git 分支，維持這些相對路徑。新版本與圖片放進各自資料夾；比對索引，確認保留原有代碼和版本對應。若匯出後 `main` 又收錄其他教材，取得最新索引並重新匯出，或合併索引時只增加本次代碼。
 3. 以 GitHub Pull Request 檢查差異及驗證結果。合併後等 Pages 的部署工作成功。

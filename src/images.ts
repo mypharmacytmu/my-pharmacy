@@ -9,6 +9,15 @@ export const legacyCrop: Crop = { ...defaultCrop, mode: 'contain' };
 export const maxImageBytes = 5_000_000;
 export const maxImageSide = 2048;
 export const imageTypes = ['image/png', 'image/jpeg', 'image/webp'];
+export const imageFileExtensions = ['png', 'jpg', 'jpeg', 'webp'] as const;
+
+export function validateMedicineImageFile(file: Pick<File, 'name' | 'type' | 'size'>) {
+  const extension = file.name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
+  if (!extension || !imageFileExtensions.includes(extension as typeof imageFileExtensions[number]))
+    throw new Error('藥品圖片副檔名必須是 PNG、JPG、JPEG 或 WebP。');
+  if (!imageTypes.includes(file.type)) throw new Error('藥品圖片 MIME type 必須是 PNG、JPEG 或 WebP。');
+  if (file.size <= 0 || file.size > maxImageBytes) throw new Error('藥品圖片必須大於 0 bytes 且不超過 5 MB。');
+}
 export const validDataImage = (src: string) =>
   /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/]+={0,2}$/i.test(src);
 

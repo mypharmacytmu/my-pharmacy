@@ -12,3 +12,5 @@
 .bank-scroll table { width: 100%; border-collapse: collapse; text-align: left; }
 .bank-scroll th, .bank-scroll td { border-bottom: 1px solid #d4e4db; padding: .45rem; vertical-align: top; }
 .bank-feedback { padding: .75rem; background: #e5f3e8; border-left: .25rem solid #347a58; }
+.medicine-image-manager label { display: block; max-width: 34rem; }
+.medicine-image-preview { display: block; width: min(100%, 22rem); max-height: 18rem; margin: .75rem 0; object-fit: contain; border: 1px solid #c1dacd; border-radius: .5rem; background: #f8fbf9; }

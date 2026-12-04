@@ -34,7 +34,7 @@
 2. 設定 OAuth consent screen；建立 **Web application** OAuth Client ID。
 3. Authorized JavaScript origins 加入正式 GitHub Pages origin 與本機開發 origin。OAuth Client ID 可以公開；client secret、service-account JSON、私鑰不得放進前端或 GitHub。
 4. 管理頁採 Google Identity Services token model，短效 access token 只保存在頁面記憶體，不存 refresh token。參考 [GIS token model](https://developers.google.com/identity/oauth2/web/guides/use-token-model)。
-5. 建立 browser API key，只啟用 Sheets API，Application restrictions 限制到正式 GitHub Pages origin；此 key 只給學生讀公開發布試算表，不能寫私人資料。
+5. 建立 browser API key，API restrictions 只允許 Google Sheets API 與 Google Picker API，Application restrictions 限制到正式 GitHub Pages HTTP referrer；此 key 只供公開 Sheets reader 與 Picker 載入，不能用來寫私人資料。Drive API 呼叫使用教師短效 OAuth token，不依賴 API key 授權。
 6. 複製 `public/my-pharmacy-config.example.json` 為 `public/my-pharmacy-config.json`，填入 OAuth Client ID、受限 API key、兩份試算表 ID、兩個資料夾 ID及教師 email 白名單。實際設定檔已列入 `.gitignore`；部署時應由受控 GitHub Actions Variables 執行 `npm run google:write-config`產生，並確認没有任何 secret。靜態網站中的這些值都可被訪客看見。
 
 ### `drive.file`、Google Picker 與測試資源初始化
@@ -46,7 +46,7 @@
 - **Google Picker**：管理者逐一選取兩份試算表與兩個資料夾。設定檔已有 ID 時，Picker 回傳 ID 必須完全相同；Picker 使用 OAuth access token、受限制的 browser key 與 Cloud project number。參考 [Google Picker Web 指南](https://developers.google.com/workspace/drive/picker/guides/web-picker)。
 - **應用建立隔離測試資源**：只在 `schemaVersion: 2` 且 `environment: "test"` 開放。應用建立標示 TEST 的容器、兩份試算表及兩個私人資料夾，建立所有 schema 分頁與表頭；公開發布試算表才加 `anyone/reader`，私人主資料庫、圖片與備份維持私人。建立後必須把新 ID 回填測試站 Actions Variables 並重新部署。
 
-Google 官方將 `drive.file` 定義為非敏感、逐檔授權 scope，可存取應用建立或由使用者透過 Picker 分享給應用的檔案；不要改成可讀寫整個 Drive 的 `https://www.googleapis.com/auth/drive`。參考 [Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)。
+Google 官方將 `drive.file` 定義為非敏感、逐檔授權 scope，可存取應用建立或由使用者透過 Picker 分享給應用的檔案。前端目前只要求 `openid`、`email`、`drive.file`；Sheets API 只操作已由 Picker／應用授權的檔案。不要改成可讀寫整個 Drive 的 `drive` 或所有試算表的 `spreadsheets` scope；若未來 Google 政策要求增加 scope，必須先在隔離測試 project 驗證並重新做 OAuth 風險評估。參考 [Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)。
 
 `public/my-pharmacy-config.json` schema v2 另需 `environment` 與 `googleProjectNumber`。測試站可先不填四個資源 ID，以進入初始化畫面；production 設定產生器仍要求四個 ID 全部存在。資源 ID、OAuth client ID 與受限 browser key 會公開在靜態網站，不是 secret。
 
@@ -64,6 +64,15 @@ Google 官方將 `drive.file` 定義為非敏感、逐檔授權 scope，可存�
 5. 確認雲端讀回、數量、雜湊與教師抽查都正確後，才由教師自行清理舊 IndexedDB。原型程式不會自動刪除它。
 
 Excel 流程保持不變：完整工作簿仍是 `01_案例編輯`、`02_藥品資料`、`03_教師藥局`、`04_課程設定`；增量仍是前兩表；表頭以 `src/case-bank/workbook.ts` 為唯一準則。管理頁先產生預覽，任何錯誤都不會啟用新的 cloud generation。
+
+### 案例藥品圖片生命週期
+
+1. 在「案例題庫管理 → 案例藥品照片」依穩定 medicine ID 選擇 PNG、JPG/JPEG 或 WebP。原始檔不得超過 5 MB；管理頁會解碼、縮放至最長邊 2048 px 以內並轉成 WebP 後才顯示待上傳預覽。
+2. 按「上傳私人草稿」才會新增 Drive 檔案及 `medicine_images` 列。選檔或上傳失敗不會清除舊圖片；替換一律建立新檔，不覆寫歷史檔。
+3. 移除只追加 `removed` 關聯，不刪 Drive 舊檔，也不撤銷歷史發布所需權限。Excel 格式不增加圖片欄位；匯入後再依 medicine ID 補圖。
+4. 發布評量時，只處理該版本藥局引用且仍有草稿圖片的 medicine ID。系統加 `anyone/reader`、匿名讀回確認為圖片、寫入不可變 `assessment_medicines.image_url` 並完成九表讀回後，才啟用代碼索引。
+5. 圖片權限或版本讀回失敗不會啟用代碼。回滾只撤銷本次新建且未被任何 publication index 歷史版本引用的權限；既有公開權限不會誤刪。
+6. 學生只讀公開版本 URL，不帶教師 OAuth token。網址空白或圖片失效時，清單隱藏縮圖，3D 包裝保留通用文字／色彩標籤，案例仍可作答。
 
 ## 5. 發布與學生讀取
 
@@ -100,3 +109,5 @@ Excel 流程保持不變：完整工作簿仍是 `01_案例編輯`、`02_藥品�
 ## 7. 尚需真實 Google 環境驗證
 
 原型測試使用 mock，不會建立或修改正式 Google 資源。上線前需由專案管理者驗證 OAuth consent、Drive `drive.file` 對既有資源的可見範圍、組織外公開圖片政策、Shared Drive 行為、API key referrer restriction、70 台學生裝置同時讀取、429 實際錯誤訊息，以及備份還原演練。
+
+正式 GitHub Environment、教師新增、部署、smoke test 與回復步驟見 [正式部署與交接清單](GOOGLE_PRODUCTION_DEPLOYMENT_CHECKLIST.md)。

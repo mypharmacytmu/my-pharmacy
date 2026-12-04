@@ -27,7 +27,7 @@
 
 - 測試 Pages base path 與 Vite `base` 完全相同，所有直接連結都以該 path 產生。
 - OAuth Web client 的 Authorized JavaScript origins 只加測試站 origin（origin 不含 path）與必要的 localhost origin。GIS popup token flow 不需要憑空新增 redirect URI。
-- Browser API key 的 Application restrictions 為 **Websites**，HTTP referrer 只允許測試 Pages URL pattern；API restrictions 允許 Google Picker API、Google Sheets API，以及此應用使用的 Google Drive API。不要使用未限制的 key。
+- Browser API key 的 Application restrictions 為 **Websites**，HTTP referrer 只允許測試 Pages URL pattern；API restrictions 只允許 Google Picker API 與 Google Sheets API。Drive API 由教師 OAuth token 授權，不靠 browser key。不要使用未限制的 key。
 - 六個 ID 全數屬於新建的測試資源，不是正式資源；資料不含個資。
 - 私人 Sheet、圖片資料夾、備份資料夾只分享給核准測試教師；公開 Sheet 只有唯讀 `anyone with the link`。
 - 部署目的地是獨立測試 repo；回復方式是在該 repo 將 `gh-pages` revert 到前一個部署 commit，或關閉該測試 repo Pages。不要修改正式 Pages source。
@@ -39,9 +39,9 @@
 1. 前往 **Google Cloud Console → Select a project → New Project**，建立只用於 My Pharmacy 測試的 project。在 **IAM & Admin → IAM → Grant access** 加入至少兩位可信任管理者；依單位政策給最小可維護角色，不分享個人密碼或 2FA。
 2. 在 **APIs & Services → Library** 啟用 **Google Sheets API** 與 **Google Drive API**。
 3. 在 **Google Auth Platform → Branding / Audience / Data Access** 設定同意畫面。只有所有教師都屬於同一 Workspace 且組織允許時才選 Internal；否則選 External，並先在 Audience 加入測試帳號。
-4. 在 **Data Access** 核對 scope：`openid`、`email`、`https://www.googleapis.com/auth/spreadsheets`、`https://www.googleapis.com/auth/drive.file`。不加 `drive`、service-account 或 domain-wide delegation。
+4. 在 **Data Access** 核對 scope：`openid`、`email`、`https://www.googleapis.com/auth/drive.file`。不加全域 `drive`、所有試算表的 `spreadsheets`、service-account 或 domain-wide delegation；Sheets API 只操作 Picker／應用建立而獲授權的測試檔案。若隔離測試證明 Google 政策另要求 scope，先記錄失敗證據與 OAuth 影響，不得直接擴大正式權限。
 5. 在 **Clients → Create Client → Web application** 建立測試 client。Authorized JavaScript origins 填測試 Pages origin；popup token flow 不添加不存在的 redirect URI。
-6. 在 **APIs & Services → Credentials → Create credentials → API key** 建立測試 browser key。Application restrictions 選 Websites 並限定測試 URL；API restrictions 只允許 Google Picker API、Google Sheets API 與 Google Drive API。
+6. 在 **APIs & Services → Credentials → Create credentials → API key** 建立測試 browser key。Application restrictions 選 Websites 並限定測試 URL；API restrictions 只允許 Google Picker API 與 Google Sheets API。
 7. 在 **APIs & Services → Library** 另啟用 **Google Picker API**。Cloud project number 可在 project dashboard 取得，與 OAuth client ID 不同。
 8. 首次部署可將四個 resource ID 留空。使用核准測試教師登入後，勾選「我確認目前使用獨立測試 Google Cloud project」並由應用建立 TEST 資源；或先手動建立四個空白測試資源，再逐一由 Picker 選取。Picker 路徑不會自動改寫既有試算表內容。
 9. 應用建立路徑會產生 schema、將公開發布 Sheet 設為 anyone-with-link viewer，圖片與備份資料夾保持私人，並以 OAuth／API key 讀回核對。若 Workspace 禁止對外分享，流程會失敗且不得宣稱學生端已可讀。

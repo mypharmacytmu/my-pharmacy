@@ -6,11 +6,18 @@ import { inspectLegacyMigration } from '../src/google/migration';
 import { publishAtomically, setPublicationActive, type PublicationIndexRow, type PublicationPayload, type PublicationStore } from '../src/google/publication';
 import { headersFor, privateSheetSchema, publicSheetSchema, validateSchemaDefinitions } from '../src/google/schema';
 import { publishDriveImage } from '../src/google/drive';
-import { assertImmutableRows } from '../src/google/google-publication-store';
+import { assertImmutableRows, assessmentImageMedicineIds, rollbackNewImagePermissions } from '../src/google/google-publication-store';
 import { setGoogleSession } from '../src/google/session';
 import { createGoogleTestResources } from '../src/google/resource-setup';
+import { teacherOAuthScopes } from '../src/google/auth';
 
 afterEach(() => { vi.restoreAllMocks(); setGoogleSession(undefined); });
+
+test('teacher OAuth stays file-scoped and never requests global Drive or all-spreadsheets access', () => {
+  expect(teacherOAuthScopes.split(' ')).toEqual(['openid', 'email', 'https://www.googleapis.com/auth/drive.file']);
+  expect(teacherOAuthScopes).not.toContain('https://www.googleapis.com/auth/drive ');
+  expect(teacherOAuthScopes).not.toContain('https://www.googleapis.com/auth/spreadsheets');
+});
 
 test('private and public schemas have stable keys and never expose draft tables publicly', () => {
   expect(() => validateSchemaDefinitions(privateSheetSchema)).not.toThrow();
@@ -98,13 +105,44 @@ test('image publication verifies anonymous image readability before returning a 
     backupFolderId: 'backups_12345', teacherAllowlist: ['teacher@example.edu'] });
   setGoogleSession({ config, accessToken: 'token', email: 'teacher@example.edu', expiresAt: Date.now() + 60_000 });
   const fetch = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response('{"permissions":[]}', { status: 200, headers: { 'content-type': 'application/json' } }))
     .mockResolvedValueOnce(new Response('{"id":"permission"}', { status: 200, headers: { 'content-type': 'application/json' } }))
     .mockResolvedValueOnce(new Response('not an image', { status: 200, headers: { 'content-type': 'text/html' } }))
     .mockResolvedValueOnce(new Response(null, { status: 204 }));
   await expect(publishDriveImage('file123456')).rejects.toThrow('讀回檢查失敗');
-  expect(fetch).toHaveBeenCalledTimes(3);
-  expect(String(fetch.mock.calls[2][0])).toContain('/permissions/permission');
-  expect(fetch.mock.calls[2][1]).toMatchObject({ method: 'DELETE' });
+  expect(fetch).toHaveBeenCalledTimes(4);
+  expect(String(fetch.mock.calls[3][0])).toContain('/permissions/permission');
+  expect(fetch.mock.calls[3][1]).toMatchObject({ method: 'DELETE' });
+});
+
+test('image publication reuses an existing public permission without creating or revoking it', async () => {
+  const config = validateGoogleCloudConfig({ schemaVersion: 1, oauthClientId: 'fixture.apps.googleusercontent.com', apiKey: 'abcdefghijk',
+    privateSpreadsheetId: 'private_12345', publicSpreadsheetId: 'public_123456', imageFolderId: 'images_123456',
+    backupFolderId: 'backups_12345', teacherAllowlist: ['teacher@example.edu'] });
+  setGoogleSession({ config, accessToken: 'token', email: 'teacher@example.edu', expiresAt: Date.now() + 60_000 });
+  const fetch = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response('{"permissions":[{"id":"shared","type":"anyone","role":"reader"}]}', { status: 200 }))
+    .mockResolvedValueOnce(new Response('image', { status: 200, headers: { 'content-type': 'image/webp' } }));
+  await expect(publishDriveImage('file123456')).resolves.toMatchObject({ permissionId: 'shared', created: false });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('publication rollback only revokes newly-created permissions that no historical version references', async () => {
+  const revoke = vi.fn(async () => true);
+  await rollbackNewImagePermissions([
+    { fileId: 'new-unused', permissionId: 'p1', publishedUrl: 'https://images/unused', created: true },
+    { fileId: 'new-used', permissionId: 'p2', publishedUrl: 'https://images/used', created: true },
+    { fileId: 'old-unused', permissionId: 'p3', publishedUrl: 'https://images/old', created: false },
+  ], async (url) => url.endsWith('/used'), revoke);
+  expect(revoke).toHaveBeenCalledTimes(1);
+  expect(revoke).toHaveBeenCalledWith('new-unused', 'p1');
+});
+
+test('assessment image publication only considers medicines actually referenced by rack placements', () => {
+  const result = { publication: { edition: { pharmacy: { racks: [
+    { rackId: 'RX-01', placements: [{ slotIndex: 0, medicineId: 'USED', selectable: true }] },
+  ] } } } } as unknown as Parameters<typeof assessmentImageMedicineIds>[0];
+  expect([...assessmentImageMedicineIds(result)]).toEqual(['USED']);
 });
 
 class MemoryPublicationStore implements PublicationStore {

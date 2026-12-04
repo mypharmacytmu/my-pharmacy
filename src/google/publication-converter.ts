@@ -4,7 +4,7 @@ import { fileHash } from '../case-bank/publication';
 
 export type ReturnTypeOfPrepareAssessment = ReturnType<typeof prepareAssessment>;
 
-export async function assessmentPublicationPayload(result: ReturnTypeOfPrepareAssessment): Promise<PublicationPayload> {
+export async function assessmentPublicationPayload(result: ReturnTypeOfPrepareAssessment, imageUrls: ReadonlyMap<string, string> = new Map()): Promise<PublicationPayload> {
   const { publication, dialogue, metadata, proposal, version } = result;
   const answer = (question: typeof publication.edition.cases[number]) => {
     if (question.kind === 'otc') return {
@@ -23,7 +23,7 @@ export async function assessmentPublicationPayload(result: ReturnTypeOfPrepareAs
     assessment_dialogues: Object.entries(dialogue.cases).map(([caseId, item]) => [version, caseId, item.name, item.speech]),
     assessment_medicines: publication.edition.pharmacy.medicines.map((medicine) => [version, medicine.id, medicine.genericName, medicine.strength,
       medicine.dosageFormId, medicine.drugClassId ?? '', JSON.stringify(medicine.indicationIds ?? []), medicine.pregnancyStatus ?? '',
-      dialogue.teacherBrands?.[medicine.id] ?? '', '']),
+      dialogue.teacherBrands?.[medicine.id] ?? '', imageUrls.get(medicine.id) ?? '']),
     assessment_slots: publication.edition.pharmacy.racks.flatMap((rack) => rack.placements.map((slot) => [version, rack.rackId, slot.slotIndex, slot.medicineId, slot.selectable])),
     assessment_taxonomy: [
       ...publication.edition.taxonomy.indications.map((term) => [version, 'indication', term.id, term.label]),
