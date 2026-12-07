@@ -174,7 +174,7 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
             : item.stage === 'published' || history.published.some((record) => record.caseId === id) ? '有尚未發布的修改' : '本機草稿';
         return <li key={id}>
           <strong>{item.question.title}</strong>
-          <p>{id} · {item.question.kind === 'otc' ? 'OTC' : 'RX'} · {active ? '啟用' : '停用'} · {status} · {item.review} · {date(item.updatedAt)}</p>
+          <p>{id} · {item.question.kind === 'otc' ? 'OTC' : 'RX'} · {active ? '啟用' : '停用'} · {status} · {date(item.updatedAt)}</p>
           <div className="actions">
             <button onClick={() => {
               if (detail === id) { setDetail(''); return; }
@@ -195,7 +195,7 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
           {detail === id && <div>
             {[...records.filter((record) => record.caseId === id), ...archive].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
               .map((record) => <details key={revisionKey(record)}>
-                <summary>{date(record.updatedAt)} · {record.stage === 'published' ? '已正式發布' : '本機草稿'} · {record.review}</summary>
+                <summary>{date(record.updatedAt)} · {record.stage === 'published' ? '已正式發布' : '本機草稿'}</summary>
                 <p>分類 {record.taxonomyVersion} · 正式評量 {(history.usage.get(revisionKey(record)) ?? []).join('、') || '無'}</p>
                 <p>{record.question.title} · {record.question.prompt}</p>
                 {revisionKey(record) !== key && <dl>
@@ -242,7 +242,7 @@ function LibraryRelease({ bank, history, library, perform, persist }: Actions & 
   return <>
     <section aria-labelledby="library-release-title">
       <h2 id="library-release-title">獨立發布案例與共用藥品</h2>
-      <p>選擇已完成審核的案例，或送審新增共用藥品。案例題庫發布不需要教師代碼或藥架。</p>
+      <p>選擇要發布的案例，或新增共用藥品。案例題庫發布不需要教師代碼或藥架。</p>
       <label>搜尋待發布案例<input value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <p>已選 {selected.length} 題。搜尋清單一次最多顯示 50 筆。</p>
       {rows.slice(0, 50).map((row) => <label key={row.caseId}>
@@ -250,7 +250,7 @@ function LibraryRelease({ bank, history, library, perform, persist }: Actions & 
           const checked = event.currentTarget.checked;
           setSelected((previous) => checked ? [...previous, row.caseId] : previous.filter((id) => id !== row.caseId));
         }} />
-        {row.question.title}（{row.caseId} · {row.review}）
+        {row.question.title}（{row.caseId}）
       </label>)}
       <button disabled={!selected.length} onClick={() => void perform(() => publish(selected))}>檢查並產生案例發布包</button>{' '}
       <button disabled={Boolean(selected.length)} onClick={() => void perform(() => publish([]))}>只匯出共用藥品更新包</button>
@@ -275,7 +275,7 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
       { sheet: sheetNames[0], data: [headers[0], [
         get('id'), kind, get('patient'), get('speech'), get('prompt'), get('explanation'), Number(get('seconds')),
         data.has('personal') ? '是' : '否', get('needs'), get('allergy'), get('pregnancy'), kind === 'OTC' ? Number(get('cap')) : null,
-        get('rx'), data.has('approved') ? '已核准' : '待審核', get('title'),
+        get('rx'), '', get('title'),
       ]] },
       { sheet: sheetNames[1], data: [headers[1]] },
     ], 'incremental', dictionary, { ...bank, revisions: [] }, { publishedIds, createRevisions: Boolean(revision) });
@@ -310,7 +310,6 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
     <datalist id="bank-indications">{dictionary.indications.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</datalist>
     <datalist id="bank-classes">{dictionary.drugClasses.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</datalist>
     <label><input type="checkbox" name="personal" defaultChecked={question?.allowPersonalPractice} /> 標示可用於個人練習（不更新全站）</label>
-    <label><input type="checkbox" name="approved" /> 我已完成本修訂的教師審核</label>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="actions"><button className="primary">儲存案例</button><button type="button" onClick={onCancel}>取消</button></div>
   </form>;
@@ -492,7 +491,7 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
     {candidates.slice(0, 50).map((row) => <label key={row.caseId}>
       <input type="checkbox" checked={ids.includes(row.caseId)} onChange={(event) => change({
         ...draft, selectedCaseIds: event.target.checked ? [...ids, row.caseId] : ids.filter((item) => item !== row.caseId),
-      })} /> {row.question.title}（{row.caseId} · {row.review}）
+      })} /> {row.question.title}（{row.caseId}）
     </label>)}
     <ol>{ids.map((id, i) => {
       function move(step: number) {
@@ -570,7 +569,7 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
 
 function CloudPublicationOverview() {
   return <section><h2>Google Sheets 發布</h2>
-    <p>案例、藥品與分類草稿已儲存在私人主資料庫；請到<a href="#release">評量管理與組卷</a>完成審核並發布。每份評量會固定案例修訂、藥品、分類與教師藥局快照。</p>
+    <p>案例、藥品與分類草稿已儲存在私人主資料庫；請到<a href="#release">評量管理與組卷</a>檢查並發布。每份評量會固定案例修訂、藥品、分類與教師藥局快照。</p>
     <p>發布會直接寫入公開發布資料庫並在讀回驗證後啟用代碼，不需要下載 ZIP、套用腳本或建立 GitHub PR。</p>
   </section>;
 }

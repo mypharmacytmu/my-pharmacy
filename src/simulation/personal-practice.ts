@@ -7,7 +7,7 @@ import type {
 } from './model';
 import { SimulationValidationError, validateSimulationEdition } from './validation';
 
-/** Trusted teacher-reviewed content. Contains no pharmacy or student stock. */
+/** Published teaching content. Contains no pharmacy or student stock. */
 export interface PersonalCaseSource extends Pick<SimulationEdition,
   'schemaVersion' | 'version' | 'rulesVersion' | 'taxonomy' | 'cases'> {
   readonly medicines: readonly MedicineReference[];
@@ -20,11 +20,15 @@ export interface PersonalPracticeConfig {
   readonly version: string;
   readonly sourceVersion: string;
   readonly taxonomyVersion: string;
-  readonly approvedCaseIds: readonly string[];
-  readonly targetCounts: PracticeCounts;
+  /** Current format: published, active cases that allow personal practice. */
+  readonly eligibleCaseIds?: readonly string[];
+  /** @deprecated Compatibility with already-published practice resources. */
+  readonly approvedCaseIds?: readonly string[];
+  /** @deprecated New practice lists always plan 4 OTC and 2 RX. */
+  readonly targetCounts?: PracticeCounts;
 }
 
-/** A caller supplies explicit reviewed ID bindings for this student's catalogue. */
+/** A caller supplies explicit teaching ID bindings for this student's catalogue. */
 export interface PersonalMedicineMappings {
   readonly sourceVersion: string;
   readonly taxonomyVersion: string;
@@ -57,7 +61,7 @@ interface PlanSummary {
   readonly shortfalls: readonly {
     readonly kind: CaseKind;
     readonly missing: number;
-    readonly reason: 'insufficient_reviewed_cases' | 'insufficient_scoring_data';
+    readonly reason: 'insufficient_eligible_cases' | 'insufficient_scoring_data';
   }[];
   readonly diagnostics: readonly PersonalCaseDiagnostic[];
 }
@@ -92,21 +96,23 @@ export function validatePersonalPracticeConfig(config: PersonalPracticeConfig, s
     invalid('$.practice.sourceVersion', 'reference', 'Practice list and case source versions differ');
   if (config.taxonomyVersion !== source.taxonomy.taxonomyVersion)
     invalid('$.practice.taxonomyVersion', 'reference', 'Practice list and taxonomy versions differ');
-  if (!Array.isArray(config.approvedCaseIds))
-    invalid('$.practice.approvedCaseIds', 'type', 'Expected an array of approved case IDs');
+  const field = config.eligibleCaseIds ? 'eligibleCaseIds' : 'approvedCaseIds';
+  const caseIds = config.eligibleCaseIds ?? config.approvedCaseIds;
+  if (!Array.isArray(caseIds))
+    invalid(`$.practice.${field}`, 'type', 'Expected an array of eligible case IDs');
   const cases = new Map(source.cases.map((question) => [question.id, question]));
   const seen = new Set<string>();
-  for (const [i, caseId] of config.approvedCaseIds.entries()) {
-    const path = `$.practice.approvedCaseIds[${i}]`;
+  for (const [i, caseId] of caseIds.entries()) {
+    const path = `$.practice.${field}[${i}]`;
     const question = cases.get(caseId);
     if (!question) invalid(path, 'reference', 'Case does not exist in the pinned source');
     if (!question.allowPersonalPractice) invalid(path, 'closed_case', 'Case is not open for personal practice');
-    if (seen.has(caseId)) invalid(path, 'duplicate', 'Duplicate approved case');
+    if (seen.has(caseId)) invalid(path, 'duplicate', 'Duplicate eligible case');
     seen.add(caseId);
   }
-  for (const kind of ['otc', 'prescription'] as const) {
+  if (!config.eligibleCaseIds) for (const kind of ['otc', 'prescription'] as const) {
     const count = config.targetCounts?.[kind];
-    if (!Number.isSafeInteger(count) || count < 0)
+    if (!Number.isSafeInteger(count) || count! < 0)
       invalid('$.practice.targetCounts.' + kind, 'count', 'Expected a nonnegative integer');
   }
 }
@@ -200,12 +206,24 @@ export function createPersonalSnapshot(game: Game, source: PersonalCaseSource, m
   return buildSnapshot(game, validatePersonalCaseSource(source), mappings);
 }
 
-/** Stable teacher list order makes a plan reproducible and does not favor in-stock answers. */
+export const personalPracticeCounts: PracticeCounts = { otc: 4, prescription: 2 };
+
+function shuffled<T>(values: readonly T[], random: () => number) {
+  const result = [...values];
+  for (let index = result.length - 1; index > 0; index--) {
+    const picked = Math.floor(random() * (index + 1));
+    [result[index], result[picked]] = [result[picked], result[index]];
+  }
+  return result;
+}
+
+/** Randomly select each new run without favoring in-stock answers. */
 export function planPersonalPractice(
   game: Game,
   source: PersonalCaseSource,
   config: PersonalPracticeConfig,
   mappings: PersonalMedicineMappings,
+  random: () => number = Math.random,
 ): PersonalPracticePlan {
   validatePersonalCaseSource(source);
   validatePersonalPracticeConfig(config, source);
@@ -215,8 +233,10 @@ export function planPersonalPractice(
   const cases: PlannedPersonalCase[] = [];
   const diagnostics: PersonalCaseDiagnostic[] = [];
   const actual = { otc: 0, prescription: 0 };
-  const planned = { ...config.targetCounts };
-  for (const id of config.approvedCaseIds) {
+  const planned = config.eligibleCaseIds ? { ...personalPracticeCounts } : { ...config.targetCounts! };
+  const eligibleCaseIds = config.eligibleCaseIds ?? config.approvedCaseIds!;
+  const caseOrder = config.eligibleCaseIds ? shuffled(eligibleCaseIds, random) : eligibleCaseIds;
+  for (const id of caseOrder) {
     const question = structuredClone(questions.get(id)!);
     const sourceAnswerMedicineId = question.kind === 'prescription' ? question.answerMedicineId : undefined;
     const prepared = question.kind === 'prescription'
@@ -241,7 +261,7 @@ export function planPersonalPractice(
     const incomplete = Math.min(missing, diagnostics.filter((entry) => entry.kind === kind).length);
     if (incomplete > 0) shortfalls.push({ kind, missing: incomplete, reason: 'insufficient_scoring_data' });
     if (missing > incomplete) shortfalls.push({
-      kind, missing: missing - incomplete, reason: 'insufficient_reviewed_cases',
+      kind, missing: missing - incomplete, reason: 'insufficient_eligible_cases',
     });
   }
   const summary: PlanSummary = {

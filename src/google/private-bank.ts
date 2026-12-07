@@ -47,7 +47,8 @@ export async function readCloudBank(): Promise<Bank> {
     const question = { ...common, kind: s(row, 'case_kind'), ...j<Record<string, unknown>>(row, 'answer_json', {}) } as unknown as SimulationCase;
     const key = `${s(row, 'case_id')}/${s(row, 'revision_id')}`;
     return { caseId: s(row, 'case_id'), revisionId: s(row, 'revision_id'), question, dialogue: dialogues.get(key),
-      taxonomyVersion: s(row, 'taxonomy_version'), review: s(row, 'review_status') as Revision['review'], status: s(row, 'lifecycle_status') as Revision['status'],
+      // review_status is a retained legacy Sheet column and is deliberately ignored.
+      taxonomyVersion: s(row, 'taxonomy_version'), status: s(row, 'lifecycle_status') as Revision['status'],
       stage: s(row, 'stage') as Revision['stage'], createdAt: s(row, 'created_at'), updatedAt: s(row, 'updated_at') };
   });
   const slots = rows('pharmacy_slots');
@@ -91,7 +92,7 @@ export async function saveCloudBank(next: Bank, expectedUpdatedAt: string) {
   tables.push(['medicine_brands', values(['generation_id', 'medicine_id', 'brand_id', 'brand_name', 'status', 'updated_at'], Object.entries(next.brands).map(([medicineId, brand]) => [generation, medicineId, 'primary', brand, 'active', next.updatedAt]))]);
   tables.push(['case_revisions', values(['generation_id', 'case_id', 'revision_id', 'case_kind', 'title', 'prompt', 'explanation', 'target_seconds', 'allow_personal_practice', 'taxonomy_version', 'review_status', 'lifecycle_status', 'stage', 'answer_json', 'created_at', 'updated_at'], next.revisions.map((item) => {
     const { id: _id, title, prompt, explanation, targetSeconds, allowPersonalPractice, kind, ...answer } = item.question;
-    return [generation, item.caseId, item.revisionId, kind, title, prompt, explanation, targetSeconds, allowPersonalPractice, item.taxonomyVersion, item.review, item.status, item.stage, JSON.stringify(answer), item.createdAt, item.updatedAt];
+    return [generation, item.caseId, item.revisionId, kind, title, prompt, explanation, targetSeconds, allowPersonalPractice, item.taxonomyVersion, '', item.status, item.stage, JSON.stringify(answer), item.createdAt, item.updatedAt];
   }))]);
   const latestCases = new Map<string, Revision>();
   for (const revision of next.revisions) if (!latestCases.has(revision.caseId) || latestCases.get(revision.caseId)!.updatedAt < revision.updatedAt) latestCases.set(revision.caseId, revision);

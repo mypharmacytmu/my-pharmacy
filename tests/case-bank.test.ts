@@ -21,7 +21,7 @@ async function full() {
   const result = inspectWorkbook(sheets, 'full', dictionary, blankBank);
   expect(result.issues).toEqual([]);
   if (!result.next) throw new Error('Fixture rejected');
-  return { ...result.next, revisions: result.next.revisions.map((item) => ({ ...item, review: '已核准' as const })) };
+  return result.next;
 }
 
 test('workbook round-trip keeps fixed teacher order and existing individual settings separate', async () => {

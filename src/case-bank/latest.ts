@@ -34,7 +34,7 @@ function canonical(input: unknown): unknown {
   return input;
 }
 
-const caseContent = (item: Revision) => JSON.stringify(canonical([item.question, item.dialogue, item.review, item.taxonomyVersion]));
+const caseContent = (item: Revision) => JSON.stringify(canonical([item.question, item.dialogue, item.taxonomyVersion]));
 export const sameCaseContent = (left: Revision, right: Revision) => caseContent(left) === caseContent(right);
 
 export function applyCaseUpdate(bank: Bank, row: Revision, previous?: Revision) {
@@ -54,6 +54,13 @@ export function applyCaseUpdate(bank: Bank, row: Revision, previous?: Revision) 
 export function caseEnabled(bank: Bank, revision: Revision) {
   return (bank.caseStatus && Object.hasOwn(bank.caseStatus, revision.caseId)
     ? bank.caseStatus[revision.caseId] : revision.status) === 'active';
+}
+
+/** Cases eligible for a newly started personal-practice run. */
+export function personalPracticeCaseIds(bank: Bank, revisions: readonly Revision[] = bank.revisions) {
+  return [...latestCases(revisions).values()]
+    .filter((revision) => revision.stage === 'published' && caseEnabled(bank, revision) && revision.question.allowPersonalPractice)
+    .map(({ caseId }) => caseId);
 }
 
 /** Preserve unresolvable legacy values and duplicates so the editor can repair them. */

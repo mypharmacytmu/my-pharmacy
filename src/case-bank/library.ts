@@ -68,7 +68,7 @@ export function mergeLibraryMedicines(official: LibraryMedicines, bank: LibraryM
 }
 
 export function validateLibraryRevision(revision: Revision, dictionary: Dictionary, catalog: LibraryMedicines) {
-  if (revision.review !== '已核准' || revision.stage !== 'published') throw new Error('案例尚待教師核准：' + revision.caseId);
+  if (revision.stage !== 'published') throw new Error('案例尚未建立可發布版本：' + revision.caseId);
   const allIndications = new Map(dictionary.indications.map((term) => [term.id, term.status]));
   const allClasses = new Map(dictionary.drugClasses.map((term) => [term.id, term.status]));
   const question = revision.question;

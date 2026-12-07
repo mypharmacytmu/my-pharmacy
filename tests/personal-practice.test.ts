@@ -166,8 +166,8 @@ test('T13/T32 retains naturally unanswerable cases and reduces each quota withou
   }, emptyMappings));
   expect(shortage.actual).toEqual({ otc: 1, prescription: 1 });
   expect(shortage.shortfalls).toEqual([
-    { kind: 'otc', missing: 2, reason: 'insufficient_reviewed_cases' },
-    { kind: 'prescription', missing: 1, reason: 'insufficient_reviewed_cases' },
+    { kind: 'otc', missing: 2, reason: 'insufficient_eligible_cases' },
+    { kind: 'prescription', missing: 1, reason: 'insufficient_eligible_cases' },
   ]);
   const noBorrowing = ready(planPersonalPractice(noStock, source, {
     ...config, approvedCaseIds: ['otc-1', 'rx-1', 'unlisted'], targetCounts: { otc: 1, prescription: 2 },
@@ -185,7 +185,7 @@ test('T33 insufficient data is reported separately and never added as a natural 
     diagnostics: [{ caseId: 'otc-1', reason: 'feasibility_indeterminate', medicineIds: ['student-a', 'student-b'] }],
     shortfalls: [
       { kind: 'otc', missing: 1, reason: 'insufficient_scoring_data' },
-      { kind: 'otc', missing: 1, reason: 'insufficient_reviewed_cases' },
+      { kind: 'otc', missing: 1, reason: 'insufficient_eligible_cases' },
     ],
   });
 });

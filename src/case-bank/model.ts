@@ -16,7 +16,6 @@ export interface DictionaryDraft {
   dictionary: Dictionary;
   approvedAt?: string;
 }
-export type Review = 'DEMO' | '待審核' | '已核准';
 export interface Revision {
   caseId: string;
   revisionId: string;
@@ -25,7 +24,6 @@ export interface Revision {
   taxonomyVersion: string;
   status: 'active' | 'inactive';
   stage: 'draft' | 'published';
-  review: Review;
   createdAt: string;
   updatedAt: string;
 }
@@ -149,7 +147,7 @@ export function validateDraftCases(revisions: readonly Revision[], medicines: re
   for (const row of revisions) {
     if (!safeId(row?.caseId) || !safeId(row.revisionId) || row.question?.id !== row.caseId ||
         row.taxonomyVersion !== dictionary.version || !['draft', 'published'].includes(row.stage) ||
-        !['active', 'inactive'].includes(row.status) || !['DEMO', '待審核', '已核准'].includes(row.review) ||
+        !['active', 'inactive'].includes(row.status) ||
         !isoDate(row.createdAt) || !isoDate(row.updatedAt) || ids.has(revisionKey(row))) {
       throw new Error('案例修訂格式、分類版本或識別碼不正確。');
     }
@@ -181,10 +179,16 @@ export function validateDraftCases(revisions: readonly Revision[], medicines: re
 
 export function validateBackup(value: unknown, dictionary: Dictionary, publicRevisions: readonly Revision[] = [],
   dictionaries: ReadonlyMap<string, Dictionary> = new Map([[dictionary.version, dictionary]])): Bank {
-  const bank = value as Bank;
+  let bank = value as Bank;
   if (bank?.schemaVersion !== 1 || !isoDate(bank.updatedAt) || !Array.isArray(bank.revisions) ||
       !Array.isArray(bank.medicines) || !bank.brands || typeof bank.brands !== 'object' || Array.isArray(bank.brands) ||
       !Array.isArray(bank.assessments)) throw new Error('備份格式或版本不支援。');
+  // Old backups can contain the removed case review marker. Drop it without
+  // translating DEMO or pending data into an approval state.
+  bank = { ...bank, revisions: bank.revisions.map((revision) => {
+    const { review: _legacyReview, ...current } = revision as Revision & { review?: unknown };
+    return current;
+  }) };
   let releasedDraft = false;
   if (bank.dictionaryDraft !== undefined) {
     const draft = bank.dictionaryDraft;

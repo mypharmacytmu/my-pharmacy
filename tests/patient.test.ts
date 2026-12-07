@@ -33,10 +33,11 @@ test('published personal cases distinguish partial stock, missing RX and incompl
     { id: 'OTC-01' as const, name: '', items: { 0: 'N02BE01' } },
   ] };
   const plan = planPersonalResource(partial, data);
-  expect(plan).toMatchObject({ status: 'ready', cases: [
-    { question: { id: 'OTC_DEMO_01' }, feasibility: { status: 'unsolvable' } },
-    { question: { id: 'RX_DEMO_01' }, feasibility: { status: 'unsolvable' } },
-  ], diagnostics: [] });
+  expect(plan.status).toBe('ready');
+  if (plan.status !== 'ready') throw new Error('Expected a ready personal practice plan');
+  expect(Object.fromEntries(plan.cases.map(({ question, feasibility }) => [question.id, feasibility.status])))
+    .toEqual({ OTC_DEMO_01: 'unsolvable', RX_DEMO_01: 'unsolvable' });
+  expect(plan.diagnostics).toEqual([]);
   const incomplete = planPersonalResource(partial, { ...data, bindings: [] });
   expect(incomplete.diagnostics).toMatchObject([{ caseId: 'OTC_DEMO_01', medicineIds: ['N02BE01'] }]);
 });

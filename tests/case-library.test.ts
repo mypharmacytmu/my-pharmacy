@@ -8,7 +8,7 @@ import { fileHash } from '../src/case-bank/publication';
 
 const date = '2026-12-02T01:00:00.000Z';
 const revision: Revision = {
-  caseId: 'RX_1', revisionId: 'r1', taxonomyVersion: 'dict-v1', stage: 'draft', status: 'active', review: '已核准',
+  caseId: 'RX_1', revisionId: 'r1', taxonomyVersion: 'dict-v1', stage: 'draft', status: 'active',
   createdAt: date, updatedAt: date,
   question: { id: 'RX_1', kind: 'prescription', title: 'RX', prompt: '處方', explanation: '解析',
     targetSeconds: 60, allowPersonalPractice: false, answerMedicineIds: ['MED1', 'MED2'] },

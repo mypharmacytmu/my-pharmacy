@@ -15,6 +15,8 @@ export const privateSheetSchema: readonly SheetDefinition[] = [
   { title: 'taxonomy_versions', visibility: 'private', key: ['generation_id', 'taxonomy_version'], columns: columns('generation_id', 'taxonomy_version', 'base_version', 'status', 'approved_at', 'created_at') },
   { title: 'taxonomy_terms', visibility: 'private', key: ['generation_id', 'taxonomy_version', 'kind', 'term_id'], columns: columns('generation_id', 'taxonomy_version', 'kind', 'term_id', 'label', 'status') },
   { title: 'cases', visibility: 'private', key: ['generation_id', 'case_id'], columns: columns('generation_id', 'case_id', 'current_revision_id', 'status', 'created_at', 'updated_at', 'row_version') },
+  // review_status is a deprecated positional column retained so existing Sheets
+  // remain schema-compatible. Readers ignore it and writers leave it blank.
   { title: 'case_revisions', visibility: 'private', key: ['generation_id', 'case_id', 'revision_id'], columns: columns('generation_id', 'case_id', 'revision_id', 'case_kind', 'title', 'prompt', 'explanation', 'target_seconds', 'allow_personal_practice', 'taxonomy_version', 'review_status', 'lifecycle_status', 'stage', 'answer_json', 'created_at', 'updated_at') },
   { title: 'case_dialogues', visibility: 'private', key: ['generation_id', 'case_id', 'revision_id'], columns: columns('generation_id', 'case_id', 'revision_id', 'patient_name', 'speech') },
   { title: 'pharmacies', visibility: 'private', key: ['generation_id', 'pharmacy_id', 'version_id'], columns: columns('generation_id', 'pharmacy_id', 'version_id', 'name', 'layout_version', 'status', 'created_at', 'row_version') },

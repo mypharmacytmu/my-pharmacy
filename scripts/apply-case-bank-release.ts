@@ -129,7 +129,7 @@ try {
         metadata.schemaVersion !== 1 || metadata.version !== version || metadata.code !== code ||
         typeof metadata.name !== 'string' || !metadata.name.trim() ||
         !Array.isArray(reviews) || reviews.length !== byId.size ||
-        reviews.some((item) => item.review !== '已核准' || item.status !== 'active' ||
+        reviews.some((item) => item.status !== 'active' ||
           JSON.stringify(item.question) !== JSON.stringify(byId.get(item.caseId)) ||
           JSON.stringify(item.dialogue) !== JSON.stringify(sidecar.cases[item.caseId])) ||
         new Set(reviews.map(({ caseId }) => caseId)).size !== byId.size ||
