@@ -59,7 +59,6 @@ b.save(sys.argv[3])
   await page.getByLabel('教師解析').fill('OTC 驗收解析');
   await page.getByLabel('OTC 需求 ID', { exact: false }).fill('HEAD_ACHE');
   await page.getByLabel('OTC 過敏分類 ID', { exact: false }).fill('CLS_BASIC');
-  await page.getByLabel('我已完成本修訂的教師審核').check();
   await page.getByRole('button', { name: '儲存案例' }).click();
   await expect(page.getByText('驗收 OTC 題', { exact: true })).toBeVisible();
 
