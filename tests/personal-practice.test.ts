@@ -86,6 +86,20 @@ test('T27 snapshots active layout placements, filters the legacy-hidden rack and
   expect([...availableInventory(legacy).keys()]).toEqual([studentA.id]);
 });
 
+test('shelf placements receive the verified image from the medicine_id reference', () => {
+  const pictured = { ...source, medicines: source.medicines.map((medicine) => medicine.id === 'reviewed-a'
+    ? { ...medicine, image: 'https://lh3.googleusercontent.com/d/verified-a' } : medicine) };
+  const snapshot = createPersonalSnapshot(stocked, pictured, mappings).snapshot;
+  expect(snapshot.medicines.find(({ id }) => id === studentA.id)?.image).toBe('https://lh3.googleusercontent.com/d/verified-a');
+  expect(snapshot.racks.find(({ rackId }) => rackId === 'OTC-01')?.placements[0]?.medicineId).toBe(studentA.id);
+  const idMatched = { ...source, medicines: [...source.medicines, {
+    id: studentB.id, genericName: studentB.genericName, strength: studentB.strength, dosageFormId: 'tablet',
+    image: 'https://lh3.googleusercontent.com/d/id-matched',
+  }] };
+  expect(createPersonalSnapshot(stocked, idMatched, emptyMappings).snapshot.medicines.find(({ id }) => id === studentB.id)?.image)
+    .toBe('https://lh3.googleusercontent.com/d/id-matched');
+});
+
 test('T27 an empty pharmacy and a catalogue with nothing shelved both have zero available items', () => {
   for (const game of [noStock, { ...stocked, racks: [] }]) {
     const plan = ready(planPersonalPractice(game, source, config, emptyMappings));
@@ -302,4 +316,34 @@ test('personal RX binds every required medicine and distinguishes complete stock
     .toMatchObject({ score: 100 });
   expect(scoreAnswer(partial.cases[0].question, partial.snapshot, unavailable, 1))
     .toMatchObject({ score: 100 });
+});
+
+test('automatic eligible IDs draw at most four OTC and two RX without repetition and report shortages', () => {
+  const cases = [
+    ...Array.from({ length: 5 }, (_, index) => ({ ...otc, id: `pool-otc-${index}` })),
+    ...Array.from({ length: 3 }, (_, index) => {
+      const { answerMedicineId, ...rest } = rx;
+      return { ...rest, id: `pool-rx-${index}`, answerMedicineIds: [answerMedicineId] };
+    }),
+  ];
+  const pool = { ...source, rulesVersion: 'phase2a-2' as const, cases };
+  const full = ready(planPersonalPractice(noStock, pool, {
+    version: 'practice-auto', sourceVersion: pool.version, taxonomyVersion: pool.taxonomy.taxonomyVersion,
+    eligibleCaseIds: cases.map(({ id }) => id),
+  }, emptyMappings, () => 0));
+  expect(full.actual).toEqual({ otc: 4, prescription: 2 });
+  expect(new Set(full.cases.map(({ question }) => question.id)).size).toBe(6);
+  expect(full.cases.filter(({ question }) => question.kind === 'otc')).toHaveLength(4);
+  expect(full.cases.filter(({ question }) => question.kind === 'prescription')).toHaveLength(2);
+
+  const shortCases = cases.slice(0, 2).concat(cases.slice(5, 6));
+  const short = ready(planPersonalPractice(noStock, { ...pool, cases: shortCases }, {
+    version: 'practice-short', sourceVersion: pool.version, taxonomyVersion: pool.taxonomy.taxonomyVersion,
+    eligibleCaseIds: shortCases.map(({ id }) => id),
+  }, emptyMappings, () => 0));
+  expect(short.actual).toEqual({ otc: 2, prescription: 1 });
+  expect(short.shortfalls).toEqual([
+    { kind: 'otc', missing: 2, reason: 'insufficient_eligible_cases' },
+    { kind: 'prescription', missing: 1, reason: 'insufficient_eligible_cases' },
+  ]);
 });

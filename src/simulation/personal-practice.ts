@@ -171,8 +171,10 @@ function buildSnapshot(game: Game, source: PersonalCaseSource, mappings: Persona
   const medicines: MedicineReference[] = [...stocked].map((id) => {
     const { genericName, strength, dosageFormId } = catalogue.get(id)!;
     const reviewed = bindings.get(id);
+    const image = reviewed?.image ?? reference.get(id)?.image ?? catalogue.get(id)!.image;
     return {
       id, genericName, strength, dosageFormId,
+      ...(image && { image }),
       ...(reviewed && {
         indicationIds: reviewed.indicationIds && [...reviewed.indicationIds],
         drugClassId: reviewed.drugClassId,

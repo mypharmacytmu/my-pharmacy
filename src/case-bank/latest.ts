@@ -56,10 +56,10 @@ export function caseEnabled(bank: Bank, revision: Revision) {
     ? bank.caseStatus[revision.caseId] : revision.status) === 'active';
 }
 
-/** Cases eligible for a newly started personal-practice run. */
+/** Cases eligible for a newly started personal-practice run; stage is legacy workflow metadata. */
 export function personalPracticeCaseIds(bank: Bank, revisions: readonly Revision[] = bank.revisions) {
   return [...latestCases(revisions).values()]
-    .filter((revision) => revision.stage === 'published' && caseEnabled(bank, revision) && revision.question.allowPersonalPractice)
+    .filter((revision) => caseEnabled(bank, revision) && revision.question.allowPersonalPractice)
     .map(({ caseId }) => caseId);
 }
 

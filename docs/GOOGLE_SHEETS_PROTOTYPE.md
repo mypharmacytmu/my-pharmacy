@@ -19,7 +19,7 @@
 
 私人工作表包括：`meta`、`medicine_catalog`、`medicine_brands`、`taxonomy_versions`、`taxonomy_terms`、`cases`、`case_revisions`、`case_dialogues`、`pharmacies`、`pharmacy_slots`、`medicine_images`、`teaching_medicines`、`teaching_topics`、`teaching_topic_medicines`、`assessments`、`assessment_versions`、`assessment_cases`、`import_audit`、`publication_audit`、`backup_index`。
 
-公開工作表包括：`publication_index`、`assessment_versions`、`assessment_cases`、`assessment_dialogues`、`assessment_medicines`、`assessment_slots`、`assessment_taxonomy`、`teaching_versions`、`teaching_medicines`。
+公開工作表包括：`publication_index`、`assessment_versions`、`assessment_cases`、`assessment_dialogues`、`assessment_medicines`、`assessment_slots`、`assessment_taxonomy`、`teaching_versions`、`teaching_medicines`、`personal_practice_index`、`personal_practice_cases`、`personal_practice_dialogues`、`personal_practice_medicines`、`personal_practice_taxonomy`。
 
 建議在私人試算表：
 
@@ -70,7 +70,9 @@ Excel 流程保持不變：完整工作簿仍是 `01_案例編輯`、`02_藥品�
 - 案例不再有 DEMO／待審核／已核准流程。新案例先存入私人資料庫為 `draft`，通過現有內容、答案、分類、藥品與可解性驗證後即可由管理者明確發布。
 - `draft`／`published` 表示私人草稿與不可變公開版本；`active`／`inactive` 表示是否可供新評量及個人練習使用，兩者都不是審核狀態。停用不刪除歷史修訂或已發布評量快照。
 - 既有私人 Sheet 的 `case_revisions.review_status` 與舊 Excel「審核狀態」欄保留原欄位位置，以免要求管理者修改現有表格或範本。新版讀取會忽略任何舊值，寫入 Sheet 時留空，不會把 DEMO 自動改成已核准。
-- 新的個人練習清單使用 `eligibleCaseIds`，只應由已發布、啟用且 `allow_personal_practice=true` 的案例產生。每次開始時隨機抽最多 4 題 OTC 與 2 題 RX；數量不足時直接顯示實際可提供題數，不重複出題。已發布的舊 `approvedCaseIds` 清單仍可載入，避免破壞歷史教材。
+- 個人練習池在每次私人案例儲存後自動產生；候選條件為目前修訂 `active` 且 `allow_personal_practice=true`。舊 `stage=draft/published` 不會擋題，也不必人工維護 `eligibleCaseIds` 或先組卷發布評量。
+- 個人練習同步只輸出學生判題所需的案例答案、解析、對話、必要藥品與分類資料，不複製私人管理 Sheet。新資料先寫入公開表、讀回比對，再追加 `personal_practice_index` 作為啟用指標；失敗時學生仍讀上一個有效版本，管理頁可按「重試同步個人練習題庫」。
+- 每場個人練習隨機抽最多 4 題 OTC、2 題 RX，同場不重複；題庫不足時使用實際可提供題數。停用或取消個人練習勾選的案例不會進入新版本，歷史評量快照不受影響。舊 `personal.json`／`approvedCaseIds` 僅在沒有雲端練習池時作相容讀取。
 
 ### 案例藥品圖片生命週期
 
@@ -80,6 +82,8 @@ Excel 流程保持不變：完整工作簿仍是 `01_案例編輯`、`02_藥品�
 4. 發布評量時，只處理該版本藥局引用且仍有草稿圖片的 medicine ID。系統加 `anyone/reader`、匿名讀回確認為圖片、寫入不可變 `assessment_medicines.image_url` 並完成九表讀回後，才啟用代碼索引。
 5. 圖片權限或版本讀回失敗不會啟用代碼。回滾只撤銷本次新建且未被任何 publication index 歷史版本引用的權限；既有公開權限不會誤刪。
 6. 學生只讀公開版本 URL，不帶教師 OAuth token。網址空白或圖片失效時，清單隱藏縮圖，3D 包裝保留通用文字／色彩標籤，案例仍可作答。
+
+圖片同步按鈕會掃描設定的 Drive 圖片資料夾，以 `case-{medicine_id}-{UUID}[.副檔名]` 對照目前有效的 `medicine_catalog.medicine_id`。同一藥品取最新 Drive `modifiedTime` 的有效 PNG、JPEG 或 WebP；不支援、檔名不合、找不到 ID、尺寸或大小不合的檔案會列出原因，不建立關聯。同步只追加 `medicine_images` 關聯，舊 Drive 檔與已發布評量圖片保留。格位仍只保存 `medicine_id`；發布評量與個人練習讀取藥品圖片時，均按 ID 取圖，不將圖片複製到格位列。
 
 ## 5. 發布與學生讀取
 

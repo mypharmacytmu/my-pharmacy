@@ -5,11 +5,16 @@ import type { SimulationIndex } from '../simulation/validation';
 import { normalizeCode, validatePack, type TeachingPack } from '../teaching';
 import { hasGoogleResourceIds, loadGoogleCloudConfig, type GoogleCloudConfig } from './config';
 import { recordsByRange, SheetsClient } from './sheets';
+import type { PersonalCaseSource, PersonalPracticeConfig } from '../simulation/personal-practice';
 
 const publicRanges = [
   'publication_index!A:F', 'assessment_versions!A:J', 'assessment_cases!A:K',
   'assessment_dialogues!A:D', 'assessment_medicines!A:J', 'assessment_slots!A:E',
   'assessment_taxonomy!A:D', 'teaching_versions!A:D', 'teaching_medicines!A:M',
+] as const;
+const personalPracticeRanges = [
+  'personal_practice_index!A:H', 'personal_practice_cases!A:J', 'personal_practice_dialogues!A:D',
+  'personal_practice_medicines!A:I', 'personal_practice_taxonomy!A:D',
 ] as const;
 
 type RecordRow = Record<string, string | number | boolean>;
@@ -125,6 +130,59 @@ export class PublicSheetsRepository {
   async dialogue(version: string, signal?: AbortSignal) {
     const rows = ((await this.readAll(signal)).get('assessment_dialogues') ?? []).filter((row) => text(row, 'version_id') === version);
     return Object.fromEntries(rows.map((row) => [text(row, 'case_id'), { name: text(row, 'patient_name'), speech: text(row, 'speech') } satisfies PatientDialogue]));
+  }
+
+  async personalPractice(signal?: AbortSignal) {
+    const tables = recordsByRange(await this.client.batchGet(personalPracticeRanges, signal));
+    const index = tables.get('personal_practice_index')?.at(-1);
+    if (!index) return undefined;
+    const version = text(index, 'version_id');
+    if (!version) throw new Error('個人練習題庫索引缺少 version_id。');
+    const caseRows = (tables.get('personal_practice_cases') ?? []).filter((row) => text(row, 'version_id') === version);
+    const medicineRows = (tables.get('personal_practice_medicines') ?? []).filter((row) => text(row, 'version_id') === version);
+    const taxonomyRows = (tables.get('personal_practice_taxonomy') ?? []).filter((row) => text(row, 'version_id') === version);
+    if (caseRows.length !== integer(index, 'case_count') || medicineRows.length !== integer(index, 'medicine_count'))
+      throw new Error('個人練習題庫版本資料不完整，請聯絡教師重新同步。');
+    const taxonomyVersion = text(index, 'taxonomy_version');
+    const source: PersonalCaseSource = {
+      schemaVersion: 2, rulesVersion: 'phase2a-2', version,
+      cases: caseRows.map((row) => {
+        const common = { id: text(row, 'case_id'), title: text(row, 'title'), prompt: text(row, 'prompt'), explanation: text(row, 'explanation'),
+          targetSeconds: Number(row.target_seconds), allowPersonalPractice: bool(row, 'allow_personal_practice') };
+        const answer = json<Record<string, unknown>>(row, 'answer_json');
+        return text(row, 'case_kind') === 'otc'
+          ? { ...common, kind: 'otc' as const, ...answer } as unknown as SimulationCase
+          : { ...common, kind: 'prescription' as const, ...answer } as unknown as SimulationCase;
+      }),
+      medicines: medicineRows.map((row) => ({ id: text(row, 'medicine_id'), genericName: text(row, 'generic_name'),
+        strength: text(row, 'strength'), dosageFormId: text(row, 'dosage_form_id'),
+        ...(text(row, 'drug_class_id') && { drugClassId: text(row, 'drug_class_id') }),
+        ...(text(row, 'indication_ids_json') && { indicationIds: json<string[]>(row, 'indication_ids_json') }),
+        ...(text(row, 'pregnancy_status') && { pregnancyStatus: text(row, 'pregnancy_status') as MedicineReference['pregnancyStatus'] }),
+        ...(text(row, 'image_url') && { image: text(row, 'image_url') }),
+      })),
+      taxonomy: {
+        taxonomyVersion,
+        indications: taxonomyRows.filter((row) => text(row, 'kind') === 'indication').map((row) => ({ id: text(row, 'term_id'), label: text(row, 'label') })),
+        drugClasses: taxonomyRows.filter((row) => text(row, 'kind') === 'drug_class').map((row) => ({ id: text(row, 'term_id'), label: text(row, 'label') })),
+      },
+    };
+    const dialogues = Object.fromEntries((tables.get('personal_practice_dialogues') ?? [])
+      .filter((row) => text(row, 'version_id') === version)
+      .map((row) => [text(row, 'case_id'), { name: text(row, 'patient_name'), speech: text(row, 'speech') }]));
+    const config: PersonalPracticeConfig = { version, sourceVersion: version, taxonomyVersion,
+      eligibleCaseIds: source.cases.map(({ id }) => id) };
+    const bindings = source.medicines.map(({ id, genericName, strength, dosageFormId }) => ({
+      identity: { genericName, strength, dosageFormId }, teachingMedicineId: id,
+    }));
+    return { source, config, dialogues, bindings, caseCount: caseRows.length, medicineCount: medicineRows.length };
+  }
+
+  async personalPracticeDialogue(version: string, signal?: AbortSignal) {
+    const rows = recordsByRange(await this.client.batchGet(['personal_practice_dialogues!A:D'], signal))
+      .get('personal_practice_dialogues') ?? [];
+    return Object.fromEntries(rows.filter((row) => text(row, 'version_id') === version)
+      .map((row) => [text(row, 'case_id'), { name: text(row, 'patient_name'), speech: text(row, 'speech') } satisfies PatientDialogue]));
   }
 }
 

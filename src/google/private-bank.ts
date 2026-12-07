@@ -3,6 +3,10 @@ import type { MedicineReference, PharmacySnapshot, SimulationCase } from '../sim
 import { googleSession } from './session';
 import { recordsByRange, SheetsClient, type SheetValues } from './sheets';
 
+export class PrivateBankSavedPracticeSyncError extends Error {
+  constructor(message: string) { super(message); this.name = 'PrivateBankSavedPracticeSyncError'; }
+}
+
 const ranges = ['meta!A:D', 'medicine_catalog!A:K', 'medicine_brands!A:F', 'case_revisions!A:P', 'case_dialogues!A:E',
   'taxonomy_versions!A:F', 'taxonomy_terms!A:F', 'assessments!A:G', 'assessment_versions!A:J', 'assessment_cases!A:F', 'pharmacy_slots!A:G'] as const;
 type Row = Record<string, string | number | boolean>;
@@ -117,4 +121,15 @@ export async function saveCloudBank(next: Bank, expectedUpdatedAt: string) {
     exportedCases: next.exportedCases, exportedCaseStates: next.exportedCaseStates };
   await client.append('meta!A:D', [['bank_options', JSON.stringify(options), next.updatedAt, session.email],
     ['bank_generation', generation, next.updatedAt, session.email]]);
+  try {
+    const { syncPersonalPracticePool } = await import('./personal-practice-pool');
+    await syncPersonalPracticePool(next, generation);
+  } catch (error) {
+    // The private save is already committed. The publisher keeps the previous
+    // public pool active and the admin UI offers an explicit retry.
+    if (error instanceof Error) throw new PrivateBankSavedPracticeSyncError(
+      `私人案例已儲存，但${error.message}`,
+    );
+    throw new PrivateBankSavedPracticeSyncError('私人案例已儲存，但個人練習同步失敗；學生仍使用上一個可用版本。');
+  }
 }

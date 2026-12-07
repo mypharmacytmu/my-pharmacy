@@ -43,6 +43,11 @@ export const publicSheetSchema: readonly SheetDefinition[] = [
   { title: 'assessment_taxonomy', visibility: 'public', key: ['version_id', 'kind', 'term_id'], columns: columns('version_id', 'kind', 'term_id', 'label') },
   { title: 'teaching_versions', visibility: 'public', key: ['version_id'], columns: columns('version_id', 'title', 'published_at', 'sha256') },
   { title: 'teaching_medicines', visibility: 'public', key: ['version_id', 'position'], columns: columns('version_id', 'position', 'generic_name', 'strength', 'dosage_form_id', 'brand', 'category', 'indication', 'classification', 'template', 'image_url', 'crop_json', 'palette_json') },
+  { title: 'personal_practice_index', visibility: 'public', key: ['version_id'], columns: columns('version_id', 'source_generation', 'source_updated_at', 'taxonomy_version', 'published_at', 'sha256', 'case_count', 'medicine_count') },
+  { title: 'personal_practice_cases', visibility: 'public', key: ['version_id', 'case_id'], columns: columns('version_id', 'case_id', 'revision_id', 'case_kind', 'title', 'prompt', 'explanation', 'target_seconds', 'allow_personal_practice', 'answer_json') },
+  { title: 'personal_practice_dialogues', visibility: 'public', key: ['version_id', 'case_id'], columns: columns('version_id', 'case_id', 'patient_name', 'speech') },
+  { title: 'personal_practice_medicines', visibility: 'public', key: ['version_id', 'medicine_id'], columns: columns('version_id', 'medicine_id', 'generic_name', 'strength', 'dosage_form_id', 'drug_class_id', 'indication_ids_json', 'pregnancy_status', 'image_url') },
+  { title: 'personal_practice_taxonomy', visibility: 'public', key: ['version_id', 'kind', 'term_id'], columns: columns('version_id', 'kind', 'term_id', 'label') },
 ] as const;
 
 export const headersFor = (definition: SheetDefinition) => definition.columns.map(({ name }) => name);
