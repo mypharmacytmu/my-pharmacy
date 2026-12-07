@@ -356,7 +356,10 @@ test('reduced motion and repeat dialogue preserve the service clock across submi
   await page.clock.setFixedTime(base);
   await page.route('**/simulation/dialogue.json', (route) => route.fulfill({ json: {
     schemaVersion: 1, personalSourceVersion: 'demo-case-source-v1', teacherVersion: 'demo-teacher-v1',
-    cases: { OTC_DEMO_01: { name: '欄位測試病患', speech: '這是與正式需求獨立的測試對話。' } },
+    cases: {
+      OTC_DEMO_01: { name: '欄位測試病患', speech: '這是與正式需求獨立的測試對話。' },
+      RX_DEMO_01: { name: '欄位測試病患', speech: '這是與正式需求獨立的測試對話。' },
+    },
   } }));
   await openDemo(page);
   await page.getByRole('button', { name: '進入我的藥局' }).click();
