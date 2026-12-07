@@ -217,15 +217,20 @@ test('empty personal stock retains both natural unavailability cases', async ({ 
   const edition = await openDemo(page);
   await page.getByRole('button', { name: '進入我的藥局' }).click();
   await page.getByRole('button', { name: '開始營業' }).click();
-  for (const [index, question] of edition.cases.entries()) {
+  const remainingQuestions = [...edition.cases];
+  for (let index = 0; index < edition.cases.length; index++) {
     await startService(page);
-    await expect(page.locator('.operation-prompt')).toContainText(question.prompt);
+    const promptText = await page.locator('.operation-prompt').innerText();
+    const questionIndex = remainingQuestions.findIndex(({ prompt }) => promptText.includes(prompt));
+    expect(questionIndex).toBeGreaterThanOrEqual(0);
+    remainingQuestions.splice(questionIndex, 1);
     await page.getByRole('button', { name: '抱歉，這個我們藥局沒有賣', exact: true }).click();
     await submit(page);
     await expect(page.getByText(/準確率 100.0%/)).toHaveCount(0);
-  await expect(page.getByText('已完成這位病患的服務！')).toBeVisible();
+    await expect(page.getByText('已完成這位病患的服務！')).toBeVisible();
     if (index === 0) await page.getByRole('button', { name: '接待下一位' }).click();
   }
+  expect(remainingQuestions).toEqual([]);
   await expectResults(page);
 });
 
