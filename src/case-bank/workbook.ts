@@ -3,7 +3,7 @@ import { evaluateFeasibility } from '../simulation/engine';
 import { c05Positions } from '../c05';
 import { forms, slots } from '../model';
 import type { MedicineReference, PharmacySnapshot, SimulationCase } from '../simulation/model';
-import { validateDraftCases, stableId, type Assessment, type Bank, type Dictionary, type Revision, type Review } from './model';
+import { validateDraftCases, stableId, type Assessment, type Bank, type Dictionary, type Revision } from './model';
 import { normalizeCode, safeManifest } from '../teaching';
 
 export const sheetNames = ['01_案例編輯', '02_藥品資料', '03_教師藥局', '04_課程設定'] as const;
@@ -110,7 +110,7 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
   const located = new Map<string, { row: number; question: SimulationCase }>();
   for (const { row, cells } of importedCases) {
     const before = issues.length;
-    const [key, type, patient, speech, prompt, explanation, seconds, open, needs, allergies, pregnancy, cap, rx, status, title] = cells;
+    const [key, type, patient, speech, prompt, explanation, seconds, open, needs, allergies, pregnancy, cap, rx, _legacyReview, title] = cells;
     const id = value(key);
     if (!stableId.test(id)) error(cn, row, '案例編號', 'format', '案例 ID 格式不正確。', '填寫英數、底線或連字號。');
     if (inputCaseIds.has(id) || (!options.updateExisting && !options.createRevisions && existingCaseIds.has(id)))
@@ -122,7 +122,8 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
       if (!value(cell)) error(cn, row, field, 'format', '必填欄位缺少文字。', '填寫教師確認的內容。');
     if (!positive(seconds)) error(cn, row, '目標秒數', 'format', '目標秒數須大於零。', '輸入正數。');
     if (!['是', '否'].includes(value(open))) error(cn, row, '個人練習開放', 'format', '開放狀態無效。', '填寫是或否。');
-    if (!statuses.includes(value(status))) error(cn, row, '審核狀態', 'format', '審核狀態不正確。', '使用 DEMO、待審核或已核准。');
+    // The legacy case review column remains in old workbooks for positional
+    // compatibility. Its value is intentionally ignored.
     if (Boolean(value(patient)) !== Boolean(value(speech))) error(cn, row, '病患對話', 'format', '病患稱呼與對話須同時填寫。', '兩欄一起填寫或一起留空。');
     const common = { id, title: rawText(title), prompt: rawText(prompt), explanation: rawText(explanation), targetSeconds: Number(seconds), allowPersonalPractice: value(open) === '是' };
     let question: SimulationCase;
@@ -144,7 +145,7 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
     previews.push({ row, id, title: value(title), valid });
     if (valid) revisions.push({
       caseId: id, revisionId: crypto.randomUUID(), question, taxonomyVersion: dictionary.version,
-      stage: 'draft', status: 'active', review: value(status) as Review, createdAt: now, updatedAt: now,
+      stage: 'draft', status: 'active', createdAt: now, updatedAt: now,
       dialogue: value(patient) && value(speech) ? { name: rawText(patient), speech: rawText(speech) } : undefined,
     });
   }
@@ -238,7 +239,7 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
     const before = new Map(Object.entries(old?.question ?? {}));
     const after = new Map(Object.entries(row.question));
     const entries = [...new Set([...before.keys(), ...after.keys()])].map((key) => [labels[key] ?? key, before.get(key), after.get(key)]);
-    const differences = old ? [...entries, ['病患對話', old.dialogue, row.dialogue], ['審核', old.review, row.review],
+    const differences = old ? [...entries, ['病患對話', old.dialogue, row.dialogue],
       ['分類版本', old.taxonomyVersion, row.taxonomyVersion]]
       .filter(([, from, to]) => JSON.stringify(from) !== JSON.stringify(to))
       .map(([field, from, to]) => ({ field: String(field), from: from == null ? '空白' : JSON.stringify(from), to: to == null ? '空白' : JSON.stringify(to) })) : [];

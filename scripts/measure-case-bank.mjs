@@ -50,7 +50,7 @@ async function administrativeHeap(count) {
       const id = 'PERF_' + index;
       return {
         caseId: id, revisionId: 'synthetic-v1', question: { ...distribution.edition.cases[0], id, title: '效能測試資料 ' + index },
-        taxonomyVersion: dictionary.version, stage: 'draft', status: 'active', review: 'DEMO', createdAt: now, updatedAt: now,
+        taxonomyVersion: dictionary.version, stage: 'draft', status: 'active', createdAt: now, updatedAt: now,
       };
     });
     await page.evaluate(async (bank) => {

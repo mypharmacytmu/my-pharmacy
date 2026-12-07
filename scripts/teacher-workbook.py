@@ -175,17 +175,18 @@ def template(file, native_fields):
         course.cell(row, 1, label)
         course.cell(row, 2, value)
     for row, question in enumerate(source["cases"], 2):
-        for column, value in enumerate([question["id"], config["approvedCaseIds"].index(question["id"]) + 1,
+        eligible_ids = config.get("eligibleCaseIds", config.get("approvedCaseIds", []))
+        for column, value in enumerate([question["id"], eligible_ids.index(question["id"]) + 1,
                                        teacher["schedule"]["caseIds"].index(question["id"]) + 1], 3):
             course.cell(row, column, value)
     course["G1"] = "填寫說明"
     for row, instruction in enumerate([
-      "必填：案例編號、題型、prompt、解析、目標秒數、開放、審核及標題。",
+      "必填：案例編號、題型、prompt、解析、目標秒數、開放及標題。舊審核欄僅為相容保留。",
       "OTC 必填需求、懷孕與種類上限；過敏可空。RX 在 M 欄以半形分號填寫一個或多個正確藥品 ID。",
       "稱呼及對話均可略過，但若填寫，請兩欄都填。對話不是正式 prompt。",
       "課程 D/E 欄以數字排序，空白表示不納入。第 1 格對應 JSON slotIndex 0。",
       "多個標籤用半形分號分隔；ID 不可含分號，不支援跳脫。已確認無標籤輸入「無」。",
-      "藥理分類、適應症與安全狀態須人工確認；審核狀態仍保留。",
+      "藥理分類、適應症與安全狀態須確認；案例舊審核值不影響儲存或發布。",
       "未知字典值先走人工審核並更新版本化字典；勿自行新增臨床定義。",
       FALLBACK,
     ], 2):
@@ -337,15 +338,13 @@ def convert(workbook, output, native_fields):
                 continue
             order = number(value, sn, i, field)
             require(order not in target, sn, i, field, "順序重複", "每個順序僅對應一題")
-            require(case_status[key] != "待審核", sn, i, field, "待審核案例不能納入 DEMO", "完成教師確認或取消納入")
             require(target is teacher_order or cases[key]["allowPersonalPractice"], sn, i, field,
                     "案例未開放個人練習", "開放個人模式或取消納入")
             target[order] = key
     ordered = lambda values: [values[i] for i in sorted(values)]
     p_ids, t_ids = ordered(personal_order), ordered(teacher_order)
     require(t_ids, sn, 2, "教師順序", "沒有教師案例", "為至少一題設定教師順序")
-    require(p_ids and all(sum(cases[key]["kind"] == kind for key in p_ids) == count for kind, count in counts.items()),
-            sn, 6, "個人題數", "題數與個人順序納入的 OTC／RX 數目不符", "核對兩類題數及個人順序")
+    require(p_ids, sn, 6, "個人題數", "沒有個人練習案例", "至少設定一題個人順序")
     base = dict(schemaVersion=2, rulesVersion="phase2a-2", taxonomy=taxonomy)
     medicine_values = list(medicines.values())
     manifest = f"versions/{teacher_version}.json"
@@ -360,7 +359,7 @@ def convert(workbook, output, native_fields):
         "index.json": dict(schemaVersion=2, codes={code: dict(active=True, manifest=manifest)}),
         "personal.json": dict(source=dict(**base, version=source_version, cases=[cases[key] for key in p_ids], medicines=medicine_values),
                               config=dict(version=practice_version, sourceVersion=source_version, taxonomyVersion=taxonomy["taxonomyVersion"],
-                                          approvedCaseIds=p_ids, targetCounts=counts),
+                                          eligibleCaseIds=p_ids, targetCounts=counts),
                               bindings=[dict(identity={key: item[key] for key in ("genericName", "strength", "dosageFormId")},
                                              teachingMedicineId=item["id"]) for item in medicine_values]),
         manifest: dict(edition=dict(**base, version=teacher_version, cases=[cases[key] for key in t_ids],

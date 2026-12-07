@@ -4,11 +4,12 @@ import { planPersonalPractice, type PersonalCaseSource, type PersonalPracticeCon
 import type { PrescriptionIdentity } from '../simulation/model';
 import type { TeacherVersionReader } from '../simulation/teacher-loader';
 import { publicSheetsRepository, sheetsTeacherReader } from '../google/published';
+import { validateLibraryIndex, type LibraryIndex } from '../case-bank/library';
 
 export interface PersonalPracticeResource {
   source: PersonalCaseSource;
   config: PersonalPracticeConfig;
-  /** Explicit teacher-approved identity-to-reference bindings for locally assigned medicine IDs. */
+  /** Explicit teaching identity-to-reference bindings for locally assigned medicine IDs. */
   bindings: readonly { identity: PrescriptionIdentity; teachingMedicineId: string }[];
 }
 
@@ -41,7 +42,7 @@ export function browserTeacherReader(signal?: AbortSignal): TeacherVersionReader
 
 export function planPersonalResource(game: Game, resource: PersonalPracticeResource) {
   if (!Array.isArray(resource.bindings)) throw new Error('Invalid personal mapping list');
-  const approved = new Map<string, string>();
+  const mapped = new Map<string, string>();
   const references = new Map(resource.source.medicines.map((item) => [item.id, item]));
   for (const { identity: fields, teachingMedicineId } of resource.bindings) {
     if (!fields || ![fields.genericName, fields.strength, fields.dosageFormId]
@@ -49,7 +50,7 @@ export function planPersonalResource(game: Game, resource: PersonalPracticeResou
       throw new Error('Invalid personal identity binding');
     }
     const key = identity(fields);
-    const previousId = approved.get(key);
+    const previousId = mapped.get(key);
     if (previousId !== undefined) {
       const previous = references.get(previousId)!;
       const candidate = references.get(teachingMedicineId)!;
@@ -61,20 +62,34 @@ export function planPersonalResource(game: Game, resource: PersonalPracticeResou
         throw new Error('Ambiguous personal identity binding');
       }
       // Equivalent RX IDs can share a student mapping only when their OTC metadata agrees.
-    } else approved.set(key, teachingMedicineId);
+    } else mapped.set(key, teachingMedicineId);
   }
   return planPersonalPractice(game, resource.source, resource.config, {
     sourceVersion: resource.config.sourceVersion,
     taxonomyVersion: resource.config.taxonomyVersion,
     bindings: game.catalog.flatMap((medicine) => {
-      const teachingMedicineId = approved.get(identity(medicine));
+      const teachingMedicineId = mapped.get(identity(medicine));
       return teachingMedicineId ? [{ medicineId: medicine.id, teachingMedicineId }] : [];
     }),
   });
 }
 
+export function applyPublishedCaseStates(config: PersonalPracticeConfig, index: LibraryIndex) {
+  const eligibleCaseIds = config.eligibleCaseIds;
+  if (!eligibleCaseIds) return config;
+  return { ...config, eligibleCaseIds: eligibleCaseIds.filter((id) =>
+    !Object.hasOwn(index.cases, id) || index.cases[id].active) };
+}
+
 export async function loadPersonalPractice(game: Game, signal?: AbortSignal) {
-  const resource = await read('simulation/personal.json', signal) as PersonalPracticeResource;
+  const [resource, library] = await Promise.all([
+    read('simulation/personal.json', signal) as Promise<PersonalPracticeResource>,
+    read('simulation/case-library/index.json', signal).then(validateLibraryIndex).catch((error) => {
+      if (error instanceof OperationReadError && error.status === 404) return undefined;
+      throw error;
+    }),
+  ]);
+  if (library) resource.config = applyPublishedCaseStates(resource.config, library);
   return { plan: planPersonalResource(game, resource), taxonomy: structuredClone(resource.source.taxonomy) };
 }
 

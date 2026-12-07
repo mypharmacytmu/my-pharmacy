@@ -121,13 +121,13 @@
     "version": "demo_personal_v1",
     "sourceVersion": "demo-case-source-v1",
     "taxonomyVersion": "demo_taxonomy_v1",
-    "approvedCaseIds": [
+    "eligibleCaseIds": [
       "OTC_DEMO_01",
       "RX_DEMO_01"
     ],
     "targetCounts": {
-      "otc": 1,
-      "prescription": 1
+      "otc": 4,
+      "prescription": 2
     }
   },
   "bindings": [

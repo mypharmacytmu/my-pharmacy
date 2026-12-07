@@ -29,7 +29,9 @@ if (process.argv[2] === '--fields') {
     const index = validateSimulationIndex(read(join(root, 'index.json')), legacy);
     const personal: PersonalPracticeResource = read(join(root, 'personal.json'));
     const plan = planPersonalResource({ layout: 'c05', catalog: [], racks: [] }, personal);
-    if (plan.status !== 'ready' || plan.shortfalls.length) throw new Error('個人練習題數與課程設定不一致');
+    // A published pool may contain fewer than the preferred 4 OTC / 2 RX.
+    // The student UI reports the shortfall and must never duplicate questions.
+    if (plan.status !== 'ready') throw new Error('個人練習沒有可用案例');
     const dialogue = validateDialogue(read(join(root, 'dialogue.json')));
     if (dialogue.personalSourceVersion !== personal.source.version) {
       throw new Error('個人練習與對話的版本不相符');

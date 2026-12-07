@@ -24,7 +24,6 @@ export function prepareAssessment(bank: Bank, assessment: Assessment, dictionary
     const revision = bank.revisions.find((item) => revisionKey(item) === key);
     if (!revision || (assessment.selectedCaseIds === undefined && (bank.inactiveKeys?.includes(key) || revision.status !== 'active')) || revision.taxonomyVersion !== dictionary.version)
       throw new Error('選題含已停用或不相容的案例修訂：' + key);
-    if (revision.review !== '已核准') throw new Error('案例尚待教師核准：' + revision.caseId);
     return revision;
   });
   const cases = revisions.map(({ question }) => question);
@@ -113,6 +112,6 @@ async function releaseZip(files: Record<string, unknown>, version: string, kind?
   return zipSync({
     ...bytes,
     'release.json': strToU8(JSON.stringify({ schemaVersion: 1, version, kind, files: manifest }, null, 2) + '\n'),
-    'REVIEW.txt': strToU8('請由維護者套用新增檔案，核對索引提案的原始版本與新增項目。\n確認案例審核、出題順序、教師庫存。此包尚未上線。\n'),
+    'REVIEW.txt': strToU8('請由維護者套用新增檔案，核對索引提案的原始版本與新增項目。\n確認案例版本、出題順序、教師庫存。此包尚未上線。\n'),
   });
 }
