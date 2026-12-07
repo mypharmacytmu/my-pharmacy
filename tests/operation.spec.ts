@@ -11,8 +11,9 @@ const capture = (page: Page, name: string) =>
 
 const submit = (page: Page) => page.getByRole('button', { name: '提交答案', exact: true }).click();
 
-async function openDemo(page: Page, path = './') {
-  await page.addInitScript(() => {
+async function openDemo(page: Page, path = './', randomValue?: number) {
+  await page.addInitScript((seed) => {
+    if (seed !== undefined) Math.random = () => seed;
     const fillText = CanvasRenderingContext2D.prototype.fillText;
     const lines: string[] = [];
     Object.assign(window, { demoPngLines: lines });
@@ -21,7 +22,7 @@ async function openDemo(page: Page, path = './') {
       if (maxWidth === undefined) fillText.call(this, text, x, y);
       else fillText.call(this, text, x, y, maxWidth);
     };
-  });
+  }, randomValue);
   await page.goto(path);
   const index = await page.request.get('./simulation/index.json');
   expect(index.ok()).toBeTruthy();
@@ -164,7 +165,7 @@ test('teacher restart confirms before discarding the active answer and starts a 
 });
 
 test('personal uses self-stocked items with both imported questions', async ({ page }) => {
-  const edition = await openDemo(page);
+  const edition = await openDemo(page, './', 0.999999);
   const items = ['COMB_01', 'A10BA02'].map((id) => edition.pharmacy.medicines.find((m) => m.id === id)!);
   for (const medicine of items) {
     await page.getByRole('button', { name: '我要管理藥品' }).click();
