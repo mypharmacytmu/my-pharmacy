@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 10803)
-Total output lines: 593
-
 import { useEffect, useState, type FormEvent } from 'react';
 import { c05Positions } from '../c05';
 import { download } from '../download';
@@ -310,7 +307,38 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
   const otc = question?.kind === 'otc' ? question : undefined;
   return <form className="bank-editor" onSubmit={submit}>
     <h2>{revision ? copy ? '建立新修訂' : '編輯草稿' : '新增案例'}</h2>
-   …803 tokens truncated…st [file, setFile] = useState<File>();
+    <div className="bank-grid">
+      <label>案例 ID<input name="id" required readOnly={Boolean(revision)} defaultValue={revision?.caseId} /></label>
+      <label>題型<select value={kind} onChange={(event) => setKind(event.target.value)}><option>OTC</option><option>RX</option></select></label>
+      <label>案例標題<input name="title" required defaultValue={question?.title} /></label>
+      <label>目標秒數<input name="seconds" type="number" min="0.01" step="any" required defaultValue={question?.targetSeconds ?? 60} /></label>
+      <label>病患稱呼<input name="patient" defaultValue={revision?.dialogue?.name} /></label>
+      <label>病患對話<textarea name="speech" defaultValue={revision?.dialogue?.speech} /></label>
+      <label>題目／處方內容<textarea name="prompt" required defaultValue={question?.prompt} /></label>
+      <label>教師解析<textarea name="explanation" required defaultValue={question?.explanation} /></label>
+      {kind === 'RX' ? <label>RX 正確藥品 ID（半形分號分隔）<input name="rx" required list="bank-medicines"
+        defaultValue={question?.kind === 'prescription' ? prescriptionAnswerIds(question).join(';') : ''} /></label> : <>
+        <label>OTC 需求 ID（半形分號分隔）<input name="needs" required list="bank-indications" defaultValue={otc?.requiredIndicationIds.join(';')} /></label>
+        <label>OTC 過敏分類 ID（半形分號分隔）<input name="allergy" list="bank-classes" defaultValue={otc?.allergyDrugClassIds.join(';')} /></label>
+        <label>懷孕狀態<select name="pregnancy" defaultValue={otc?.pregnancy === 'yes' ? '是' : otc?.pregnancy === 'no' ? '否' : '未知'}><option>未知</option><option>否</option><option>是</option></select></label>
+        <label>OTC 最大種類數<input name="cap" type="number" min="1" required defaultValue={otc?.maxDistinctMedicines ?? 1} /></label>
+      </>}
+    </div>
+    <datalist id="bank-medicines">{bank.medicines.map((item) => <option key={item.id} value={item.id}>{item.genericName}</option>)}</datalist>
+    <datalist id="bank-indications">{dictionary.indications.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</datalist>
+    <datalist id="bank-classes">{dictionary.drugClasses.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</datalist>
+    <label><input type="checkbox" name="personal" defaultChecked={question?.allowPersonalPractice} /> 可加入學生個人練習題庫（儲存後自動同步；不等於發布教師評量）</label>
+    {error && <p className="error" role="alert">{error}</p>}
+    <div className="actions"><button className="primary">儲存案例</button><button type="button" onClick={onCancel}>取消</button></div>
+  </form>;
+}
+
+function ImportForm({ bank, history, catalog, persist, perform }: Actions & { catalog: Catalog }) {
+  const draft = usableDictionaryDraft(bank, catalog.dictionary);
+  const [usePublished, setUsePublished] = useState(false);
+  const dictionary = !usePublished && draft ? draft.dictionary : catalog.dictionary;
+  const [stamp, setStamp] = useState('');
+  const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState<ReturnType<typeof inspectWorkbook>>();
   const currentPreview = stamp === bank.updatedAt + '/' + dictionary.version ? preview : undefined;
   return <>
