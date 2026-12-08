@@ -109,7 +109,8 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
       <fieldset className="bank-panel" disabled={busy} hidden={tab === 'import'}>
         <legend>{tab === 'cases' ? '修訂與歷史' : tab === 'dictionary' ? '版本與分類' : tab === 'publish' ? '選擇發布包' : '組卷與驗證'}</legend>
         {tab === 'cases' && effective && library && <CaseList library={library} bank={state} history={history} dictionary={effective} perform={perform} persist={persist} />}
-        {tab === 'dictionary' && <DictionaryAdmin bank={state} catalog={catalog} perform={perform} persist={persist} />}
+        {tab === 'dictionary' && <DictionaryAdmin bank={state} catalog={catalog} perform={perform} persist={persist}
+          onPublished={(next) => setCatalog(next)} />}
         {tab === 'publish' && library && (googleSession() ? <CloudPublicationOverview /> :
           <LibraryRelease bank={state} library={library} history={history} perform={perform} persist={persist} />)}
         {tab === 'release' && <ReleaseForm bank={state} catalog={catalog} history={history} perform={perform} persist={persist} />}

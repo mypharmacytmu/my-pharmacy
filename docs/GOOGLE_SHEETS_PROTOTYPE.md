@@ -19,7 +19,14 @@
 
 私人工作表包括：`meta`、`medicine_catalog`、`medicine_brands`、`taxonomy_versions`、`taxonomy_terms`、`cases`、`case_revisions`、`case_dialogues`、`pharmacies`、`pharmacy_slots`、`medicine_images`、`teaching_medicines`、`teaching_topics`、`teaching_topic_medicines`、`assessments`、`assessment_versions`、`assessment_cases`、`import_audit`、`publication_audit`、`backup_index`。
 
-公開工作表包括：`publication_index`、`assessment_versions`、`assessment_cases`、`assessment_dialogues`、`assessment_medicines`、`assessment_slots`、`assessment_taxonomy`、`teaching_versions`、`teaching_medicines`、`personal_practice_index`、`personal_practice_cases`、`personal_practice_dialogues`、`personal_practice_medicines`、`personal_practice_taxonomy`。
+公開工作表包括：`publication_index`、`taxonomy_versions`、`taxonomy_terms`、`assessment_versions`、`assessment_cases`、`assessment_dialogues`、`assessment_medicines`、`assessment_slots`、`assessment_taxonomy`、`teaching_versions`、`teaching_medicines`、`personal_practice_index`、`personal_practice_cases`、`personal_practice_dialogues`、`personal_practice_medicines`、`personal_practice_taxonomy`。
+
+既有公開試算表升級時只新增下列兩個分頁及第一列表頭，不刪除或移動任何舊欄位：
+
+- `taxonomy_versions`：`version_id, base_version, published_at, sha256, indication_count, drug_class_count`
+- `taxonomy_terms`：`version_id, kind, term_id, label, status`
+
+新增前先對公開試算表做版本化備份；新增後以管理頁的 schema 檢查讀回表頭。尚未有 `publication_index` 的 `taxonomy / CURRENT` 列時，網站仍讀取 GitHub Pages 既有 taxonomy 檔；第一次直接發布成功後，該索引成為新案例所用正式字典的權威指標。
 
 建議在私人試算表：
 
@@ -27,6 +34,7 @@
 - 只給實際維護者編輯權，不把保護工作表當成唯一安全機制。
 - 不手動排序或刪除 generation 資料；每次保存先寫 staging generation，最後追加 `meta` 啟用列。中斷的 staging 列不會成為目前草稿。
 - `publication_index` 是 append-only 狀態歷史；同代碼最後一列是目前啟用狀態，代碼永不重新指派到另一版本。
+- 字典直接發布使用固定索引 `content_type=taxonomy`、`code=CURRENT`。每次新增都寫入完整 `taxonomy_versions`／`taxonomy_terms` 新版本並讀回核對，最後才追加 CURRENT 指標；既有評量仍使用自己的 `assessment_taxonomy` 快照。
 
 ## 3. Google Cloud 與 OAuth
 

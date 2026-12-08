@@ -48,7 +48,7 @@ workflow 將上列值對應到設定產生器實際要求的 `MY_PHARMACY_GOOGLE
 
 ## 正式部署前與部署後
 
-部署前：確認 PR 的自動程式驗證通過、production Environment Variables 指向正式資源，並確認公用試算表 reader 可匿名讀取。依本次指示不建立隔離 Google 測試資源。先備份正式公用表，再只新增需要的 schema 分頁，不覆寫既有案例、評量或歷史版本；私人 `review_status` 欄位位置保留，不需手動刪欄。
+部署前：確認 PR 的自動程式驗證通過，並完成隔離測試的 Excel 工作簿、兩帳號／兩裝置同步、Picker、圖片 ACL、備份還原、匿名 reader 與 Workspace 公開分享政策驗證；核對 production Environment Variables 指向正式資源且不含任何 `TEST_*` 值。先備份正式公用表，再只新增 `taxonomy_versions`、`taxonomy_terms` 及其他 schema 所需分頁與第一列表頭，不覆寫既有案例、評量或歷史版本，也不要先寫 `taxonomy / CURRENT` 索引。私人 `review_status` 欄位位置保留但讀取時忽略，新 generation 留空，不需手動刪欄。
 
 部署後 smoke test：
 
@@ -56,7 +56,8 @@ workflow 將上列值對應到設定產生器實際要求的 `MY_PHARMACY_GOOGLE
 2. 核准教師登入並確認私人資源 `canEdit`；未核准帳號須被 UI gate 與 ACL 拒絕。
 3. 建立無個資的 smoke 草稿、跨裝置讀回、觸發一次版本衝突；完成後依資料治理規則處理測試草稿。
 4. 發布獨立 smoke 代碼與一張圖片，匿名讀回、停用、重新啟用並核對歷史版本不變。
-5. Cloud Console 觀察 Sheets／Drive 錯誤與配額；70 裝置只在事先批准的隔離負載測試執行。
+5. 在字典管理新增一筆專用 smoke ID，先核對新版本完整筆數，再直接發布；重新整理後建立草稿確認可選，並確認既有評量仍顯示原字典快照。
+6. Cloud Console 觀察 Sheets／Drive 錯誤與配額；70 裝置只在事先批准的隔離負載測試執行。
 
 失敗回復：停止 environment approval／停用新代碼；不要刪不可變版本。Pages 程式故障時 revert 造成故障的 commit，讓正常 CI 重新部署前一版；設定錯誤時修正 production variable 後重新建置。資料故障以先前 Drive 備份還原到新測試副本、比對 ID／數量／SHA-256，再經批准切換 ID；不可直接覆寫正式已發布表。圖片發布失敗由程式只回收本次新建且無歷史引用的 permission，人工處理前先查 publication index 引用。
 

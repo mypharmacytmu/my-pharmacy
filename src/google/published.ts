@@ -6,6 +6,7 @@ import { normalizeCode, validatePack, type TeachingPack } from '../teaching';
 import { hasGoogleResourceIds, loadGoogleCloudConfig, type GoogleCloudConfig } from './config';
 import { recordsByRange, SheetsClient } from './sheets';
 import type { PersonalCaseSource, PersonalPracticeConfig } from '../simulation/personal-practice';
+import { validateDictionary, type Dictionary } from '../case-bank/model';
 
 const publicRanges = [
   'publication_index!A:F', 'assessment_versions!A:J', 'assessment_cases!A:K',
@@ -25,6 +26,8 @@ const integer = (row: RecordRow, key: string) => {
   if (!Number.isSafeInteger(value)) throw new Error(`公開資料欄位 ${key} 必須是整數。`);
   return value;
 };
+const sha256 = async (value: unknown) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value))))]
+  .map((byte) => byte.toString(16).padStart(2, '0')).join('');
 function json<T>(row: RecordRow, key: string, fallback?: T): T {
   const value = text(row, key);
   if (!value && fallback !== undefined) return fallback;
@@ -35,6 +38,7 @@ export type PublishedTables = ReadonlyMap<string, RecordRow[]>;
 
 export class PublicSheetsRepository {
   private pending?: Promise<PublishedTables>;
+  private dictionaryPending?: Promise<Dictionary | undefined>;
   constructor(readonly config: GoogleCloudConfig, private readonly client = new SheetsClient(config.publicSpreadsheetId, { apiKey: config.apiKey })) {}
 
   readAll(signal?: AbortSignal) {
@@ -42,7 +46,36 @@ export class PublicSheetsRepository {
     return this.pending.catch((error) => { this.pending = undefined; throw error; });
   }
 
-  clearPageCache() { this.pending = undefined; }
+  clearPageCache() { this.pending = undefined; this.dictionaryPending = undefined; }
+
+  publishedDictionary(signal?: AbortSignal) {
+    this.dictionaryPending ??= this.readAll(signal).then(async (tables) => {
+      const rows = tables.get('publication_index') ?? [];
+      const current = [...rows].reverse().find((row) => text(row, 'content_type') === 'taxonomy' &&
+        text(row, 'code') === 'CURRENT' && bool(row, 'active'));
+      if (!current) return undefined;
+      const version = text(current, 'version_id');
+      const result = recordsByRange(await this.client.batchGet(['taxonomy_versions!A:F', 'taxonomy_terms!A:E'], signal));
+      const header = (result.get('taxonomy_versions') ?? []).find((row) => text(row, 'version_id') === version);
+      if (!header || text(header, 'sha256') !== text(current, 'sha256'))
+        throw new Error('目前正式分類字典版本資料不完整。');
+      const terms = (result.get('taxonomy_terms') ?? []).filter((row) => text(row, 'version_id') === version);
+      const dictionary = validateDictionary({
+        schemaVersion: 1,
+        version,
+        indications: terms.filter((row) => text(row, 'kind') === 'indication')
+          .map((row) => ({ id: text(row, 'term_id'), label: text(row, 'label'), status: text(row, 'status') })),
+        drugClasses: terms.filter((row) => text(row, 'kind') === 'drug_class')
+          .map((row) => ({ id: text(row, 'term_id'), label: text(row, 'label'), status: text(row, 'status') })),
+      });
+      if (dictionary.indications.length !== integer(header, 'indication_count') ||
+          dictionary.drugClasses.length !== integer(header, 'drug_class_count'))
+        throw new Error('目前正式分類字典項目數量不符。');
+      if (await sha256(dictionary) !== text(header, 'sha256')) throw new Error('目前正式分類字典內容雜湊不符。');
+      return dictionary;
+    }).catch((error) => { this.dictionaryPending = undefined; throw error; });
+    return this.dictionaryPending;
+  }
 
   async loadTeachingPack(rawCode: string, signal?: AbortSignal): Promise<TeachingPack> {
     const code = normalizeCode(rawCode);
@@ -191,6 +224,10 @@ export function publicSheetsRepository(signal?: AbortSignal) {
   repositoryPromise ??= loadGoogleCloudConfig(signal).then((config) => config && hasGoogleResourceIds(config) ? new PublicSheetsRepository(config) : undefined)
     .catch((error) => { repositoryPromise = undefined; throw error; });
   return repositoryPromise;
+}
+
+export async function clearPublicSheetsCache() {
+  (await repositoryPromise)?.clearPageCache();
 }
 
 export function sheetsTeacherReader(repository: PublicSheetsRepository, legacyIndex: () => Promise<unknown>, signal?: AbortSignal): TeacherVersionReader {
