@@ -2,6 +2,8 @@
 
 本文件對應 `src/google/` 的原型。程式仍由 GitHub Pages 部署；教材草稿、發布與停用不再以 GitHub PR 當作資料發布機制。公開內容包含課堂練習答案，並非保密考試系統。
 
+教師管理端的六頁導覽與非工程人員日常流程見 [教師管理工作台與日常操作](TEACHER_ADMIN_WORKBENCH.md)。新版「組卷格位」只拆分介面，資料仍寫入既有 `assessments`、`pharmacies`、`pharmacy_slots`，不建立新的試算表或第二套格位來源。
+
 ## 1. 資源與權限邊界
 
 建立四個彼此可辨識的 Google 資源：

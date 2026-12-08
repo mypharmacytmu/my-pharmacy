@@ -43,7 +43,8 @@ s.delete_rows(3,1)
 b.save(sys.argv[2])
 `, 'docs/v25/My_Pharmacy_v25_教師案例編輯模板.xlsx', incremental]);
   const navigation = page.getByRole('navigation', { name: '教材管理入口' });
-  await navigation.getByRole('link', { name: 'Excel 匯入' }).click();
+  await navigation.getByRole('link', { name: '案例題庫' }).click();
+  await page.getByText('Excel 批次匯入案例與共用藥品', { exact: true }).click();
   await page.getByLabel('Excel 工作簿').setInputFiles(incremental);
   await page.getByRole('button', { name: '驗證並預覽' }).click();
   await expect(page.getByText('找不到有效代碼：TEST_INDICATION')).toBeVisible();
@@ -66,12 +67,14 @@ b.save(sys.argv[2])
   const localPath = info.outputPath('dictionary-draft.xlsx');
   await (await local).saveAs(localPath);
   expect((await readWorkbook(localPath))[0].data.some((row) => row[0] === 'TEST_INDICATION')).toBe(true);
-  await navigation.getByRole('link', { name: 'Excel 匯入' }).click();
+  await navigation.getByRole('link', { name: '案例題庫' }).click();
+  await page.getByText('Excel 批次匯入案例與共用藥品', { exact: true }).click();
+  await page.getByLabel('Excel 工作簿').setInputFiles(incremental);
   await page.getByRole('button', { name: '驗證並預覽' }).click();
   await expect(page.getByRole('button', { name: '確認匯入' })).toBeEnabled();
   await page.getByRole('button', { name: '確認匯入' }).click();
   await expect(page.getByText(/已匯入 1 題/)).toBeVisible();
-  await navigation.getByRole('link', { name: '分類字典管理' }).click();
+  await navigation.getByRole('link', { name: '藥品與字典' }).click();
   await page.getByRole('button', { name: '引用 TEST_INDICATION' }).click();
   await expect(page.getByText(/TEST_INDICATION 引用 · 案例：DICTIONARY_TEST_CASE/)).toBeVisible();
   await page.getByRole('button', { name: '檢查並建立新版本' }).click();

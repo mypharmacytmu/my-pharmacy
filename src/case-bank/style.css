@@ -2,6 +2,11 @@
 .bank-nav { display: grid; grid-template-columns: repeat(auto-fit,minmax(10rem,1fr)); gap: .6rem; margin: 1rem 0 1.5rem; }
 .bank-nav a { display: block; padding: .9rem; border: 1px solid #c1dacd; border-radius: .65rem; color: #1c4938; background: #fff; font-weight: 700; text-decoration: none; }
 .bank-nav a[aria-current="page"] { background: #235c45; color: #fff; }
+.dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: .8rem; margin: 1rem 0; }
+.dashboard-card { display: grid; gap: .35rem; min-height: 6rem; padding: 1rem; border: 1px solid #c1dacd; border-radius: .65rem; background: #fff; color: #1c4938; text-decoration: none; }
+.dashboard-card:hover, .dashboard-card:focus-visible { border-color: #347a58; box-shadow: 0 0 0 .15rem #dbeee4; }
+.dashboard-card span { color: #3d5f52; font-weight: 400; }
+.button-link { display: inline-flex; align-items: center; padding: .45rem .75rem; border: 1px solid #88ad9b; border-radius: .35rem; color: #1c4938; background: #fff; text-decoration: none; }
 .bank-panel, .bank-editor, .bank-preview { margin: 1rem 0; padding: 1rem; min-width: 0; border-radius: .65rem; border: 1px solid #c1dacd; background: #fff; }
 .bank-panel legend { padding: 0 .4rem; font-weight: 700; color: #1c4938; }
 .bank-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: .8rem; margin: .8rem 0; align-items: end; }

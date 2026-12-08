@@ -50,6 +50,8 @@ workflow 將上列值對應到設定產生器實際要求的 `MY_PHARMACY_GOOGLE
 
 部署前：確認 PR 的自動程式驗證通過，並完成隔離測試的 Excel 工作簿、兩帳號／兩裝置同步、Picker、圖片 ACL、備份還原、匿名 reader 與 Workspace 公開分享政策驗證；核對 production Environment Variables 指向正式資源且不含任何 `TEST_*` 值。先備份正式公用表，再只新增 `taxonomy_versions`、`taxonomy_terms` 及其他 schema 所需分頁與第一列表頭，不覆寫既有案例、評量或歷史版本，也不要先寫 `taxonomy / CURRENT` 索引。私人 `review_status` 欄位位置保留但讀取時忽略，新 generation 留空，不需手動刪欄。
 
+新版管理工作台上線前另核對：六頁導覽可見；藥品新增遇到重複 ID 會停止；同一組卷編號重存只更新同一草稿；教師評量頁沒有格位編輯欄；沒有格位時檢查會失敗並導回「組卷格位」；藥品教案可從共用 medicine ID 加入。部署設定繼續使用既有 production Environment Variables，不把固定資源 ID 硬編碼進 repository，也不建立替代 Sheet。
+
 部署後 smoke test：
 
 1. 匿名開首頁與既有學生案例；Google 後台失敗不得使整站空白。

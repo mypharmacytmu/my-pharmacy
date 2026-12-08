@@ -19,11 +19,11 @@ import './style.css';
 import { googleSession } from '../google/session';
 import { publishPreparedAssessment } from '../google/google-publication-store';
 import { publicSheetsRepository } from '../google/published';
-import { MedicineImageManager } from './medicine-image-manager';
 import { syncPersonalPracticePool } from '../google/personal-practice-pool';
 import { PrivateBankSavedPracticeSyncError } from '../google/private-bank';
+import { MedicineCatalogAdmin } from './medicine-admin';
 
-export type BankTab = 'cases' | 'import' | 'release' | 'dictionary' | 'publish';
+export type BankTab = 'catalog' | 'cases' | 'slots' | 'assessments';
 type Catalog = Awaited<ReturnType<typeof loadBankCatalog>>;
 type History = Awaited<ReturnType<typeof loadPublishedHistory>>;
 const base = import.meta.env.BASE_URL;
@@ -100,24 +100,24 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
   }
 
   return <section className="bank-workspace">
-    <h1>{tab === 'cases' ? '案例題庫管理' : tab === 'import' ? 'Excel 匯入' : tab === 'dictionary' ? '分類字典管理' : tab === 'publish' ? '案例與評量發布' : '評量管理與組卷'}</h1>
+    <h1>{tab === 'catalog' ? '藥品與字典' : tab === 'cases' ? '案例題庫' : tab === 'slots' ? '組卷格位' : '教師評量'}</h1>
     <p>{googleSession() ? '草稿同步至團隊私人 Google 試算表；每次儲存都會檢查雲端版本，避免靜默覆寫。' : '本機原型模式：尚未發布的資料只供 IndexedDB 遷移測試，不是團隊權威草稿。'}</p>
     <p>最後更新 {date(state.updatedAt)}{catalog && ' · 分類字典 ' + catalog.dictionary.version}</p>
     <p><a href={base + 'CASE_BANK_GUIDE.html'}>開啟題庫操作手冊</a> · <a href={base + 'CASE_BANK_GUIDE.pdf'}>PDF</a></p>
     {loading && <p role="status">正在讀取題庫…</p>}
     {catalog && <>
-      <fieldset className="bank-panel" disabled={busy} hidden={tab === 'import'}>
-        <legend>{tab === 'cases' ? '修訂與歷史' : tab === 'dictionary' ? '版本與分類' : tab === 'publish' ? '選擇發布包' : '組卷與驗證'}</legend>
-        {tab === 'cases' && effective && library && <CaseList library={library} bank={state} history={history} dictionary={effective} perform={perform} persist={persist} />}
-        {tab === 'dictionary' && <DictionaryAdmin bank={state} catalog={catalog} perform={perform} persist={persist}
-          onPublished={(next) => setCatalog(next)} />}
-        {tab === 'publish' && library && (googleSession() ? <CloudPublicationOverview /> :
-          <LibraryRelease bank={state} library={library} history={history} perform={perform} persist={persist} />)}
-        {tab === 'release' && <ReleaseForm bank={state} catalog={catalog} history={history} perform={perform} persist={persist} />}
-      </fieldset>
-      <fieldset className="bank-panel" disabled={busy} hidden={tab !== 'import'}>
-        <legend>先檢查再匯入</legend>
-        <ImportForm bank={state} catalog={catalog} history={history} perform={perform} persist={persist} />
+      <fieldset className="bank-panel" disabled={busy}>
+        <legend>{tab === 'catalog' ? '共用主資料' : tab === 'cases' ? '案例、修訂與匯入' : tab === 'slots' ? '依組卷編號維護格位' : '選題、檢查與發布'}</legend>
+        {tab === 'catalog' && effective && <><MedicineCatalogAdmin bank={state} dictionary={effective} perform={perform} persist={persist} />
+          <DictionaryAdmin bank={state} catalog={catalog} perform={perform} persist={persist} onPublished={(next) => setCatalog(next)} /></>}
+        {tab === 'cases' && effective && library && <><CaseList library={library} bank={state} history={history} dictionary={effective} perform={perform} persist={persist} />
+          <details className="bank-preview" open={location.hash === '#import'}><summary>Excel 批次匯入案例與共用藥品</summary>
+            <ImportForm bank={state} catalog={catalog} history={history} perform={perform} persist={persist} /></details>
+          {!googleSession() && <details className="bank-preview" open={location.hash === '#publish'}><summary>舊案例庫發布包相容流程</summary>
+            <LibraryRelease bank={state} library={library} history={history} perform={perform} persist={persist} /></details>}</>}
+        {tab === 'slots' && <SlotManagement bank={state} perform={perform} persist={persist} />}
+        {tab === 'assessments' && <><ReleaseForm bank={state} catalog={catalog} history={history} perform={perform} persist={persist} />
+          {googleSession() && <CloudPublicationOverview />}</>}
       </fieldset>
     </>}
     {error && <p className="error" role="alert">{error}</p>}
@@ -167,7 +167,6 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
       setSyncNotice(`個人練習題庫同步完成：${synced.cases} 題、${synced.medicines} 種藥品。`);
     })}>重試同步個人練習題庫</button>}
     {syncNotice && <p role="status">{syncNotice}</p>}
-    <MedicineImageManager medicines={bank.medicines} />
     {editor && <CaseEditor key={editor.row ? revisionKey(editor.row) + String(editor.copy) : 'new'} dictionary={dictionary}
       revision={editor.row} copy={editor.copy} bank={bank} publishedIds={history.published.map(({ caseId }) => caseId)}
       onCancel={() => setEditor(undefined)} onSave={(row) => void perform(async () => {
@@ -395,6 +394,62 @@ function ImportForm({ bank, history, catalog, persist, perform }: Actions & { ca
   </>;
 }
 
+function SlotManagement({ bank, persist, perform }: Pick<Actions, 'bank' | 'persist' | 'perform'>) {
+  const [index, setIndex] = useState(bank.assessments.length ? 0 : -1);
+  const assessment = index >= 0 ? bank.assessments[index] : undefined;
+  const [rack, setRack] = useState('OTC-01');
+  const [slot, setSlot] = useState(1);
+  const [medicine, setMedicine] = useState('');
+  const [selectable, setSelectable] = useState(true);
+  function change(value: Assessment) {
+    if (index < 0) return;
+    const assessments = bank.assessments.map((item, position) => position === index ? value : item);
+    void perform(() => persist({ ...bank, assessments }, `組卷 ${value.version} 的格位草稿已更新。`));
+  }
+  function addPlacement() {
+    if (!assessment) throw new Error('請先選擇組卷編號。');
+    if (assessment.exportedSignature) throw new Error('已發布評量的格位快照不可改寫，請先建立新版草稿。');
+    if (!medicine || !Number.isInteger(slot) || slot < 1 || slot > slots.length) throw new Error('請選擇有效格位與藥品。');
+    const current = assessment.racks.find(({ rackId }) => rackId === rack);
+    if (current?.placements.some(({ slotIndex }) => slotIndex === slot - 1)) throw new Error('此格位已有藥品，請先移除或改用其他格位。');
+    const placements = [...(current?.placements ?? []), { slotIndex: slot - 1, medicineId: medicine, selectable }];
+    change({ ...assessment, racks: [...assessment.racks.filter(({ rackId }) => rackId !== rack), { rackId: rack, placements }] });
+  }
+  return <>
+    <p>格位設定綁定「組卷編號」（評量版本 ID）。同一編號再次儲存會更新同一份未發布草稿，不會另建互相矛盾的配置。</p>
+    {!bank.assessments.length ? <p role="alert">尚無評量草稿。請先到<a href="#assessments">教師評量</a>建立名稱、代碼與組卷編號。</p> : <>
+      <label>組卷編號<select value={index} onChange={(event) => setIndex(Number(event.target.value))}>
+        {bank.assessments.map((item, position) => <option key={`${item.version}-${position}`} value={position}>{item.version} · {item.name || '未命名'}{item.exportedSignature ? '（已發布）' : ''}</option>)}</select></label>
+      {assessment && <>
+        <p>目前組卷：<strong>{assessment.version}</strong> · 評量代碼 {assessment.code || '尚未填寫'} · {assessment.racks.reduce((sum, item) => sum + item.placements.length, 0)} 個格位。</p>
+        {assessment.exportedSignature ? <section className="bank-preview"><p>此評量已發布，格位與歷史評量快照保持不可變。</p>
+          <button onClick={() => void perform(async () => {
+            const clone: Assessment = { ...assessment, code: '', version: `assessment-${crypto.randomUUID()}`, exportedSignature: undefined,
+              verifiedSignature: undefined, racks: assessment.racks.map((item) => ({ ...item, placements: item.placements.map((placement) => ({ ...placement })) })) };
+            const assessments = [...bank.assessments, clone];
+            await persist({ ...bank, assessments }, `已從 ${assessment.version} 建立新版格位草稿 ${clone.version}；請設定新評量代碼後再發布。`);
+            setIndex(assessments.length - 1);
+          })}>建立新版格位草稿</button></section> : <>
+          <PlacementEditor assessment={assessment} bank={bank} perform={perform} change={change} />
+          <div className="bank-grid">
+            <label>藥架<select value={rack} onChange={(event) => setRack(event.target.value)}>{c05Positions.map(({ id }) => <option key={id}>{id}</option>)}</select></label>
+            <label>格位<input type="number" min={1} max={slots.length} value={slot} onChange={(event) => setSlot(Number(event.target.value))} /></label>
+            <label>藥品<select value={medicine} onChange={(event) => setMedicine(event.target.value)}><option value="">選擇藥品</option>
+              {bank.medicines.map((item) => <option key={item.id} value={item.id}>{item.genericName} · {item.id}</option>)}</select></label>
+            <label><input type="checkbox" checked={selectable} onChange={(event) => setSelectable(event.target.checked)} /> 學生可選取</label>
+          </div>
+          <button onClick={() => void perform(addPlacement)}>加入並儲存格位</button>
+          <ul>{assessment.racks.flatMap(({ rackId, placements }) => placements.map(({ slotIndex, medicineId, selectable }) => <li key={rackId + slotIndex}>
+            {rackId} 第 {slotIndex + 1} 格 · {medicineId} · {selectable ? '可選' : '不可選'}{' '}
+            <button onClick={() => change({ ...assessment, racks: assessment.racks.map((row) => row.rackId === rackId
+              ? { ...row, placements: row.placements.filter((item) => item.slotIndex !== slotIndex) } : row) })}>移除並儲存</button>
+          </li>))}</ul>
+        </>}
+      </>}
+    </>}
+  </>;
+}
+
 function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { catalog: Catalog }) {
   const [index, setIndex] = useState(-1);
   const [draft, setDraft] = useState(() => ({ ...emptyAssessment(), name: '新教師評量', version: 'assessment-' + crypto.randomUUID() }));
@@ -404,10 +459,6 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
   const [kind, setKind] = useState('');
   const [publicDetails, setPublicDetails] = useState('');
   const [published, setPublished] = useState<{ code: string; version: string; url: string }>();
-  const [rack, setRack] = useState('OTC-01');
-  const [slot, setSlot] = useState(1);
-  const [medicine, setMedicine] = useState('');
-  const [selectable, setSelectable] = useState(true);
   const publishedKeys = new Set(history.published.map(revisionKey));
   const revisions = [...bank.revisions.filter((item) => !publishedKeys.has(revisionKey(item))), ...history.published];
   const releaseBank = { ...bank, revisions };
@@ -448,13 +499,6 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
     const local = usableDictionaryDraft(bank, latest.dictionary)?.dictionary;
     if (local?.version === version) return local;
     throw new Error('選題所用的字典未發布或草稿已過時。');
-  }
-  function addPlacement() {
-    if (!medicine || !Number.isInteger(slot) || slot < 1 || slot > slots.length) throw new Error('請選擇有效格位與藥品。');
-    const current = draft.racks.find(({ rackId }) => rackId === rack);
-    if (current?.placements.some(({ slotIndex }) => slotIndex === slot - 1)) throw new Error('此格位已有藥品，請先移除。');
-    const placements = [...(current?.placements ?? []), { slotIndex: slot - 1, medicineId: medicine, selectable }];
-    change({ ...draft, racks: [...draft.racks.filter(({ rackId }) => rackId !== rack), { rackId: rack, placements }] });
   }
   async function save(value = draft, extra?: Bank) {
     if (!draft.name.trim()) throw new Error('請先填寫評量名稱。');
@@ -526,21 +570,11 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
         <button onClick={() => change({ ...draft, selectedCaseIds: ids.filter((_, index) => i !== index) })}>移除案例</button>
       </li>;
     })}</ol>
-    <h3>教師藥局配置</h3>
-    <PlacementEditor assessment={draft} bank={bank} perform={perform} change={change} />
-    <div className="bank-grid">
-      <label>藥架<select value={rack} onChange={(event) => setRack(event.target.value)}>{c05Positions.map(({ id }) => <option key={id}>{id}</option>)}</select></label>
-      <label>格位<input type="number" min={1} max={slots.length} value={slot} onChange={(event) => setSlot(Number(event.target.value))} /></label>
-      <label>藥品<select value={medicine} onChange={(event) => setMedicine(event.target.value)}><option value="">選擇藥品</option>
-        {bank.medicines.map((item) => <option key={item.id} value={item.id}>{item.genericName} · {item.id}</option>)}</select></label>
-      <label><input type="checkbox" checked={selectable} onChange={(event) => setSelectable(event.target.checked)} /> 學生可選取</label>
-    </div>
-    <button onClick={() => void perform(addPlacement)}>加入格位</button>
-    <ul>{draft.racks.flatMap(({ rackId, placements }) => placements.map(({ slotIndex, medicineId, selectable }) => <li key={rackId + slotIndex}>
-      {rackId} 第 {slotIndex + 1} 格 · {medicineId} · {selectable ? '可選' : '不可選'}{' '}
-      <button onClick={() => change({ ...draft, racks: draft.racks.map((row) => row.rackId === rackId ?
-        { ...row, placements: row.placements.filter((item) => item.slotIndex !== slotIndex) } : row) })}>移除格位</button>
-    </li>))}</ul>
+    <h3>套用組卷格位</h3>
+    <p>組卷編號 <strong>{draft.version}</strong> · 已套用 {draft.racks.reduce((sum, item) => sum + item.placements.length, 0)} 個格位。
+      格位只能在<a href="#slots">組卷格位</a>頁編輯。</p>
+    {!draft.racks.some(({ placements }) => placements.length) && <p role="alert">尚未建立此組卷編號的格位設定。請先儲存評量草稿，再前往「組卷格位」設定；未完成前無法通過組卷檢查。</p>}
+    <ul>{draft.racks.map(({ rackId, placements }) => <li key={rackId}>{rackId}：{placements.length} 格（可選 {placements.filter(({ selectable }) => selectable).length} 格）</li>)}</ul>
     <div className="actions">
       <button onClick={() => void perform(() => save())}>儲存評量草稿</button>
       <button onClick={() => void perform(async () => {

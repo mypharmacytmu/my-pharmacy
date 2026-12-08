@@ -31,10 +31,14 @@ import { publishTeachingTheme } from './google/teaching-publication';
 import { GooglePublicationStore } from './google/google-publication-store';
 import { setPublicationActive } from './google/publication';
 import { publicSheetsRepository } from './google/published';
+import { readBank } from './case-bank/storage';
+import type { MedicineReference } from './simulation/model';
 
 const CaseBankAdmin = lazy(() => import('./case-bank/admin'));
-const sections = [['medicine', '藥品教材管理'], ['cases', '案例題庫管理'], ['import', 'Excel 匯入'], ['release', '評量管理與組卷'], ['dictionary', '分類字典管理'], ['publish', '案例與評量發布']] as const;
-const activeSection = () => sections.find(([key]) => location.hash === '#' + key)?.[0] ?? 'medicine';
+const sections = [['overview', '總覽'], ['catalog', '藥品與字典'], ['cases', '案例題庫'], ['slots', '組卷格位'], ['assessments', '教師評量'], ['teaching', '藥品教案']] as const;
+const legacySections: ReadonlyMap<string, (typeof sections)[number][0]> = new Map([['#medicine', 'teaching'], ['#import', 'cases'], ['#release', 'assessments'],
+  ['#dictionary', 'catalog'], ['#publish', 'cases']] as const);
+const activeSection = () => sections.find(([key]) => location.hash === '#' + key)?.[0] ?? legacySections.get(location.hash) ?? 'overview';
 
 interface Theme {
   id: string;
@@ -168,6 +172,7 @@ function Admin() {
   const [feedback, setFeedback] = useState('');
   const [publicationPaths, setPublicationPaths] = useState<string[]>([]);
   const [error, setError] = useState('');
+  const [sharedMedicines, setSharedMedicines] = useState<MedicineReference[]>([]);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError('');
@@ -185,6 +190,10 @@ function Admin() {
       .then(setDraft)
       .catch((err) => setError(errorText(err)));
   }, []);
+  useEffect(() => {
+    if (section !== 'teaching') return;
+    void readBank().then((bank) => setSharedMedicines(bank.medicines)).catch((err) => setError(errorText(err)));
+  }, [section]);
   async function persist(next: Draft) {
     await saveDraft(next);
     setDraft(next);
@@ -201,10 +210,21 @@ function Admin() {
         <nav className="bank-nav" aria-label="教材管理入口">
           {sections.map(([key, name]) => <a key={key} href={'#' + key} aria-current={section === key ? 'page' : undefined}>{name}</a>)}
         </nav>
-        {section !== 'medicine' ? <Suspense fallback={<p role="status">正在載入題庫功能…</p>}>
+        {section === 'overview' ? <section className="bank-workspace">
+          <h1>教材管理總覽</h1>
+          <p>{googleSession() ? '已連線團隊 Google 資源。請依序管理共用藥品、案例、組卷格位，再檢查並發布評量。' :
+            '本機原型模式只供相容測試；正式草稿必須在教師 Google 登入後儲存。'}</p>
+          <div className="dashboard-grid">
+            {sections.slice(1).map(([key, name], index) => <a key={key} className="dashboard-card" href={'#' + key}>
+              <strong>{index + 1}. {name}</strong><span>{key === 'catalog' ? '維護共用藥品 ID、適應症、分類與圖片' :
+                key === 'cases' ? '新增、編輯或以 Excel 匯入案例' : key === 'slots' ? '依組卷編號設定 C-05 藥架格位' :
+                key === 'assessments' ? '選題、檢查可作答性並發布代碼' : '以共用藥品建立獨立教材與 QR code'}</span>
+            </a>)}</div>
+          <p><a href={`${import.meta.env.BASE_URL}CASE_BANK_GUIDE.html`}>開啟題庫操作手冊</a> · <a href={`${import.meta.env.BASE_URL}ADMIN_GUIDE.html`}>開啟藥品教案手冊</a></p>
+        </section> : section !== 'teaching' ? <Suspense fallback={<p role="status">正在載入題庫功能…</p>}>
           <CaseBankAdmin tab={section as BankTab} />
         </Suspense> : <>
-        <h1>教材管理</h1>
+        <h1>藥品教案</h1>
         <p>
           {googleSession() ? '草稿同步至團隊私人 Google 資源；發布後學生由公開試算表載入，不需要教材 GitHub PR。' :
             '本機原型模式只供舊 IndexedDB 搬移與相容測試，不是權威草稿。'}
@@ -229,6 +249,16 @@ function Admin() {
           <fieldset disabled={busy}>
             <section className="panel">
               <h2>教材藥品</h2>
+              <p>教案藥品沿用共用藥品 ID；需要新增或修改主資料時，請先到<a href="#catalog">藥品與字典</a>。</p>
+              <label>從共用藥品字典加入教案<select defaultValue="" onChange={(event) => {
+                const source = sharedMedicines.find(({ id }) => id === event.target.value);
+                event.currentTarget.value = '';
+                if (!source || draft.catalog.some(({ id }) => id === source.id)) return;
+                void run(async () => persist({ ...draft, catalog: [...draft.catalog, { id: source.id, genericName: source.genericName,
+                  strength: source.strength, dosageFormId: source.dosageFormId, category: source.drugClassId,
+                  indication: source.indicationIds?.join('、') }] }));
+              }}><option value="">選擇共用藥品</option>{sharedMedicines.map((medicine) => <option key={medicine.id} value={medicine.id}>
+                {medicine.id} · {medicine.genericName} · {medicine.strength}</option>)}</select></label>
               {editing ? (
                 <MedicineForm
                   key={typeof editing === 'object' ? editing.id : 'new'}
@@ -248,9 +278,8 @@ function Admin() {
                 />
               ) : (
                 <>
-                  <button className="primary" onClick={() => setEditing('new')}>
-                    新增教材藥品
-                  </button>
+                  <p><small>既有舊教案藥品仍可編輯；新教案請優先從上方共用藥品字典加入。</small></p>
+                  {!googleSession() && <button className="primary" onClick={() => setEditing('new')}>新增教材藥品</button>}
                   <MedicineList catalog={draft.catalog}>
                     {(med) => (
                       <div className="actions">
