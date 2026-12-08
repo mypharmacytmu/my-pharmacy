@@ -35,6 +35,8 @@ export const privateSheetSchema: readonly SheetDefinition[] = [
 
 export const publicSheetSchema: readonly SheetDefinition[] = [
   { title: 'publication_index', visibility: 'public', key: ['content_type', 'code'], columns: columns('content_type', 'code', 'active', 'version_id', 'published_at', 'sha256') },
+  { title: 'taxonomy_versions', visibility: 'public', key: ['version_id'], columns: columns('version_id', 'base_version', 'published_at', 'sha256', 'indication_count', 'drug_class_count') },
+  { title: 'taxonomy_terms', visibility: 'public', key: ['version_id', 'kind', 'term_id'], columns: columns('version_id', 'kind', 'term_id', 'label', 'status') },
   { title: 'assessment_versions', visibility: 'public', key: ['version_id'], columns: columns('version_id', 'name', 'rules_version', 'schedule_kind', 'schedule_json', 'taxonomy_version', 'pharmacy_version_id', 'published_at', 'sha256') },
   { title: 'assessment_cases', visibility: 'public', key: ['version_id', 'position'], columns: columns('version_id', 'position', 'case_id', 'revision_id', 'case_kind', 'title', 'prompt', 'explanation', 'target_seconds', 'allow_personal_practice', 'answer_json') },
   { title: 'assessment_dialogues', visibility: 'public', key: ['version_id', 'case_id'], columns: columns('version_id', 'case_id', 'patient_name', 'speech') },
