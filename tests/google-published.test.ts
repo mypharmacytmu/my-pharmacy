@@ -32,3 +32,30 @@ test('one batchGet reconstructs and caches a complete published assessment', asy
   expect(batchGet).toHaveBeenCalledTimes(1);
   expect(batchGet.mock.calls[0][0]).toHaveLength(9);
 });
+
+test('personal practice reader loads the latest automatic pool without stage gating', async () => {
+  const batchGet = vi.fn(async (_ranges: readonly string[]) => ({ valueRanges: [
+    range('personal_practice_index', ['version_id', 'source_generation', 'source_updated_at', 'taxonomy_version', 'published_at', 'sha256', 'case_count', 'medicine_count'],
+      [['practice-generation-1', 'generation-1', '2026-12-07', 'tax-v1', '2026-12-07', 'hash', 1, 1]]),
+    range('personal_practice_cases', ['version_id', 'case_id', 'revision_id', 'case_kind', 'title', 'prompt', 'explanation', 'target_seconds', 'allow_personal_practice', 'answer_json'],
+      [['practice-generation-1', 'OTC_DRAFT', 'r1', 'otc', '頭痛', '買止痛藥', '解析', 60, true,
+        '{"requiredIndicationIds":["PAIN"],"allergyDrugClassIds":[],"pregnancy":"no","maxDistinctMedicines":1}']]),
+    range('personal_practice_dialogues', ['version_id', 'case_id', 'patient_name', 'speech'],
+      [['practice-generation-1', 'OTC_DRAFT', '王小姐', '我頭痛']]),
+    range('personal_practice_medicines', ['version_id', 'medicine_id', 'generic_name', 'strength', 'dosage_form_id', 'drug_class_id', 'indication_ids_json', 'pregnancy_status', 'image_url'],
+      [['practice-generation-1', 'PAINMED', 'Drug', '500mg', 'tablet', 'CLS_BASIC', '["PAIN"]', 'allowed', 'https://lh3.googleusercontent.com/d/file123']]),
+    range('personal_practice_taxonomy', ['version_id', 'kind', 'term_id', 'label'],
+      [['practice-generation-1', 'indication', 'PAIN', '疼痛'], ['practice-generation-1', 'drug_class', 'CLS_BASIC', '基本分類']]),
+  ] }));
+  const repository = new PublicSheetsRepository(config, { batchGet } as never);
+  const pool = await repository.personalPractice();
+  expect(pool?.config.eligibleCaseIds).toEqual(['OTC_DRAFT']);
+  expect(pool?.source.cases[0]).toMatchObject({ id: 'OTC_DRAFT', kind: 'otc', allowPersonalPractice: true });
+  expect(pool?.source.medicines[0]).toMatchObject({ id: 'PAINMED', image: 'https://lh3.googleusercontent.com/d/file123' });
+  expect(pool?.dialogues).toEqual({ OTC_DRAFT: { name: '王小姐', speech: '我頭痛' } });
+  expect(pool?.bindings).toEqual([{ identity: { genericName: 'Drug', strength: '500mg', dosageFormId: 'tablet' }, teachingMedicineId: 'PAINMED' }]);
+  expect(batchGet.mock.calls[0][0]).toEqual([
+    'personal_practice_index!A:H', 'personal_practice_cases!A:J', 'personal_practice_dialogues!A:D',
+    'personal_practice_medicines!A:I', 'personal_practice_taxonomy!A:D',
+  ]);
+});

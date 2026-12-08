@@ -20,6 +20,8 @@ import { googleSession } from '../google/session';
 import { publishPreparedAssessment } from '../google/google-publication-store';
 import { publicSheetsRepository } from '../google/published';
 import { MedicineImageManager } from './medicine-image-manager';
+import { syncPersonalPracticePool } from '../google/personal-practice-pool';
+import { PrivateBankSavedPracticeSyncError } from '../google/private-bank';
 
 export type BankTab = 'cases' | 'import' | 'release' | 'dictionary' | 'publish';
 type Catalog = Awaited<ReturnType<typeof loadBankCatalog>>;
@@ -86,7 +88,13 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
     const previous = state.updatedAt;
     const updatedAt = new Date(Math.max(Date.now(), previous ? Date.parse(previous) + 1 : 0)).toISOString();
     const saved = { ...next, updatedAt };
-    await saveBank(saved, previous);
+    try { await saveBank(saved, previous); }
+    catch (failure) {
+      if (!(failure instanceof PrivateBankSavedPracticeSyncError)) throw failure;
+      setState(saved);
+      setError(message(failure));
+      return;
+    }
     setState(saved);
     setNotice(feedback);
   }
@@ -133,6 +141,7 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
   const [archive, setArchive] = useState<Revision[]>([]);
   const [page, setPage] = useState(0);
   const [editor, setEditor] = useState<{ row?: Revision; copy: boolean }>();
+  const [syncNotice, setSyncNotice] = useState('');
   const records = [...new Map([...bank.revisions, ...history.published].map((item) => [revisionKey(item), item])).values()];
   const latest = latestCases(records);
   const shown = [...latest.values()].filter((item) => (item.caseId + ' ' + item.question.title).toLowerCase().includes(query.toLowerCase()) &&
@@ -149,13 +158,22 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
       </select></label>
     </div>
     <button className="primary" onClick={() => setEditor({ copy: false })}>新增案例</button>
+    {googleSession() && <button onClick={() => void perform(async () => {
+      setSyncNotice('');
+      const latestBank = await readBank();
+      const synced = await syncPersonalPracticePool(latestBank, crypto.randomUUID());
+      // A retry reads the authoritative saved bank and makes a fresh immutable pool version.
+      setSyncNotice(`個人練習題庫同步完成：${synced.cases} 題、${synced.medicines} 種藥品。`);
+    })}>重試同步個人練習題庫</button>}
+    {syncNotice && <p role="status">{syncNotice}</p>}
     <MedicineImageManager medicines={bank.medicines} />
     {editor && <CaseEditor key={editor.row ? revisionKey(editor.row) + String(editor.copy) : 'new'} dictionary={dictionary}
       revision={editor.row} copy={editor.copy} bank={bank} publishedIds={history.published.map(({ caseId }) => caseId)}
       onCancel={() => setEditor(undefined)} onSave={(row) => void perform(async () => {
         const result = editor.copy ? { revisions: [...bank.revisions, { ...row, status: latest.get(row.caseId)?.status ?? row.status }], result: '更新' }
           : applyCaseUpdate(bank, row, latest.get(row.caseId));
-        await persist({ ...bank, revisions: result.revisions }, result.result === '略過' ? '內容相同，未建立新版本。' : '本機案例草稿已儲存。');
+        await persist({ ...bank, revisions: result.revisions }, result.result === '略過' ? '內容相同，未建立新版本。' :
+          googleSession() ? '案例已儲存；個人練習題庫已自動同步。' : '本機案例草稿已儲存。');
         setEditor(undefined);
       })} />}
     <p>共 {shown.length} 筆案例 · 第 {currentPage + 1} 頁</p>
@@ -309,7 +327,7 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
     <datalist id="bank-medicines">{bank.medicines.map((item) => <option key={item.id} value={item.id}>{item.genericName}</option>)}</datalist>
     <datalist id="bank-indications">{dictionary.indications.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</datalist>
     <datalist id="bank-classes">{dictionary.drugClasses.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</datalist>
-    <label><input type="checkbox" name="personal" defaultChecked={question?.allowPersonalPractice} /> 標示可用於個人練習（不更新全站）</label>
+    <label><input type="checkbox" name="personal" defaultChecked={question?.allowPersonalPractice} /> 可加入學生個人練習題庫（儲存後自動同步；不等於發布教師評量）</label>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="actions"><button className="primary">儲存案例</button><button type="button" onClick={onCancel}>取消</button></div>
   </form>;
@@ -569,7 +587,7 @@ function ReleaseForm({ bank, history, catalog, persist, perform }: Actions & { c
 
 function CloudPublicationOverview() {
   return <section><h2>Google Sheets 發布</h2>
-    <p>案例、藥品與分類草稿已儲存在私人主資料庫；請到<a href="#release">評量管理與組卷</a>檢查並發布。每份評量會固定案例修訂、藥品、分類與教師藥局快照。</p>
+    <p>案例、藥品與分類草稿已儲存在私人主資料庫；勾選個人練習的啟用案例會在儲存後自動同步至學生練習題庫，不必先組卷。教師評量仍請到<a href="#release">評量管理與組卷</a>檢查並發布；每份評量會固定案例修訂、藥品、分類與教師藥局快照。</p>
     <p>發布會直接寫入公開發布資料庫並在讀回驗證後啟用代碼，不需要下載 ZIP、套用腳本或建立 GitHub PR。</p>
   </section>;
 }

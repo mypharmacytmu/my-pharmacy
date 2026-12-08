@@ -82,6 +82,24 @@ export function applyPublishedCaseStates(config: PersonalPracticeConfig, index: 
 }
 
 export async function loadPersonalPractice(game: Game, signal?: AbortSignal) {
+  const repository = await publicSheetsRepository(signal);
+  const cloud = await repository?.personalPractice(signal);
+  if (cloud) {
+    if (!cloud.caseCount) return {
+      plan: {
+        status: 'cannot_start' as const, reason: 'no_eligible_cases' as const,
+        practiceVersion: cloud.source.version, sourceVersion: cloud.source.version,
+        taxonomyVersion: cloud.source.taxonomy.taxonomyVersion,
+        planned: { otc: 4, prescription: 2 }, actual: { otc: 0, prescription: 0 },
+        shortfalls: [
+          { kind: 'otc' as const, missing: 4, reason: 'insufficient_eligible_cases' as const },
+          { kind: 'prescription' as const, missing: 2, reason: 'insufficient_eligible_cases' as const },
+        ], diagnostics: [],
+      },
+      taxonomy: structuredClone(cloud.source.taxonomy),
+    };
+    return { plan: planPersonalResource(game, cloud), taxonomy: structuredClone(cloud.source.taxonomy) };
+  }
   const [resource, library] = await Promise.all([
     read('simulation/personal.json', signal) as Promise<PersonalPracticeResource>,
     read('simulation/case-library/index.json', signal).then(validateLibraryIndex).catch((error) => {
@@ -96,12 +114,15 @@ export async function loadPersonalPractice(game: Game, signal?: AbortSignal) {
 export async function loadPatientDialogue(
   mode: 'personal' | 'teacher', version: string, signal: AbortSignal,
 ) {
-  if (mode === 'teacher') {
+  if (mode === 'teacher' || mode === 'personal') {
     try {
       const repository = await publicSheetsRepository(signal);
-      if (repository) return {
+      if (repository) return mode === 'teacher' ? {
         schemaVersion: 1 as const, personalSourceVersion: '', teacherVersion: version,
         cases: await repository.dialogue(version, signal), teacherBrands: {},
+      } : {
+        schemaVersion: 1 as const, personalSourceVersion: version, teacherVersion: '',
+        cases: await repository.personalPracticeDialogue(version, signal), teacherBrands: {},
       };
     } catch {
       if (signal.aborted) return undefined;

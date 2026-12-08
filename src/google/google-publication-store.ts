@@ -68,10 +68,15 @@ export class GooglePublicationStore implements PublicationStore {
   }
   async isPublishedImageReferenced(imageUrl: string) {
     this.repository.clearPageCache();
-    const tables = await this.repository.readAll();
+    const [tables, practice] = await Promise.all([
+      this.repository.readAll(),
+      this.publicClient.batchGet(['personal_practice_medicines!A:I']).then(({ valueRanges }) => valueRanges?.[0]?.values ?? []).catch(() => []),
+    ]);
     const indexedVersions = new Set((tables.get('publication_index') ?? []).map((row) => String(row.version_id ?? '')));
-    return ['assessment_medicines', 'teaching_medicines'].some((sheet) =>
+    const assessmentOrTeaching = ['assessment_medicines', 'teaching_medicines'].some((sheet) =>
       (tables.get(sheet) ?? []).some((row) => indexedVersions.has(String(row.version_id ?? '')) && row.image_url === imageUrl));
+    const practiceRows = practice.slice(1);
+    return assessmentOrTeaching || practiceRows.some((row) => row[8] === imageUrl);
   }
 }
 

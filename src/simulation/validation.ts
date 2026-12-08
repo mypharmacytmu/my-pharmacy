@@ -149,11 +149,16 @@ export function validateSimulationEdition(value: unknown, manifest?: string): Si
   for (const [i, item] of list(pharmacy.medicines, '$.pharmacy.medicines').entries()) {
     const path = `$.pharmacy.medicines[${i}]`;
     const medicine = object(item, path);
-    fields(medicine, ['id', 'genericName', 'strength', 'dosageFormId', 'indicationIds', 'drugClassId', 'pregnancyStatus'], path);
+    fields(medicine, ['id', 'genericName', 'strength', 'dosageFormId', 'indicationIds', 'drugClassId', 'pregnancyStatus', 'image'], path);
     unique(medicines, id(medicine.id, path + '.id'), path + '.id');
     string(medicine.genericName, path + '.genericName');
     string(medicine.strength, path + '.strength');
     enumeration(medicine.dosageFormId, forms.map(([form]) => form), path + '.dosageFormId');
+    if (medicine.image !== undefined) {
+      string(medicine.image, path + '.image');
+      if (/^(?:https?:\/\/)?(?:drive\.google\.com|www\.googleapis\.com\/drive|lh3\.googleusercontent\.com\/drive)/i.test(String(medicine.image)))
+        fail(path + '.image', 'private_image', 'Private Google Drive URLs cannot be included in student content');
+    }
     if (medicine.indicationIds !== undefined) references(medicine.indicationIds, indications, path + '.indicationIds');
     if (medicine.drugClassId !== undefined) reference(medicine.drugClassId, classes, path + '.drugClassId');
     if (medicine.pregnancyStatus !== undefined)

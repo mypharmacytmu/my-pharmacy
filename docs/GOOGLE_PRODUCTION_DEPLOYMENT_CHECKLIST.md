@@ -1,6 +1,6 @@
 # Google Sheets／Drive 正式部署與交接清單
 
-本清單只描述人工正式切換。執行任何正式資源建立、ACL 變更、資料 seed、`main` 合併或 Pages 部署前，都必須取得維護者明確批准並先完成隔離測試站驗收。
+本清單描述正式切換。本次使用者明確指定不建立隔離 Google 測試資源，直接使用正式公用試算表；仍須通過 GitHub PR 自動驗證。PR 合併與正式部署由使用者／維護者操作，不由本次程式修改代為執行。
 
 ## 部署模型與公開設定
 
@@ -48,7 +48,7 @@ workflow 將上列值對應到設定產生器實際要求的 `MY_PHARMACY_GOOGLE
 
 ## 正式部署前與部署後
 
-部署前：確認隔離測試 CI、Excel 工作簿、兩帳號／兩裝置同步、Picker、圖片 ACL、備份還原、匿名 reader 與 Workspace 公開分享政策；核對所有正式 ID 的擁有者與名稱，禁止使用任何 `TEST_*` 值。先在隔離測試私人 Sheet 驗證舊 `review_status`（含 DEMO／待審核）可讀但不影響直接發布，且新 generation 將該欄留空；不需也不得為本次改版手動刪除正式欄位。再建立 Drive 備份與資料數量／穩定 ID／代碼／雜湊清單，由管理者批准 migration 預覽。
+部署前：確認 PR 的自動程式驗證通過、production Environment Variables 指向正式資源，並確認公用試算表 reader 可匿名讀取。依本次指示不建立隔離 Google 測試資源。先備份正式公用表，再只新增需要的 schema 分頁，不覆寫既有案例、評量或歷史版本；私人 `review_status` 欄位位置保留，不需手動刪欄。
 
 部署後 smoke test：
 
@@ -59,6 +59,17 @@ workflow 將上列值對應到設定產生器實際要求的 `MY_PHARMACY_GOOGLE
 5. Cloud Console 觀察 Sheets／Drive 錯誤與配額；70 裝置只在事先批准的隔離負載測試執行。
 
 失敗回復：停止 environment approval／停用新代碼；不要刪不可變版本。Pages 程式故障時 revert 造成故障的 commit，讓正常 CI 重新部署前一版；設定錯誤時修正 production variable 後重新建置。資料故障以先前 Drive 備份還原到新測試副本、比對 ID／數量／SHA-256，再經批准切換 ID；不可直接覆寫正式已發布表。圖片發布失敗由程式只回收本次新建且無歷史引用的 permission，人工處理前先查 publication index 引用。
+
+### 本次功能直接部署（略過隔離 Google 測試）
+
+公用表已先備份，並在正式公用試算表新增 `personal_practice_index`、`personal_practice_cases`、`personal_practice_dialogues`、`personal_practice_medicines`、`personal_practice_taxonomy` 五個分頁；既有評量、教材與歷史列未修改。備份副本名稱為 `BACKUP My_Pharmacy_Public_Publication_Template before personal practice schema 2026-12-07`。
+
+1. 在 GitHub repository 的 `production` Environment 確認 `PROD_PUBLIC_SPREADSHEET_ID` 指向本次已更新的公用表：`19N0W8MWUMWaS5MJISqNPOqU4Btqyj-aktUSpvKzPa2k`。若不同，改成該 ID；私人 Sheet ID、圖片資料夾及備份資料夾不需因本次 schema 調整而更換。
+2. 推送功能分支並建立 PR，等待 `Verify and deploy to GitHub Pages` 的 `verify` job 成功。這是程式 CI，不需要建立第二份 Google Sheet 或跑隔離 Google 流程測試。
+3. 維護者審查並合併 PR 到 `main`。`main` push 會在 CI 通過後執行 `build-production`，讀取 `production` Environment Variables、產生正式設定並部署 Pages；PR 上的 deploy job 會跳過，不要手動對 PR branch 部署。
+4. 部署成功後，教師登入正式管理頁，在「案例題庫管理」按「重試同步個人練習題庫」一次，讓目前已存案例立即建立第一版學生題庫；之後每次私人案例儲存會自動同步。若管理頁明確顯示同步錯誤，修正欄位或 Google 權限後再按同一按鈕。
+5. 學生端個人練習不需要評量代碼；開始時隨機抽最多 4 題 OTC、2 題 RX，不重複，題庫不足則按可用題數出題。教師評量仍照舊「選案例組卷、檢查、發布評量」，此功能不發布單題、不變更代碼、版本、QR code 或歷史評量。
+6. 若已同步的題目含圖片，確認學生端格位以 `medicine_id` 顯示圖片；沒有已公開並驗證的圖片時使用通用外觀。學生端不會取得私人 Drive URL 或管理 Sheet。
 
 ## 仍需真實環境驗證
 
