@@ -3,8 +3,6 @@ import { validateDialogue } from '../operation/dialogue';
 import type { MedicineReference, PharmacySnapshot, SimulationCase, TeachingTaxonomy } from '../simulation/model';
 import { validateSimulationEdition } from '../simulation/validation';
 import { normalizeCode, safeManifest } from '../teaching';
-import { c05Positions } from '../c05';
-import { slots } from '../model';
 
 export type Term = { id: string; label: string; status: 'active' | 'deprecated' };
 export interface Dictionary {
@@ -53,8 +51,9 @@ export interface Bank {
   revisions: Revision[];
   medicines: MedicineReference[];
   brands: Record<string, string>;
+  /** @deprecated Legacy assessment drafts are ignored; publish directly from the workbench. */
   assessments: Assessment[];
-  slotDesigns?: SlotDesign[];
+  /** @deprecated Legacy data is ignored; slot designs are published directly. */
   inactiveKeys?: string[];
   caseBankPhase?: 2;
   caseStatus?: Record<string, 'active' | 'inactive'>;
@@ -231,27 +230,6 @@ export function validateBackup(value: unknown, dictionary: Dictionary, publicRev
     validateDraftCases(revisions, medicines, version);
   }
   const medicineIds = new Set(bank.medicines.map(({ id }) => id));
-  if (bank.slotDesigns !== undefined && !Array.isArray(bank.slotDesigns)) throw new Error('備份組卷格位格式不正確。');
-  const slotCodes = new Set<string>();
-  for (const design of bank.slotDesigns ?? []) {
-    let code = '';
-    try { code = normalizeCode(design?.code); } catch { throw new Error('備份組卷格位包含無效組卷編號。'); }
-    if (slotCodes.has(code) || !isoDate(design.updatedAt) || !Array.isArray(design.racks))
-      throw new Error('備份組卷格位版本或組卷編號重複。');
-    slotCodes.add(code);
-    const usedSlots = new Set<string>();
-    for (const rack of design.racks) {
-      if (!c05Positions.some(({ id }) => id === rack?.rackId) || !Array.isArray(rack.placements))
-        throw new Error(`備份組卷 ${code} 含無效藥架。`);
-      for (const placement of rack.placements) {
-        const key = `${rack.rackId}/${placement?.slotIndex}`;
-        if (!medicineIds.has(placement?.medicineId) || !Number.isInteger(placement.slotIndex) ||
-            placement.slotIndex < 0 || placement.slotIndex >= slots.length || typeof placement.selectable !== 'boolean' || usedSlots.has(key))
-          throw new Error(`備份組卷 ${code} 含無效或重複格位。`);
-        usedSlots.add(key);
-      }
-    }
-  }
   for (const [id, brand] of Object.entries(bank.brands)) {
     if (!medicineIds.has(id) || typeof brand !== 'string' || !brand.trim()) throw new Error('備份商品名資料不正確。');
   }

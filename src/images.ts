@@ -78,6 +78,7 @@ export function blobDataUrl(blob: Blob) {
 
 export async function decodeImage(src: string) {
   const img = new Image();
+  if (/^https?:\/\//i.test(src)) img.crossOrigin = 'anonymous';
   img.src = src;
   try {
     await img.decode();
