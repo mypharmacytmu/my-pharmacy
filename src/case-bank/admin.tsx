@@ -427,6 +427,9 @@ function SlotManagement({ bank, publishedAssessments, perform, onDesignChange }:
   const allCodes = [...new Set([...publishedSlotCodes, ...Object.keys(publishedAssessments)])].sort();
   useEffect(() => {
     if (!code) { changeDesign(undefined); return; }
+    // A just-entered new code already has an empty in-memory design from startNew().
+    // Do not start a public read that could finish after the teacher has edited it.
+    if (!publishedSlotCodes.includes(code) && !Object.hasOwn(publishedAssessments, code)) return;
     let detached = false;
     changeDesign(undefined);
     void (async () => {
@@ -446,7 +449,7 @@ function SlotManagement({ bank, publishedAssessments, perform, onDesignChange }:
       }
     })();
     return () => { detached = true; };
-  }, [code, publishedAssessments]);
+  }, [code, publishedAssessments, publishedSlotCodes]);
   function startNew() {
     const normalized = newCode.trim().toUpperCase();
     if (!/^[A-Z0-9]{6}$/.test(normalized)) throw new Error('組卷編號需為 6 位英數字，例如 DEMO32。');
