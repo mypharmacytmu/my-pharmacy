@@ -40,11 +40,12 @@ export function Operation({ initial, onExit, onRestart }: {
   const version = run.mode === 'personal' ? run.session.plan.sourceVersion : run.session.version.version;
   useEffect(() => {
     const request = new AbortController();
-    void loadPatientDialogue(run.mode, version, request.signal).then((loaded) => {
+    const source = run.mode === 'personal' && run.experience === 'assessment' ? 'personal-assessment' : run.mode;
+    void loadPatientDialogue(source, version, request.signal).then((loaded) => {
       if (!request.signal.aborted) setPresentation(loaded);
     });
     return () => request.abort();
-  }, [run.mode, version]);
+  }, [run.mode, run.mode === 'personal' ? run.experience : undefined, version]);
   const unfinished = run.session.attempts.length < operationCases(run).length;
   const question = operationQuestion(run);
   useEffect(() => {
@@ -201,7 +202,9 @@ function Question({ run, question, dialogue, dispatch }: {
   }
 
   return <div data-service-state={advancing.current ? 'next_or_finish' : locked ? 'submitted' : phase}>
-    <p className="eyebrow">{mode === 'personal' ? '個人藥局營業體驗' : '教師指定藥局評量'}</p>
+    <p className="eyebrow">{mode === 'personal'
+      ? run.experience === 'assessment' ? '固定考卷 · 我的藥局營業練習' : '隨機個人練習'
+      : '教師指定藥局評量'}</p>
     <h1 ref={startHeading} tabIndex={-1}>{locked ? '服務完成' : answering ? '病患服務' : '接待病患'}</h1>
     <p>第 {runIndex + 1}／{operationCases(run).length} 題 · {question.kind === 'otc' ? 'OTC' : 'RX'}</p>
     {mode === 'personal' && <><p>

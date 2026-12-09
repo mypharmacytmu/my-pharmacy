@@ -189,6 +189,7 @@ test('personal uses self-stocked items with both imported questions', async ({ p
   }
   await page.getByRole('button', { name: '返回藥局總覽' }).click();
   await page.getByRole('button', { name: '開始營業' }).click();
+  await page.getByRole('button', { name: /隨機個人練習/ }).click();
   await expect(page.locator('.operation').getByRole('note')).toHaveCount(0);
   await startService(page);
   await expect(page.getByText(edition.cases[0].prompt, { exact: true })).toBeVisible();
@@ -218,6 +219,7 @@ test('empty personal stock retains both natural unavailability cases', async ({ 
   const edition = await openDemo(page);
   await page.getByRole('button', { name: '進入我的藥局' }).click();
   await page.getByRole('button', { name: '開始營業' }).click();
+  await page.getByRole('button', { name: /隨機個人練習/ }).click();
   const remainingQuestions = [...edition.cases];
   for (let index = 0; index < edition.cases.length; index++) {
     await startService(page);
@@ -233,6 +235,51 @@ test('empty personal stock retains both natural unavailability cases', async ({ 
   }
   expect(remainingQuestions).toEqual([]);
   await expectResults(page);
+});
+
+test('my pharmacy offers a published assessment code and keeps the student racks and shortage handling', async ({ page }) => {
+  const edition = await openDemo(page);
+  await page.getByRole('button', { name: '進入我的藥局' }).click();
+  await page.getByRole('button', { name: '開始營業' }).click();
+  await expect(page.getByRole('button', { name: /隨機個人練習/ })).toBeVisible();
+  await page.getByRole('button', { name: /輸入考卷代碼/ }).click();
+  await page.getByLabel('考卷代碼').fill('demo31');
+  await page.getByRole('button', { name: '載入考卷' }).click();
+  await expect(page.getByText(/考卷已驗證.*發布順序/)).toBeVisible();
+  await page.getByRole('button', { name: '使用我的藥局開始' }).click();
+  await expect(page.getByText('固定考卷 · 我的藥局營業練習')).toBeVisible();
+  await startService(page);
+  await expect(page.getByText(edition.cases[0].prompt, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'OTC-02', exact: true }).click();
+  await expect(page.getByText('此藥架尚未上架藥品。')).toBeVisible();
+  await page.getByRole('button', { name: '抱歉，這個我們藥局沒有賣', exact: true }).click();
+  await submit(page);
+  await expect(page.getByText('已完成這位病患的服務！')).toBeVisible();
+});
+
+test('personal assessment code errors stay in code mode and never fall back to random practice', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('button', { name: '進入我的藥局' }).click();
+  await page.getByRole('button', { name: '開始營業' }).click();
+  await page.getByRole('button', { name: /輸入考卷代碼/ }).click();
+  const code = page.getByLabel('考卷代碼');
+  await code.fill('BAD');
+  await page.getByRole('button', { name: '載入考卷' }).click();
+  await expect(page.getByRole('alert')).toHaveText('請輸入六位英數混合的教師代碼。');
+  await code.fill('ZZZ999');
+  await page.getByRole('button', { name: '載入考卷' }).click();
+  await expect(page.getByRole('alert')).toHaveText('找不到這組教師代碼。');
+
+  await page.route('**/simulation/index.json', async (route) => {
+    const response = await route.fetch();
+    const index = await response.json();
+    await route.fulfill({ json: { ...index, codes: { ...index.codes, DEMO31: { ...index.codes.DEMO31, active: false } } } });
+  });
+  await code.fill('DEMO31');
+  await page.getByRole('button', { name: '載入考卷' }).click();
+  await expect(page.getByRole('alert')).toHaveText('這組教師代碼已停用。');
+  await expect(code).toBeVisible();
+  await expect(page.locator('.operation')).toHaveCount(0);
 });
 
 test.describe('tablet touch and keyboard confirmation', () => {
@@ -370,6 +417,7 @@ test('reduced motion and repeat dialogue preserve the service clock across submi
   await openDemo(page);
   await page.getByRole('button', { name: '進入我的藥局' }).click();
   await page.getByRole('button', { name: '開始營業' }).click();
+  await page.getByRole('button', { name: /隨機個人練習/ }).click();
   const state = page.locator('[data-service-state]');
   const time = page.locator('output[aria-label="作答秒數"]');
   const marker = page.getByRole('button', { name: '開啟病患對話' });

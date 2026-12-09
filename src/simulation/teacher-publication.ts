@@ -148,6 +148,28 @@ export function teacherScheduleCounts(publication: ValidatedTeacherPublication):
     : countsFor(schedule.caseIds, new Map(publication.edition.cases.map((question) => [question.id, question])));
 }
 
+function shuffled<T>(values: readonly T[], random: () => number): T[] {
+  const result = [...values];
+  for (let index = result.length - 1; index > 0; index--) {
+    const picked = Math.floor(random() * (index + 1));
+    [result[index], result[picked]] = [result[picked], result[index]];
+  }
+  return result;
+}
+
+/** Resolve one run from the immutable published schedule without changing its candidate pool. */
+export function selectTeacherSessionCaseIds(
+  publication: ValidatedTeacherPublication,
+  random: () => number = Math.random,
+): readonly string[] {
+  const { schedule } = publication;
+  if (schedule.kind === 'fixed') return [...schedule.caseIds];
+  const cases = new Map(publication.edition.cases.map((question) => [question.id, question]));
+  const selected = (['otc', 'prescription'] as const).flatMap((kind) =>
+    shuffled(schedule.caseIds.filter((id) => cases.get(id)?.kind === kind), random).slice(0, schedule.counts[kind]));
+  return shuffled(selected, random);
+}
+
 /** Verify a caller-resolved case sequence. No schedule is selected or drawn here. */
 export function resolveTeacherSessionCases(
   publication: ValidatedTeacherPublication,

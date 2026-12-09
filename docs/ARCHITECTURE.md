@@ -5,6 +5,7 @@
 - `src/teaching.ts` 定義 schema 與靜態讀取。`scripts/check-teaching.ts` 驗證索引、版本、圖片解碼、相對路徑與 Git 歷史。可讀取的 JSON Schema 在 `docs/schema/`。
 - 成果使用同一個 Pharmacy 檢視元件，由 IIFE 與 CSS 內嵌在 HTML 中。資料從單一 application/json script 讀取，序列化會轉義 HTML 特殊字元。匯出會刪去未上架藥品以及架上不需展示的欄位。
 - Vite 使用實體雙入口 `index.html` 與 `admin/index.html`。封面、教材、手冊及成果模板均走 Vite BASE_URL。
+- 學生營業入口有「隨機個人練習」與「固定考卷」兩種來源。固定考卷共用教師發布代碼 reader、不可變版本驗證與 schedule resolver，只把案例、分類及藥品身分參照交給個人練習 planner；planner 重新從目前記憶體中的學生藥局建立 snapshot，因此不會複製教師評量的藥架或格位。兩種個人模式共用相同的缺貨處理、OTC／RX 評分與短暫 session，且不新增 Google Sheets 欄位。
 
 | 參數 | 採用值 |
 |---|---|
