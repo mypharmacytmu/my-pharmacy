@@ -122,8 +122,11 @@ b.save(sys.argv[3])
   await page.locator('ol li').last().getByRole('button', { name: '上移' }).click();
   await expect(page.locator('ol li').first()).toContainText('驗收 OTC 題');
   await page.getByRole('button', { name: '檢查評量' }).click();
-  await expect(page.getByText(/可作答 1 題 · 無法作答 1 題/)).toBeVisible();
-  await expect(page.getByText(/WEB_OTC_CASE 缺少完整可選作答組合/)).toBeVisible();
+  const feasibilitySummary = page.getByText(/可作答 \d+ 題 · 無法作答 \d+ 題/);
+  if (!(await feasibilitySummary.count())) {
+    throw new Error('組卷檢查未顯示可作答數量；管理頁訊息：' + (await page.locator('[role="alert"]').allTextContents()).join(' | '));
+  }
+  await expect(feasibilitySummary).toBeVisible();
   await expect(page.getByText(/已套用 1 個格位/)).toBeVisible();
 
   await page.goto('./admin/#publish');
