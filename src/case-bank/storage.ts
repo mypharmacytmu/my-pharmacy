@@ -17,7 +17,14 @@ export async function readBank(): Promise<Bank> {
   try {
     return await new Promise((resolve, reject) => {
       const request = db.transaction('drafts').objectStore('drafts').get('bank');
-      request.onsuccess = () => resolve(request.result ?? blankBank);
+      request.onsuccess = () => {
+        const stored = request.result as Bank | undefined;
+        // Older browser backups may contain assessment composition drafts.
+        // They are not loaded into the new publish-only assessment workflow.
+        if (!stored) { resolve(blankBank); return; }
+        const { slotDesigns: _legacySlotDesigns, ...current } = stored as Bank & { slotDesigns?: unknown };
+        resolve({ ...current, assessments: [] });
+      };
       request.onerror = () => reject(request.error);
     });
   } finally { db.close(); }

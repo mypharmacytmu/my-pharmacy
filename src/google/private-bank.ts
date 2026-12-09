@@ -1,5 +1,5 @@
-import { blankBank, type Assessment, type Bank, type Revision } from '../case-bank/model';
-import type { MedicineReference, PharmacySnapshot, SimulationCase } from '../simulation/model';
+import { blankBank, type Bank, type Revision } from '../case-bank/model';
+import type { MedicineReference, SimulationCase } from '../simulation/model';
 import { googleSession } from './session';
 import { recordsByRange, SheetsClient, type SheetValues } from './sheets';
 
@@ -8,7 +8,7 @@ export class PrivateBankSavedPracticeSyncError extends Error {
 }
 
 const ranges = ['meta!A:D', 'medicine_catalog!A:K', 'medicine_brands!A:F', 'case_revisions!A:P', 'case_dialogues!A:E',
-  'taxonomy_versions!A:F', 'taxonomy_terms!A:F', 'assessments!A:G', 'assessment_versions!A:J', 'assessment_cases!A:F', 'pharmacy_slots!A:G'] as const;
+  'taxonomy_versions!A:F', 'taxonomy_terms!A:F'] as const;
 type Row = Record<string, string | number | boolean>;
 const s = (row: Row, key: string) => String(row[key] ?? '');
 const b = (row: Row, key: string) => row[key] === true || String(row[key]).toLowerCase() === 'true';
@@ -55,30 +55,10 @@ export async function readCloudBank(): Promise<Bank> {
       taxonomyVersion: s(row, 'taxonomy_version'), status: s(row, 'lifecycle_status') as Revision['status'],
       stage: s(row, 'stage') as Revision['stage'], createdAt: s(row, 'created_at'), updatedAt: s(row, 'updated_at') };
   });
-  const slots = rows('pharmacy_slots');
-  const versions = rows('assessment_versions');
-  const cases = rows('assessment_cases');
-  const assessments: Assessment[] = rows('assessments').map((row) => {
-    const version = versions.find((item) => s(item, 'assessment_id') === s(row, 'assessment_id') && s(item, 'version_id') === s(row, 'current_version_id'));
-    const related = cases.filter((item) => s(item, 'assessment_id') === s(row, 'assessment_id') && s(item, 'version_id') === s(row, 'current_version_id'))
-      .sort((a, z) => Number(a.position) - Number(z.position));
-    const rackMap = new Map<string, PharmacySnapshot['racks'][number]['placements'][number][]>();
-    for (const item of slots.filter((item) => s(item, 'assessment_id') === s(row, 'assessment_id') && s(item, 'version_id') === s(row, 'current_version_id'))) {
-      const rackId = s(item, 'rack_id');
-      rackMap.set(rackId, [...(rackMap.get(rackId) ?? []), { slotIndex: Number(item.slot_index), medicineId: s(item, 'medicine_id'), selectable: b(item, 'selectable') }]);
-    }
-    const scheduleData = version ? j<{ caseIds?: string[]; counts?: { otc: number; prescription: number } }>(version, 'schedule_json', {}) : {};
-    return { name: s(row, 'name'), code: s(row, 'draft_code'), version: s(row, 'current_version_id'),
-      selected: related.map((item) => `${s(item, 'case_id')}/${s(item, 'revision_id')}`),
-      selectedCaseIds: related.map((item) => s(item, 'case_id')), racks: [...rackMap].map(([rackId, placements]) => ({ rackId, placements })),
-      active: s(row, 'status') !== 'inactive', schedule: version?.schedule_kind === 'pool' && scheduleData.counts ? { kind: 'pool', counts: scheduleData.counts } : { kind: 'fixed' },
-      verifiedSignature: version ? s(version, 'verified_signature') || undefined : undefined,
-      exportedSignature: version ? s(version, 'exported_signature') || undefined : undefined };
-  });
   const optionsRow = [...(tables.get('meta') ?? [])].reverse().find((row) => s(row, 'key') === 'bank_options');
   const options = optionsRow ? j<Partial<Bank>>(optionsRow, 'value', {}) : {};
-  return { schemaVersion: 1, updatedAt, revisions, medicines, brands, assessments, slotDesigns: options.slotDesigns,
-    dictionaryDraft,
+  // Legacy private assessment drafts are intentionally ignored. Only a successful publication activates a student code.
+  return { schemaVersion: 1, updatedAt, revisions, medicines, brands, assessments: [], dictionaryDraft,
     inactiveKeys: options.inactiveKeys, caseBankPhase: options.caseBankPhase, caseStatus: options.caseStatus,
     exportedCases: options.exportedCases, exportedCaseStates: options.exportedCaseStates };
 }
@@ -110,16 +90,10 @@ export async function saveCloudBank(next: Bank, expectedUpdatedAt: string) {
       ...next.dictionaryDraft.dictionary.drugClasses.map((term) => [generation, next.dictionaryDraft!.dictionary.version, 'drugClasses', term.id, term.label, term.status]),
     ])]);
   }
-  const assessments = next.assessments.map((item) => ({ id: item.code || item.version, item }));
-  tables.push(['assessments', values(['generation_id', 'assessment_id', 'name', 'draft_code', 'current_version_id', 'status', 'updated_at'], assessments.map(({ id, item }) => [generation, id, item.name, item.code, item.version, item.active ? 'active' : 'inactive', next.updatedAt]))]);
-  tables.push(['assessment_versions', values(['generation_id', 'assessment_id', 'version_id', 'schedule_kind', 'schedule_json', 'taxonomy_version', 'verified_signature', 'exported_signature', 'created_at', 'status'], assessments.map(({ id, item }) => [generation, id, item.version, item.schedule?.kind ?? 'fixed', JSON.stringify({ caseIds: item.selectedCaseIds ?? item.selected.map((key) => key.split('/')[0]), ...(item.schedule?.kind === 'pool' && { counts: item.schedule.counts }) }), '', item.verifiedSignature ?? '', item.exportedSignature ?? '', next.updatedAt, 'draft']))]);
-  tables.push(['pharmacies', values(['generation_id', 'pharmacy_id', 'version_id', 'name', 'layout_version', 'status', 'created_at', 'row_version'], assessments.map(({ id, item }) => [generation, id, item.version, item.name, 'c05', 'draft', next.updatedAt, 1]))]);
-  tables.push(['assessment_cases', values(['generation_id', 'assessment_id', 'version_id', 'position', 'case_id', 'revision_id'], assessments.flatMap(({ id, item }) => item.selected.map((key, position) => [generation, id, item.version, position, key.split('/')[0], key.slice(key.indexOf('/') + 1)])))]);
-  tables.push(['pharmacy_slots', values(['generation_id', 'assessment_id', 'version_id', 'rack_id', 'slot_index', 'medicine_id', 'selectable'], assessments.flatMap(({ id, item }) => item.racks.flatMap((rack) => rack.placements.map((slot) => [generation, id, item.version, rack.rackId, slot.slotIndex, slot.medicineId, slot.selectable]))))]);
   // Each append is a staging write. No reader observes it until the final meta row activates the generation.
   for (const [sheet, rows] of tables) if (rows.length > 1) await client.append(`${sheet}!A:Z`, rows.slice(1));
   const options = { inactiveKeys: next.inactiveKeys, caseBankPhase: next.caseBankPhase, caseStatus: next.caseStatus,
-    exportedCases: next.exportedCases, exportedCaseStates: next.exportedCaseStates, slotDesigns: next.slotDesigns ?? [] };
+    exportedCases: next.exportedCases, exportedCaseStates: next.exportedCaseStates };
   await client.append('meta!A:D', [['bank_options', JSON.stringify(options), next.updatedAt, session.email],
     ['bank_generation', generation, next.updatedAt, session.email]]);
   try {

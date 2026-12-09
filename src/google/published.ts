@@ -106,6 +106,17 @@ export class PublicSheetsRepository {
     return design;
   }
 
+  async publishedSlotDesignCodes(signal?: AbortSignal) {
+    const rows = (await this.readAll(signal)).get('publication_index') ?? [];
+    const latest = new Map<string, boolean>();
+    for (const row of rows) {
+      if (text(row, 'content_type') !== 'slot_design') continue;
+      const code = normalizeCode(text(row, 'code'));
+      latest.set(code, bool(row, 'active'));
+    }
+    return [...latest].filter(([, active]) => active).map(([code]) => code).sort();
+  }
+
   async loadTeachingPack(rawCode: string, signal?: AbortSignal): Promise<TeachingPack> {
     const code = normalizeCode(rawCode);
     const tables = await this.readAll(signal);

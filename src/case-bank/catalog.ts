@@ -1,10 +1,22 @@
 import { validateTeacherPublication } from '../simulation/teacher-publication';
 import { validateSimulationIndex } from '../simulation/validation';
 import { loadIndex } from '../teaching';
+import type { PatientDialogue } from '../operation/dialogue';
 import { revisionKey, validateDictionary, type Revision } from './model';
 import { publicSheetsRepository } from '../google/published';
 
 const base = import.meta.env.BASE_URL;
+
+export function publishedDialogueForCase(
+  rows: readonly Record<string, unknown>[], version: string, caseId: string,
+): PatientDialogue | undefined {
+  const row = rows.find((item) => String(item.version_id ?? '') === version && String(item.case_id ?? '') === caseId);
+  if (!row) return undefined;
+  const name = String(row.patient_name ?? '');
+  const speech = String(row.speech ?? '');
+  return name.trim() && speech.trim() ? { name, speech } : undefined;
+}
+
 export async function readPublic(path: string, optional = false): Promise<unknown> {
   const response = await fetch(base + path, { cache: 'no-store' });
   const fallback = response.headers.get('content-type')?.includes('text/html');
@@ -46,9 +58,11 @@ export async function loadPublishedHistory(catalog: Awaited<ReturnType<typeof lo
     if (sheets && tables) {
       const publication = await sheets.assessment(version);
       const caseRows = (tables.get('assessment_cases') ?? []).filter((row) => row.version_id === version);
+      const dialogueRows = tables.get('assessment_dialogues') ?? [];
       const indexRow = [...(tables.get('publication_index') ?? [])].reverse().find((row) => row.content_type === 'assessment' && row.code === code);
       const revisions: Revision[] = publication.edition.cases.map((question) => ({
         caseId: question.id, question,
+        dialogue: publishedDialogueForCase(dialogueRows, version, question.id),
         revisionId: String(caseRows.find((row) => row.case_id === question.id)?.revision_id || 'published-' + version),
         review: '已核准', stage: 'published', status: 'active', taxonomyVersion: publication.edition.taxonomy.taxonomyVersion,
         createdAt: String(indexRow?.published_at || '1970-01-01T00:00:00.000Z'), updatedAt: String(indexRow?.published_at || '1970-01-01T00:00:00.000Z'),
