@@ -77,7 +77,8 @@ export async function readCloudBank(): Promise<Bank> {
   });
   const optionsRow = [...(tables.get('meta') ?? [])].reverse().find((row) => s(row, 'key') === 'bank_options');
   const options = optionsRow ? j<Partial<Bank>>(optionsRow, 'value', {}) : {};
-  return { schemaVersion: 1, updatedAt, revisions, medicines, brands, assessments, dictionaryDraft,
+  return { schemaVersion: 1, updatedAt, revisions, medicines, brands, assessments, slotDesigns: options.slotDesigns,
+    dictionaryDraft,
     inactiveKeys: options.inactiveKeys, caseBankPhase: options.caseBankPhase, caseStatus: options.caseStatus,
     exportedCases: options.exportedCases, exportedCaseStates: options.exportedCaseStates };
 }
@@ -118,7 +119,7 @@ export async function saveCloudBank(next: Bank, expectedUpdatedAt: string) {
   // Each append is a staging write. No reader observes it until the final meta row activates the generation.
   for (const [sheet, rows] of tables) if (rows.length > 1) await client.append(`${sheet}!A:Z`, rows.slice(1));
   const options = { inactiveKeys: next.inactiveKeys, caseBankPhase: next.caseBankPhase, caseStatus: next.caseStatus,
-    exportedCases: next.exportedCases, exportedCaseStates: next.exportedCaseStates };
+    exportedCases: next.exportedCases, exportedCaseStates: next.exportedCaseStates, slotDesigns: next.slotDesigns ?? [] };
   await client.append('meta!A:D', [['bank_options', JSON.stringify(options), next.updatedAt, session.email],
     ['bank_generation', generation, next.updatedAt, session.email]]);
   try {

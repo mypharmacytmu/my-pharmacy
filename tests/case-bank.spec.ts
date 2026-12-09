@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { unzipSync, strFromU8 } from 'fflate';
 import { expect, test } from '@playwright/test';
 import { mergeLibraryIndex } from '../src/case-bank/library';
-import { placementWorkbook } from '../src/case-bank/placements';
+import { slotDesignWorkbook } from '../src/case-bank/placements';
 
 test('imports and updates cases, validates web assessments, and publishes an independent case library', async ({ page, browser }, info) => {
   page.setDefaultTimeout(7000);
@@ -71,20 +71,18 @@ b.save(sys.argv[3])
   await expect(page.getByText(/無法作答 1 題/)).toBeVisible();
   await page.getByRole('button', { name: '儲存評量草稿' }).click();
   await nav.getByRole('link', { name: '組卷格位' }).click();
-  const bytes = placementWorkbook({ name: 'Rx', code: 'RX2501', version: 'phase2', selected: [], active: true, racks: [{
+  const bytes = slotDesignWorkbook({ code: 'RX2501', updatedAt: '', racks: [{
     rackId: 'RX-01', placements: [{ slotIndex: 0, medicineId: 'A10BA02', selectable: true },
       { slotIndex: 1, medicineId: 'COMB_01', selectable: true }],
   }] });
-  await page.getByLabel('格位 Excel', { exact: true }).setInputFiles({ name: 'placement.xlsx',
+  await page.getByLabel('新增組卷編號').fill('RX2501');
+  await page.getByRole('button', { name: '建立／編輯此編號' }).click();
+  await page.getByLabel(/從 Excel 整組匯入/).setInputFiles({ name: 'slot-design.xlsx',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(bytes) });
-  await page.getByRole('button', { name: '預覽格位配置' }).click();
-  await expect(page.getByText(/格位差異 · 新增 2/)).toBeVisible();
-  await page.getByRole('button', { name: '確認套用格位' }).click();
-  await expect(page.getByText(/格位草稿已更新/)).toBeVisible();
-  await page.getByLabel('格位匯入方式').selectOption('append');
-  await page.getByRole('button', { name: '預覽格位配置' }).click();
-  await expect(page.getByRole('button', { name: '確認套用格位' })).toBeDisabled();
-  await page.getByRole('button', { name: '取消格位匯入' }).click();
+  await page.getByRole('button', { name: '預覽 Excel 格位' }).click();
+  await expect(page.getByText(/將載入 2 個格位/)).toBeVisible();
+  await page.getByRole('button', { name: '套用並儲存整組格位' }).click();
+  await expect(page.getByText(/RX2501 的 Excel 格位已套用並儲存/)).toBeVisible();
   await nav.getByRole('link', { name: '教師評量' }).click();
   await page.getByRole('button', { name: /RX2501/ }).click();
   await page.getByRole('button', { name: '檢查評量' }).click();
@@ -114,10 +112,11 @@ b.save(sys.argv[3])
   await expect(page.locator('ol li').first()).toContainText('驗收 OTC 題');
   await page.getByRole('button', { name: '儲存評量草稿' }).click();
   await nav.getByRole('link', { name: '組卷格位' }).click();
-  await page.getByLabel('組卷編號').selectOption({ index: 1 });
+  await page.getByLabel('新增組卷編號').fill('OT2501');
+  await page.getByRole('button', { name: '建立／編輯此編號' }).click();
   await page.getByRole('combobox', { name: '藥品', exact: true }).selectOption('COMB_01');
-  await page.getByRole('button', { name: '加入並儲存格位' }).click();
-  await expect(page.getByText(/格位草稿已更新/)).toBeVisible();
+  await page.getByRole('button', { name: '新增格位並儲存' }).click();
+  await expect(page.getByText(/OT2501 的格位草稿已儲存/)).toBeVisible();
   await nav.getByRole('link', { name: '教師評量' }).click();
   await page.getByRole('button', { name: /OT2501/ }).click();
   await page.getByRole('button', { name: '檢查評量' }).click();

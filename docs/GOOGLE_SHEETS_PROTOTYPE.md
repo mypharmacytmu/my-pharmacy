@@ -21,7 +21,7 @@
 
 私人工作表包括：`meta`、`medicine_catalog`、`medicine_brands`、`taxonomy_versions`、`taxonomy_terms`、`cases`、`case_revisions`、`case_dialogues`、`pharmacies`、`pharmacy_slots`、`medicine_images`、`teaching_medicines`、`teaching_topics`、`teaching_topic_medicines`、`assessments`、`assessment_versions`、`assessment_cases`、`import_audit`、`publication_audit`、`backup_index`。
 
-公開工作表包括：`publication_index`、`taxonomy_versions`、`taxonomy_terms`、`assessment_versions`、`assessment_cases`、`assessment_dialogues`、`assessment_medicines`、`assessment_slots`、`assessment_taxonomy`、`teaching_versions`、`teaching_medicines`、`personal_practice_index`、`personal_practice_cases`、`personal_practice_dialogues`、`personal_practice_medicines`、`personal_practice_taxonomy`。
+公開工作表包括：`publication_index`、`taxonomy_versions`、`taxonomy_terms`、`slot_design_versions`、`assessment_versions`、`assessment_cases`、`assessment_dialogues`、`assessment_medicines`、`assessment_slots`、`assessment_taxonomy`、`teaching_versions`、`teaching_medicines`、`personal_practice_index`、`personal_practice_cases`、`personal_practice_dialogues`、`personal_practice_medicines`、`personal_practice_taxonomy`。
 
 既有公開試算表升級時只新增下列兩個分頁及第一列表頭，不刪除或移動任何舊欄位：
 
@@ -37,6 +37,9 @@
 - 不手動排序或刪除 generation 資料；每次保存先寫 staging generation，最後追加 `meta` 啟用列。中斷的 staging 列不會成為目前草稿。
 - `publication_index` 是 append-only 狀態歷史；同代碼最後一列是目前啟用狀態，代碼永不重新指派到另一版本。
 - 字典直接發布使用固定索引 `content_type=taxonomy`、`code=CURRENT`。每次新增都寫入完整 `taxonomy_versions`／`taxonomy_terms` 新版本並讀回核對，最後才追加 CURRENT 指標；既有評量仍使用自己的 `assessment_taxonomy` 快照。
+- 組卷格位直接發布使用 `slot_design_versions` 保存不可變格位版本，並以 `publication_index` 的 `content_type=slot_design`、組卷編號作為目前版本指標。再次發布同編號會更新目前指標；舊格位版本與舊評量快照保留。學生以已發布評量代碼新開場次時套用該編號目前格位。
+
+`slot_design_versions` 表頭依序為：`version_id, code, published_at, sha256, medicines_json, racks_json`。既有公開試算表須在首次使用「組卷格位 → 直接發布」前，先備份後新增這個分頁及表頭；不可自行新增 `slot_design` 索引列。發布功能會先寫入完整版本、讀回驗證，再切換索引。
 
 ## 3. Google Cloud 與 OAuth
 

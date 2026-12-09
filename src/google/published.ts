@@ -77,6 +77,35 @@ export class PublicSheetsRepository {
     return this.dictionaryPending;
   }
 
+  async readSlotDesignVersion(versionId: string, signal?: AbortSignal) {
+    let tables: ReadonlyMap<string, RecordRow[]>;
+    try { tables = recordsByRange(await this.client.batchGet(['slot_design_versions!A:F'], signal)); }
+    catch (error) {
+      throw new Error('公開試算表尚未建立 slot_design_versions 分頁；請先新增該分頁及文件指定的表頭，再發布格位。', { cause: error });
+    }
+    const rows = tables.get('slot_design_versions') ?? [];
+    const row = rows.find((item) => text(item, 'version_id') === versionId);
+    if (!row) return undefined;
+    const code = text(row, 'code');
+    const medicines = json<MedicineReference[]>(row, 'medicines_json');
+    const racks = json<PharmacySnapshot['racks']>(row, 'racks_json');
+    const sha = await sha256({ code, medicines, racks });
+    if (sha !== text(row, 'sha256')) throw new Error('已發布格位版本的內容雜湊不符。');
+    return { code, versionId, sha256: sha, publishedAt: text(row, 'published_at'), medicines, racks };
+  }
+
+  async currentSlotDesign(rawCode: string, signal?: AbortSignal) {
+    const code = normalizeCode(rawCode);
+    const rows = (await this.readAll(signal)).get('publication_index') ?? [];
+    const entry = [...rows].reverse().find((row) => text(row, 'content_type') === 'slot_design' && text(row, 'code') === code);
+    if (!entry) return undefined;
+    if (!bool(entry, 'active')) return undefined;
+    const design = await this.readSlotDesignVersion(text(entry, 'version_id'), signal);
+    if (!design || design.code !== code || design.sha256 !== text(entry, 'sha256'))
+      throw new Error('目前組卷格位版本資料不完整。');
+    return design;
+  }
+
   async loadTeachingPack(rawCode: string, signal?: AbortSignal): Promise<TeachingPack> {
     const code = normalizeCode(rawCode);
     const tables = await this.readAll(signal);
@@ -234,10 +263,17 @@ export function sheetsTeacherReader(repository: PublicSheetsRepository, legacyIn
   return {
     readV1Index: legacyIndex,
     readV2Index: () => repository.simulationIndex(signal),
-    readManifest: (path) => {
+    readManifest: async (path, code) => {
       const version = path.match(/^versions\/([a-z0-9-]{1,80})\.json$/)?.[1];
       if (!version) throw new Error('評量版本路徑無效。');
-      return repository.assessment(version, signal);
+      const assessment = await repository.assessment(version, signal);
+      if (!code) return assessment;
+      const design = await repository.currentSlotDesign(code, signal);
+      if (!design) return assessment;
+      const medicines = new Map(assessment.edition.pharmacy.medicines.map((item) => [item.id, item]));
+      for (const item of design.medicines) medicines.set(item.id, { ...medicines.get(item.id), ...item });
+      return { ...assessment, edition: { ...assessment.edition,
+        pharmacy: { ...assessment.edition.pharmacy, medicines: [...medicines.values()], racks: design.racks } } };
     },
   };
 }

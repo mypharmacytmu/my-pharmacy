@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { PublicSheetsRepository } from '../src/google/published';
+import { PublicSheetsRepository, sheetsTeacherReader } from '../src/google/published';
 import type { GoogleCloudConfig } from '../src/google/config';
 
 const config: GoogleCloudConfig = { schemaVersion: 1, environment: 'production', oauthClientId: 'fixture.apps.googleusercontent.com', apiKey: 'abcdefghijk',
@@ -82,4 +82,39 @@ test('current public dictionary is read from the indexed immutable version', asy
   await expect(repository.publishedDictionary()).resolves.toMatchObject({ version: 'taxonomy-v2',
     indications: [{ id: 'NAUSEA', label: '噁心', status: 'active' }] });
   expect(batchGet).toHaveBeenCalledTimes(2);
+});
+
+test('latest slot design for a code overlays newly loaded student sessions without changing assessment snapshots', async () => {
+  const medicine = { id: 'MED2', genericName: 'New drug', strength: '10 mg', dosageFormId: 'tablet', drugClassId: 'CLASS' };
+  const racks = [{ rackId: 'RX-01', placements: [{ slotIndex: 3, medicineId: 'MED2', selectable: true }] }];
+  const code = 'CLASS1';
+  const slotVersion = 'slots-class1-fixture';
+  const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256',
+    new TextEncoder().encode(JSON.stringify({ code, medicines: [medicine], racks }))))]
+    .map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const batchGet = vi.fn(async (ranges: readonly string[]) => ranges[0] === 'slot_design_versions!A:F'
+    ? { valueRanges: [range('slot_design_versions', ['version_id', 'code', 'published_at', 'sha256', 'medicines_json', 'racks_json'],
+      [[slotVersion, code, '2026-12-09T00:00:00.000Z', sha, JSON.stringify([medicine]), JSON.stringify(racks)]])] }
+    : { valueRanges: [
+      range('publication_index', ['content_type', 'code', 'active', 'version_id', 'published_at', 'sha256'], [
+        ['assessment', code, true, 'v1', '2026-12-03', 'assessment-hash'],
+        ['slot_design', code, true, slotVersion, '2026-12-09T00:00:00.000Z', sha],
+      ]),
+      range('assessment_versions', ['version_id', 'name', 'rules_version', 'schedule_kind', 'schedule_json', 'taxonomy_version', 'pharmacy_version_id', 'published_at', 'sha256'],
+        [['v1', 'Class', 'phase2a-2', 'fixed', '{}', 'tax-v1', 'p1', '2026-12-03', 'hash']]),
+      range('assessment_cases', ['version_id', 'position', 'case_id', 'revision_id', 'case_kind', 'title', 'prompt', 'explanation', 'target_seconds', 'allow_personal_practice', 'answer_json'], []),
+      range('assessment_dialogues', ['version_id', 'case_id', 'patient_name', 'speech'], []),
+      range('assessment_medicines', ['version_id', 'medicine_id', 'generic_name', 'strength', 'dosage_form_id', 'drug_class_id', 'indication_ids_json', 'pregnancy_status', 'brand_name', 'image_url'], []),
+      range('assessment_slots', ['version_id', 'rack_id', 'slot_index', 'medicine_id', 'selectable'], [['v1', 'OTC-01', 0, 'OLD', true]]),
+      range('assessment_taxonomy', ['version_id', 'kind', 'term_id', 'label'], []),
+      range('teaching_versions', ['version_id', 'title', 'published_at', 'sha256'], []),
+      range('teaching_medicines', ['version_id', 'position'], []),
+    ] });
+  const repository = new PublicSheetsRepository(config, { batchGet } as never);
+  const reader = sheetsTeacherReader(repository, async () => ({}));
+  const current = await reader.readManifest('versions/v1.json', code) as { edition: { pharmacy: { medicines: { id: string }[]; racks: typeof racks } } };
+  expect(current.edition.pharmacy.racks).toEqual(racks);
+  expect(current.edition.pharmacy.medicines.map(({ id }) => id)).toEqual(['MED2']);
+  const historical = await repository.assessment('v1');
+  expect(historical.edition.pharmacy.racks).toEqual([{ rackId: 'OTC-01', placements: [{ slotIndex: 0, medicineId: 'OLD', selectable: true }] }]);
 });

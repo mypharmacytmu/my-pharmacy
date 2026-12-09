@@ -171,7 +171,7 @@ test('T36 review must approve each case and pin the edition taxonomy', () => {
 test('T34 normalizes code, loads only the validated manifest and keeps version metadata', async () => {
   const store = reader();
   const loaded = await loadTeacherVersion('teach1', store);
-  expect(store.readManifest).toHaveBeenCalledExactlyOnceWith(manifest);
+  expect(store.readManifest).toHaveBeenCalledExactlyOnceWith(manifest, 'TEACH1');
   expect(loaded).toMatchObject({
     status: 'loaded', code: 'TEACH1', manifest,
     publication: { edition: { version: 'teacher-fixture', pharmacy: { source: 'teacher', layoutVersion: 'c05' } } },

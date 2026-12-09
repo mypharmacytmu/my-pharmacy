@@ -32,10 +32,10 @@ export function browserTeacherReader(signal?: AbortSignal): TeacherVersionReader
     readV1Index: legacy,
     readV2Index: async () => (await publicSheetsRepository(signal))?.simulationIndex(signal) ?? read('simulation/index.json', signal),
     // The common loader verifies the path and edition version before exposing content.
-    readManifest: async (path) => {
+    readManifest: async (path, code) => {
       const repository = await publicSheetsRepository(signal);
       if (!repository) return read('simulation/' + path, signal);
-      return sheetsTeacherReader(repository, legacy, signal).readManifest(path);
+      return sheetsTeacherReader(repository, legacy, signal).readManifest(path, code);
     },
   };
 }
