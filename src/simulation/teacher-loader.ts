@@ -5,7 +5,7 @@ import { SimulationValidationError, validateSimulationIndex } from './validation
 export interface TeacherVersionReader {
   readV1Index(): Promise<unknown>;
   readV2Index(): Promise<unknown>;
-  readManifest(path: string): Promise<unknown>;
+  readManifest(path: string, code?: string): Promise<unknown>;
 }
 
 type Stage = 'v1_index' | 'v2_index' | 'manifest';
@@ -54,7 +54,7 @@ export async function loadTeacherVersion(rawCode: string, reader: TeacherVersion
     if (!entry.active) return { status: 'disabled' };
 
     stage = 'manifest';
-    const data = await reader.readManifest(entry.manifest);
+    const data = await reader.readManifest(entry.manifest, code);
     try {
       const publication = validateTeacherPublication(data, entry.manifest);
       return Object.freeze({ status: 'loaded', code, manifest: entry.manifest, publication });

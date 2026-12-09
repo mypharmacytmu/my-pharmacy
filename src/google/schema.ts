@@ -35,6 +35,7 @@ export const privateSheetSchema: readonly SheetDefinition[] = [
 
 export const publicSheetSchema: readonly SheetDefinition[] = [
   { title: 'publication_index', visibility: 'public', key: ['content_type', 'code'], columns: columns('content_type', 'code', 'active', 'version_id', 'published_at', 'sha256') },
+  { title: 'slot_design_versions', visibility: 'public', key: ['version_id'], columns: columns('version_id', 'code', 'published_at', 'sha256', 'medicines_json', 'racks_json') },
   { title: 'taxonomy_versions', visibility: 'public', key: ['version_id'], columns: columns('version_id', 'base_version', 'published_at', 'sha256', 'indication_count', 'drug_class_count') },
   { title: 'taxonomy_terms', visibility: 'public', key: ['version_id', 'kind', 'term_id'], columns: columns('version_id', 'kind', 'term_id', 'label', 'status') },
   { title: 'assessment_versions', visibility: 'public', key: ['version_id'], columns: columns('version_id', 'name', 'rules_version', 'schedule_kind', 'schedule_json', 'taxonomy_version', 'pharmacy_version_id', 'published_at', 'sha256') },
