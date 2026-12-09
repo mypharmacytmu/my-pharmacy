@@ -687,7 +687,7 @@ function ReleaseForm({ bank, history, catalog, persist, perform, workingSlotDesi
           setChecked('發布成功。公開資料讀回驗證完成後才啟用代碼；不需要 GitHub PR。');
           return;
         }
-        const bytes = await packageAssessment(releaseBank, draft, dictionary, latest);
+        const bytes = await packageAssessment(releaseBank, effectiveDraft, dictionary, latest);
         download(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), 'my-pharmacy-' + draft.code + '-review.zip');
         setChecked('發布包已匯出。交給維護者審閱與發布。');
       })}>{googleSession() ? '檢查並發布到 Google Sheets' : '檢查並匯出（本機相容測試）'}</button>
