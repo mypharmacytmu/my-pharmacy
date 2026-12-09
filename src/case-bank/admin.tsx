@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { c05Positions } from '../c05';
 import { download } from '../download';
 import { slots } from '../model';
@@ -53,6 +53,8 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
   const [notice, setNotice] = useState('');
   const [library, setLibrary] = useState<Awaited<ReturnType<typeof loadLibrary>>>();
   const [workingSlotDesign, setWorkingSlotDesign] = useState<SlotDesign>();
+  const publishedAssessments = useMemo(() => Object.fromEntries(Object.entries(catalog?.index.codes ?? {})
+    .map(([code, entry]) => [code, entry.manifest])), [catalog]);
   const effective = catalog && (usableDictionaryDraft(state, catalog.dictionary)?.dictionary ?? catalog.dictionary);
   useEffect(() => {
     let detached = false;
@@ -121,8 +123,7 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
           {!googleSession() && <details className="bank-preview" open={location.hash === '#publish'}><summary>舊案例庫發布包相容流程</summary>
             <LibraryRelease bank={state} library={library} history={history} perform={perform} persist={persist} /></details>}</>}
         {tab === 'slots' && catalog && <SlotManagement bank={state}
-          publishedAssessments={Object.fromEntries(Object.entries(catalog.index.codes).map(([code, entry]) => [code, entry.manifest]))}
-          perform={perform} onDesignChange={setWorkingSlotDesign} />}
+          publishedAssessments={publishedAssessments} perform={perform} onDesignChange={setWorkingSlotDesign} />}
         {tab === 'assessments' && <><ReleaseForm bank={state} catalog={catalog} history={history} perform={perform} persist={persist} workingSlotDesign={workingSlotDesign} />
           {googleSession() && <CloudPublicationOverview />}</>}
       </fieldset>
