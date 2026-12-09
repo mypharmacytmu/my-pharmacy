@@ -669,9 +669,9 @@ function ReleaseForm({ bank, history, catalog, persist, perform, workingSlotDesi
     <ul>{effectiveDraft.racks.map(({ rackId, placements }) => <li key={rackId}>{rackId}：{placements.length} 格（可選 {placements.filter(({ selectable }) => selectable).length} 格）</li>)}</ul>
     <div className="actions">
       <button onClick={() => void perform(async () => {
+        diagnose();
         const latest = await loadBankCatalog();
         const result = prepareAssessment(releaseBank, effectiveDraft, releaseDictionary(latest), latest);
-        diagnose();
         setChecked(`驗證通過 · ${result.revisions.length} 題 · ${result.version}`);
       })}>檢查評量</button>
       <button className="primary" onClick={() => void perform(async () => {
