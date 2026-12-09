@@ -15,8 +15,9 @@ export async function readPublic(path: string, optional = false): Promise<unknow
 
 export async function loadBankCatalog() {
   const sheets = await publicSheetsRepository();
-  const [teaching, rawIndex, rawDictionaryIndex] = await Promise.all([
+  const [teaching, rawIndex, rawDictionaryIndex, cloudDictionary] = await Promise.all([
     loadIndex(), sheets ? sheets.simulationIndex() : readPublic('simulation/index.json'), readPublic('simulation/taxonomies/index.json'),
+    sheets?.publishedDictionary(),
   ]);
   const index = validateSimulationIndex(rawIndex, teaching);
   const dictionaryIndex = rawDictionaryIndex as { schemaVersion?: number; current?: string; versions?: string[] };
@@ -31,7 +32,8 @@ export async function loadBankCatalog() {
     if (dictionary.version !== version) throw new Error('分類字典與索引版本不符。');
     return [version, dictionary] as const;
   })));
-  return { teaching, index, dictionary: dictionaries.get(dictionaryIndex.current)!, dictionaries };
+  if (cloudDictionary) dictionaries.set(cloudDictionary.version, cloudDictionary);
+  return { teaching, index, dictionary: cloudDictionary ?? dictionaries.get(dictionaryIndex.current)!, dictionaries };
 }
 
 export async function loadPublishedHistory(catalog: Awaited<ReturnType<typeof loadBankCatalog>>) {

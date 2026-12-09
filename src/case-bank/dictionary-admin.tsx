@@ -7,6 +7,8 @@ import { dictionaryWorkbook, inspectDictionaryWorkbook } from './dictionary-work
 import { loadBankCatalog } from './catalog';
 import { packageDictionary } from './publication';
 import { googleSession } from '../google/session';
+import { prepareDictionaryAddition, publishSingleDictionaryItem, type DictionaryAddition, type PreparedDictionaryAddition } from '../google/dictionary-publication';
+import { clearPublicSheetsCache } from '../google/published';
 
 const names = { indications: '適應症', drugClasses: '藥理分類' };
 const xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -25,11 +27,12 @@ export async function readLimitedWorkbook(file: File) {
   return readWorkbook(file);
 }
 
-export function DictionaryAdmin({ bank, catalog, perform, persist }: {
+export function DictionaryAdmin({ bank, catalog, perform, persist, onPublished }: {
   bank: Bank;
   catalog: Catalog;
   perform: (action: () => Promise<void> | void) => Promise<void>;
   persist: (value: Bank, notice: string) => Promise<void>;
+  onPublished: (catalog: Catalog) => void;
 }) {
   const official = catalog.dictionary;
   const draft = usableDictionaryDraft(bank, official);
@@ -42,6 +45,9 @@ export function DictionaryAdmin({ bank, catalog, perform, persist }: {
   const [preview, setPreview] = useState<ReturnType<typeof inspectDictionaryWorkbook>>();
   const [previewStamp, setPreviewStamp] = useState('');
   const [versionQuestion, setVersionQuestion] = useState(false);
+  const [direct, setDirect] = useState<DictionaryAddition>({ kind: 'indications', id: '', label: '' });
+  const [directPreview, setDirectPreview] = useState<PreparedDictionaryAddition>();
+  const [directResult, setDirectResult] = useState<{ version: string; publishedAt: string; item: string }>();
 
   async function save(next: Dictionary) {
     if (stale) throw new Error('請先處理過時草稿，避免覆蓋新版字典。');
@@ -83,6 +89,42 @@ export function DictionaryAdmin({ bank, catalog, perform, persist }: {
         {draft && (draft.approvedAt ? (googleSession() ? ' · 已核准，將固定於評量快照' : ' · 已核准待發布') : ' · 未發布草稿')}</p>
       <p>適應症 {editing.indications.length} 筆 · 藥理分類 {editing.drugClasses.length} 筆</p>
     </div>
+    {googleSession() && <section className="bank-preview" aria-labelledby="direct-dictionary-title">
+      <h2 id="direct-dictionary-title">新增單一項目並直接發布</h2>
+      <p>明確確認後才會建立完整、不可變的新字典版本。新資料可使用新項目；既有案例與評量快照不會追溯修改。</p>
+      <div className="bank-grid">
+        <label>項目類型<select value={direct.kind} onChange={(event) => {
+          setDirect({ ...direct, kind: event.target.value as DictionaryKind }); setDirectPreview(undefined); setDirectResult(undefined);
+        }}><option value="indications">適應症</option><option value="drugClasses">藥理分類</option></select></label>
+        <label>分類 ID<input value={direct.id} onChange={(event) => {
+          setDirect({ ...direct, id: event.target.value }); setDirectPreview(undefined); setDirectResult(undefined);
+        }} /></label>
+        <label>顯示名稱<input value={direct.label} onChange={(event) => {
+          setDirect({ ...direct, label: event.target.value }); setDirectPreview(undefined); setDirectResult(undefined);
+        }} /></label>
+      </div>
+      <button type="button" onClick={() => void perform(async () => {
+        setDirectPreview(await prepareDictionaryAddition(official, direct)); setDirectResult(undefined);
+      })}>檢查新增內容</button>
+      {directPreview && <div>
+        <p>即將新增：{names[directPreview.item.kind]} <strong>{directPreview.item.id}</strong>（{directPreview.item.label}，active）</p>
+        <p>目前正式版本 {directPreview.base.version} → 新版本 {directPreview.dictionary.version}</p>
+        <p>新版本共適應症 {directPreview.dictionary.indications.length} 筆、藥理分類 {directPreview.dictionary.drugClasses.length} 筆。</p>
+        <button type="button" className="primary" onClick={() => void perform(async () => {
+          const result = await publishSingleDictionaryItem(official, direct);
+          await clearPublicSheetsCache();
+          const latest = await loadBankCatalog();
+          if (latest.dictionary.version !== result.dictionary.version)
+            throw new Error('發布完成後重新讀取的目前字典版本不一致，請勿重複送出並聯絡管理者。');
+          onPublished(latest);
+          setDirectResult({ version: result.dictionary.version, publishedAt: result.publishedAt, item: `${names[direct.kind]} ${result.item.id}（${result.item.label}）` });
+          setDirectPreview(undefined); setDirect({ kind: direct.kind, id: '', label: '' });
+        })}>確認新增並直接發布</button>{' '}
+        <button type="button" onClick={() => setDirectPreview(undefined)}>返回修改</button>
+      </div>}
+      {directResult && <p role="status">已發布 {directResult.item} · 新版本 {directResult.version}
+        {directResult.publishedAt && ` · ${new Date(directResult.publishedAt).toLocaleString('zh-TW')}`}</p>}
+    </section>}
     {pinned && <p>此草稿已綁定案例，可核准與匯出。內容會固定至發布，以保護這些案例的分類快照。</p>}
     {stale && <div>
       <p role="alert">本機草稿基於 {bank.dictionaryDraft!.baseVersion}。網站已有新版，請先下載備份並對照最新版。</p>

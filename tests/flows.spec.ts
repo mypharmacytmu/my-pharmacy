@@ -128,6 +128,7 @@ test('管理草稿、發布 ZIP、進貨與隔離', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('./admin/');
+  await page.getByRole('link', { name: '藥品教案', exact: true }).click();
   await page.getByRole('button', { name: '新增教材藥品' }).click();
   await fillMedicine(page, 'Training Sample', '10 mg');
   await page.getByLabel('正面包裝圖片').setInputFiles({
@@ -214,6 +215,7 @@ test('管理草稿、發布 ZIP、進貨與隔離', async ({ page }, info) => {
   await page.getByRole('button', { name: '我要管理藥品' }).click();
   await expect(page.getByText('目前有 0 種藥品')).toBeVisible();
   await page.goto('./admin/');
+  await page.getByRole('link', { name: '藥品教案', exact: true }).click();
   await expect(
     page.getByText('Training Sample', { exact: true }),
   ).toBeVisible();

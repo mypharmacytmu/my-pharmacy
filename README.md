@@ -16,6 +16,8 @@ npm run dev
 
 使用終端機顯示的埠。Vite 預設埠 5173，遊戲路徑為 `/my-pharmacy/`，管理端為 `/my-pharmacy/admin/`，新手手冊為 `/my-pharmacy/ADMIN_GUIDE.html`。亦可直接開啟 [新手手冊](public/ADMIN_GUIDE.html)。
 
+新版教師管理端分為「總覽、藥品與字典、案例題庫、組卷格位、教師評量、藥品教案」六頁；非工程人員操作順序、Google Sheets 相容性與發布邊界見 [教師管理工作台說明](docs/TEACHER_ADMIN_WORKBENCH.md)。
+
 ## 檢查與部署
 
 ```sh

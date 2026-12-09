@@ -59,3 +59,27 @@ test('personal practice reader loads the latest automatic pool without stage gat
     'personal_practice_medicines!A:I', 'personal_practice_taxonomy!A:D',
   ]);
 });
+
+test('current public dictionary is read from the indexed immutable version', async () => {
+  const dictionary = { schemaVersion: 1, version: 'taxonomy-v2',
+    indications: [{ id: 'NAUSEA', label: '噁心', status: 'active' }],
+    drugClasses: [{ id: 'NSAID', label: '非類固醇消炎藥', status: 'active' }] };
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(dictionary))))]
+    .map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const batchGet = vi.fn(async (ranges: readonly string[]) => ({ valueRanges: ranges[0].startsWith('publication_index') ? [
+    range('publication_index', ['content_type', 'code', 'active', 'version_id', 'published_at', 'sha256'],
+      [['taxonomy', 'CURRENT', true, 'taxonomy-v2', '2026-12-08', hash]]),
+    ...Array.from({ length: 8 }, (_, index) => range(`unused-${index}`, [], [])),
+  ] : [
+    range('taxonomy_versions', ['version_id', 'base_version', 'published_at', 'sha256', 'indication_count', 'drug_class_count'],
+      [['taxonomy-v2', 'taxonomy-v1', '2026-12-08', hash, 1, 1]]),
+    range('taxonomy_terms', ['version_id', 'kind', 'term_id', 'label', 'status'], [
+      ['taxonomy-v2', 'indication', 'NAUSEA', '噁心', 'active'],
+      ['taxonomy-v2', 'drug_class', 'NSAID', '非類固醇消炎藥', 'active'],
+    ]),
+  ] }));
+  const repository = new PublicSheetsRepository(config, { batchGet } as never);
+  await expect(repository.publishedDictionary()).resolves.toMatchObject({ version: 'taxonomy-v2',
+    indications: [{ id: 'NAUSEA', label: '噁心', status: 'active' }] });
+  expect(batchGet).toHaveBeenCalledTimes(2);
+});

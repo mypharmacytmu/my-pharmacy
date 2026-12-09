@@ -40,13 +40,13 @@ b.save(sys.argv[3])
     await expect(page.getByText(/已匯入 2 題/)).toBeVisible();
   }
   await preview(file);
-  await page.locator('.bank-preview').screenshot({ path: info.outputPath('phase2-import.png') });
+  await page.getByRole('heading', { name: '匯入預覽' }).locator('..').screenshot({ path: info.outputPath('phase2-import.png') });
   await apply();
   await preview(file);
   await expect(page.getByText('PHASE2_RX · 略過')).toBeVisible();
   await apply();
 
-  await nav.getByRole('link', { name: '案例題庫管理' }).click();
+  await nav.getByRole('link', { name: '案例題庫' }).click();
   const rx = page.locator('.bank-list > li').filter({ hasText: 'PHASE2_RX' });
   await expect(rx).toHaveCount(1);
   await rx.getByRole('button', { name: '歷史版本' }).click();
@@ -62,13 +62,15 @@ b.save(sys.argv[3])
   await page.getByRole('button', { name: '儲存案例' }).click();
   await expect(page.getByText('驗收 OTC 題', { exact: true })).toBeVisible();
 
-  await nav.getByRole('link', { name: '評量管理與組卷' }).click();
+  await nav.getByRole('link', { name: '教師評量' }).click();
   await page.getByLabel('評量名稱').fill('多藥品處方評量');
   await page.getByLabel('教師代碼').fill('RX2501');
   await page.getByLabel('教師版本 ID').fill('phase2');
   await page.getByLabel(/PHASE2_RX/).check();
   await page.getByRole('button', { name: '檢查評量' }).click();
   await expect(page.getByText(/無法作答 1 題/)).toBeVisible();
+  await page.getByRole('button', { name: '儲存評量草稿' }).click();
+  await nav.getByRole('link', { name: '組卷格位' }).click();
   const bytes = placementWorkbook({ name: 'Rx', code: 'RX2501', version: 'phase2', selected: [], active: true, racks: [{
     rackId: 'RX-01', placements: [{ slotIndex: 0, medicineId: 'A10BA02', selectable: true },
       { slotIndex: 1, medicineId: 'COMB_01', selectable: true }],
@@ -78,19 +80,22 @@ b.save(sys.argv[3])
   await page.getByRole('button', { name: '預覽格位配置' }).click();
   await expect(page.getByText(/格位差異 · 新增 2/)).toBeVisible();
   await page.getByRole('button', { name: '確認套用格位' }).click();
+  await expect(page.getByText(/格位草稿已更新/)).toBeVisible();
   await page.getByLabel('格位匯入方式').selectOption('append');
   await page.getByRole('button', { name: '預覽格位配置' }).click();
   await expect(page.getByRole('button', { name: '確認套用格位' })).toBeDisabled();
   await page.getByRole('button', { name: '取消格位匯入' }).click();
+  await nav.getByRole('link', { name: '教師評量' }).click();
+  await page.getByRole('button', { name: /RX2501/ }).click();
   await page.getByRole('button', { name: '檢查評量' }).click();
   await expect(page.getByText(/驗證通過 · 1 題/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('phase2-assessment.png'), fullPage: true });
 
-  await nav.getByRole('link', { name: 'Excel 匯入' }).click();
+  await page.goto('./admin/#import');
   await preview(changed);
   await expect(page.getByText(/PHASE2_RX · 更新/)).toBeVisible();
   await apply();
-  await nav.getByRole('link', { name: '評量管理與組卷' }).click();
+  await nav.getByRole('link', { name: '教師評量' }).click();
   await page.getByRole('button', { name: /RX2501/ }).click();
   await expect(page.getByText(/需要重新驗證/)).toBeVisible();
   await expect(page.getByLabel(/PHASE2_RX/)).toBeChecked();
@@ -107,18 +112,22 @@ b.save(sys.argv[3])
   await page.getByLabel(/WEB_OTC_CASE/).check();
   await page.locator('ol li').last().getByRole('button', { name: '上移' }).click();
   await expect(page.locator('ol li').first()).toContainText('驗收 OTC 題');
-  await page.getByRole('combobox', { name: '藥品', exact: true }).selectOption('COMB_01');
-  await page.getByRole('button', { name: '加入格位' }).click();
   await page.getByRole('button', { name: '儲存評量草稿' }).click();
-  await expect(page.getByText('評量草稿已儲存。')).toBeVisible();
+  await nav.getByRole('link', { name: '組卷格位' }).click();
+  await page.getByLabel('組卷編號').selectOption({ index: 1 });
+  await page.getByRole('combobox', { name: '藥品', exact: true }).selectOption('COMB_01');
+  await page.getByRole('button', { name: '加入並儲存格位' }).click();
+  await expect(page.getByText(/格位草稿已更新/)).toBeVisible();
+  await nav.getByRole('link', { name: '教師評量' }).click();
+  await page.getByRole('button', { name: /OT2501/ }).click();
   await page.getByRole('button', { name: '檢查評量' }).click();
   await expect(page.getByText(/可作答 1 題 · 無法作答 1 題/)).toBeVisible();
   await expect(page.getByText(/WEB_OTC_CASE 缺少完整可選作答組合/)).toBeVisible();
   await page.getByRole('button', { name: /RX2501/ }).click();
-  await expect(page.getByText('RX-01 第 2 格 · COMB_01 · 可選')).toBeVisible();
+  await expect(page.getByText(/已套用 2 個格位/)).toBeVisible();
   await expect(page.getByLabel(/PHASE2_OTC/)).not.toBeChecked();
 
-  await nav.getByRole('link', { name: '案例與評量發布' }).click();
+  await page.goto('./admin/#publish');
   // The assessment panel also has a checked PHASE2_RX checkbox until hash navigation renders.
   const release = page.getByRole('region', { name: '獨立發布案例與共用藥品' });
   const selectedCase = release.getByRole('checkbox', { name: /PHASE2_RX/ });

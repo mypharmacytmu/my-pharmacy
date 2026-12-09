@@ -69,7 +69,7 @@ async function administrativeHeap(count) {
       db.close();
     }, { schemaVersion: 1, updatedAt: now, revisions, assessments: [], medicines: [], brands: {} });
     const start = performance.now();
-    await page.getByRole('link', { name: '案例題庫管理' }).click();
+    await page.getByRole('link', { name: '案例題庫' }).click();
     await page.getByText('共 ' + (count + 2) + ' 筆案例', { exact: false }).waitFor();
     const elapsed = Math.round(performance.now() - start);
     const searchStart = performance.now();
