@@ -7,7 +7,7 @@ import { summarizeTeacherSession, transitionTeacherSession, type TeacherSession 
 export type OperationRun =
   | {
       mode: 'personal'; session: PersonalSession; scene: Game; taxonomy: TeachingTaxonomy;
-      experience?: 'random-practice' | 'assessment'; assessmentCode?: string;
+      experience?: 'random-practice' | 'assessment'; studentName?: string;
     }
   | { mode: 'teacher'; session: TeacherSession; scene: Game };
 

@@ -34,7 +34,7 @@ async function openDemo(page: Page, path = './', randomValue?: number) {
 }
 
 async function startService(page: Page) {
-  await page.getByRole('button', { name: '與病患對話', exact: true }).click();
+  await page.getByRole('button', { name: '與病人對話', exact: true }).click();
   await page.getByRole('button', { name: '了解需求，開始服務' }).click();
 }
 
@@ -98,9 +98,9 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   await expect(scene.locator('.rack-tag').filter({ hasText: 'OTC-02' })).toBeVisible();
   await expect(scene.getByText(/調劑桌|櫃檯|員工入口|南側入口|顧客等候區|員工區/)).toHaveCount(0);
   await scene.screenshot({ path: test.info().outputPath('patient-arrival.png') });
-  await expect(page.getByRole('button', { name: '開啟病患對話' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '開啟病人對話' })).toBeVisible();
   await scene.screenshot({ path: test.info().outputPath('patient-at-counter.png') });
-  await page.getByRole('button', { name: '開啟病患對話' }).click();
+  await page.getByRole('button', { name: '開啟病人對話' }).click();
   await capture(page, 'dialogue');
   await page.getByRole('button', { name: '了解需求，開始服務' }).click();
   await expect(page.getByText(edition.cases[0].prompt, { exact: true })).toBeVisible();
@@ -110,7 +110,7 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   await capture(page, 'otc-basket');
   await submit(page);
   await expect(page.getByText(/準確率 100.0%/)).toHaveCount(0);
-  await expect(page.getByText('已完成這位病患的服務！')).toBeVisible();
+  await expect(page.getByText('已完成這位病人的服務！')).toBeVisible();
   await capture(page, 'next');
   await page.getByRole('button', { name: '接待下一位' }).click();
   await startService(page);
@@ -205,7 +205,7 @@ test('personal uses self-stocked items with both imported questions', async ({ p
   await expect(page.getByRole('list', { name: '已選品項' }).getByRole('listitem')).toHaveCount(1);
   await submit(page);
   await expect(page.getByText(/準確率 100.0%/)).toHaveCount(0);
-  await expect(page.getByText('已完成這位病患的服務！')).toBeVisible();
+  await expect(page.getByText('已完成這位病人的服務！')).toBeVisible();
   await page.getByRole('button', { name: '接待下一位' }).click();
   await startService(page);
   await expect(page.locator('.prescription-sheet')).toContainText(edition.cases[1].prompt);
@@ -230,7 +230,7 @@ test('empty personal stock retains both natural unavailability cases', async ({ 
     await page.getByRole('button', { name: '抱歉，這個我們藥局沒有賣', exact: true }).click();
     await submit(page);
     await expect(page.getByText(/準確率 100.0%/)).toHaveCount(0);
-    await expect(page.getByText('已完成這位病患的服務！')).toBeVisible();
+    await expect(page.getByText('已完成這位病人的服務！')).toBeVisible();
     if (index === 0) await page.getByRole('button', { name: '接待下一位' }).click();
   }
   expect(remainingQuestions).toEqual([]);
@@ -254,7 +254,7 @@ test('my pharmacy offers a published assessment code and keeps the student racks
   await expect(page.getByText('此藥架尚未上架藥品。')).toBeVisible();
   await page.getByRole('button', { name: '抱歉，這個我們藥局沒有賣', exact: true }).click();
   await submit(page);
-  await expect(page.getByText('已完成這位病患的服務！')).toBeVisible();
+  await expect(page.getByText('已完成這位病人的服務！')).toBeVisible();
 });
 
 test('personal assessment code errors stay in code mode and never fall back to random practice', async ({ page }) => {
@@ -308,7 +308,7 @@ test.describe('tablet touch and keyboard confirmation', () => {
     await page.getByLabel('學生姓名').fill('觸控驗收');
     await page.getByRole('button', { name: '開始評量' }).tap();
     await expect(page.getByRole('button', { name: '提交答案' })).toHaveCount(0);
-    const marker = page.getByRole('button', { name: '開啟病患對話' });
+    const marker = page.getByRole('button', { name: '開啟病人對話' });
     await expect(marker).toBeVisible();
     await marker.tap();
     await expect(page.getByRole('button', { name: '提交答案' })).toHaveCount(0);
@@ -380,7 +380,7 @@ test.describe('tablet touch and keyboard confirmation', () => {
     await expect(selected).toHaveCount(2);
     await submit(page);
     await expect(page.getByText(/準確率 100.0%/)).toHaveCount(0);
-  await expect(page.getByText('已完成這位病患的服務！')).toBeVisible();
+  await expect(page.getByText('已完成這位病人的服務！')).toBeVisible();
     await page.getByRole('button', { name: '接待下一位' }).tap();
 
     await startService(page);
@@ -410,8 +410,8 @@ test('reduced motion and repeat dialogue preserve the service clock across submi
   await page.route('**/simulation/dialogue.json', (route) => route.fulfill({ json: {
     schemaVersion: 1, personalSourceVersion: 'demo-case-source-v1', teacherVersion: 'demo-teacher-v1',
     cases: {
-      OTC_DEMO_01: { name: '欄位測試病患', speech: '這是與正式需求獨立的測試對話。' },
-      RX_DEMO_01: { name: '欄位測試病患', speech: '這是與正式需求獨立的測試對話。' },
+      OTC_DEMO_01: { name: '欄位測試病人', speech: '這是與正式需求獨立的測試對話。' },
+      RX_DEMO_01: { name: '欄位測試病人', speech: '這是與正式需求獨立的測試對話。' },
     },
   } }));
   await openDemo(page);
@@ -420,14 +420,14 @@ test('reduced motion and repeat dialogue preserve the service clock across submi
   await page.getByRole('button', { name: /隨機個人練習/ }).click();
   const state = page.locator('[data-service-state]');
   const time = page.locator('output[aria-label="作答秒數"]');
-  const marker = page.getByRole('button', { name: '開啟病患對話' });
+  const marker = page.getByRole('button', { name: '開啟病人對話' });
   await expect(marker).toBeVisible();
   await expect(state).toHaveAttribute('data-service-state', 'waiting_for_dialog');
   await expect(time).toHaveCount(0);
   await marker.focus();
   await page.keyboard.press('Enter');
   await expect(state).toHaveAttribute('data-service-state', 'dialog_open');
-  await expect(page.getByRole('dialog', { name: '欄位測試病患' })).toContainText('這是與正式需求獨立的測試對話。');
+  await expect(page.getByRole('dialog', { name: '欄位測試病人' })).toContainText('這是與正式需求獨立的測試對話。');
   await expect(page.locator('.operation-prompt')).toHaveCount(0);
   await expect(time).toHaveCount(0);
   await page.clock.setFixedTime(base + 30_000);
@@ -441,7 +441,7 @@ test('reduced motion and repeat dialogue preserve the service clock across submi
   await page.clock.setFixedTime(base + 61_000);
   await expect(time).toHaveText('31.0');
   await expect(patience).toHaveAttribute('data-tone', 'yellow');
-  await page.getByRole('button', { name: '重看病患對話' }).click();
+  await page.getByRole('button', { name: '重看病人對話' }).click();
   await page.clock.setFixedTime(base + 79_000);
   await expect(time).toHaveText('49.0');
   await expect(patience).toHaveAttribute('data-tone', 'red');

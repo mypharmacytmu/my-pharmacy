@@ -8,7 +8,7 @@ import { normalizeCode, safeManifest } from '../teaching';
 
 export const sheetNames = ['01_案例編輯', '02_藥品資料', '03_教師藥局', '04_課程設定'] as const;
 export const headers = [
-  '案例編號|題型|病患稱呼|病患對話|題目／處方內容|教師解析|目標秒數|個人練習開放|OTC 需求|OTC 過敏分類|懷孕狀態|OTC 最大種類數|RX 正確藥品|審核狀態|案例標題',
+  '案例編號|題型|病人稱呼|病人對話|題目／處方內容|教師解析|目標秒數|個人練習開放|OTC 需求|OTC 過敏分類|懷孕狀態|OTC 最大種類數|RX 正確藥品|審核狀態|案例標題',
   '藥品 ID|英文學名|商品名|劑量|劑型|藥理分類|適應症|懷孕安全代碼|教師備註|審核狀態',
   '教師版本名稱|藥架|格位|藥品|是否可選',
   '設定|內容|案例編號|個人順序|教師順序',
@@ -50,7 +50,12 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
     error('活頁簿', 1, '工作表', 'format', '工作表名稱或順序不符。', '請使用所選匯入模式的 Excel 範本。');
   const byName = new Map(sheets.map((sheet) => [sheet.sheet, sheet]));
   for (const [i, name] of expected.entries()) {
-    if (headers[i].some((title, column) => byName.get(name)?.data[0]?.[column] !== title))
+    if (headers[i].some((title, column) => {
+      const actual = byName.get(name)?.data[0]?.[column];
+      const legacyPatientHeader = i === 0 && (column === 2 || column === 3) &&
+        (actual === '病患稱呼' || actual === '病患對話');
+      return actual !== title && !legacyPatientHeader;
+    }))
       error(name, 1, '欄位標題', 'format', '欄位標題不符。', '保留原始範本表頭。');
   }
   const [cn, mn, rn, sn] = sheetNames;
@@ -124,7 +129,7 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
     if (!['是', '否'].includes(value(open))) error(cn, row, '個人練習開放', 'format', '開放狀態無效。', '填寫是或否。');
     // The legacy case review column remains in old workbooks for positional
     // compatibility. Its value is intentionally ignored.
-    if (Boolean(value(patient)) !== Boolean(value(speech))) error(cn, row, '病患對話', 'format', '病患稱呼與對話須同時填寫。', '兩欄一起填寫或一起留空。');
+    if (Boolean(value(patient)) !== Boolean(value(speech))) error(cn, row, '病人對話', 'format', '病人稱呼與對話須同時填寫。', '兩欄一起填寫或一起留空。');
     const common = { id, title: rawText(title), prompt: rawText(prompt), explanation: rawText(explanation), targetSeconds: Number(seconds), allowPersonalPractice: value(open) === '是' };
     let question: SimulationCase;
     if (kind === 'RX') {
@@ -239,7 +244,7 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
     const before = new Map(Object.entries(old?.question ?? {}));
     const after = new Map(Object.entries(row.question));
     const entries = [...new Set([...before.keys(), ...after.keys()])].map((key) => [labels[key] ?? key, before.get(key), after.get(key)]);
-    const differences = old ? [...entries, ['病患對話', old.dialogue, row.dialogue],
+    const differences = old ? [...entries, ['病人對話', old.dialogue, row.dialogue],
       ['分類版本', old.taxonomyVersion, row.taxonomyVersion]]
       .filter(([, from, to]) => JSON.stringify(from) !== JSON.stringify(to))
       .map(([field, from, to]) => ({ field: String(field), from: from == null ? '空白' : JSON.stringify(from), to: to == null ? '空白' : JSON.stringify(to) })) : [];

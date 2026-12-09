@@ -64,7 +64,7 @@ export function Patient({ entering, reducedMotion, onArrive, onTalk, canTalk, ta
       </group>
     </group>)}
     {canTalk && <Html portal={overlay} center position={[0, 2.58, 0]} style={{ pointerEvents: 'auto' }}>
-      <button className="patient-marker" aria-label={talked ? '重看病患對話' : '開啟病患對話'}
+      <button className="patient-marker" aria-label={talked ? '重看病人對話' : '開啟病人對話'}
         onPointerDown={(event) => event.stopPropagation()} onClick={onTalk}>{talked ? '…' : '！'}</button>
     </Html>}
   </group>;

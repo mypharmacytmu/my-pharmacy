@@ -320,8 +320,8 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
       <label>題型<select value={kind} onChange={(event) => setKind(event.target.value)}><option>OTC</option><option>RX</option></select></label>
       <label>案例標題<input name="title" required defaultValue={question?.title} /></label>
       <label>目標秒數<input name="seconds" type="number" min="0.01" step="any" required defaultValue={question?.targetSeconds ?? 60} /></label>
-      <label>病患稱呼<input name="patient" defaultValue={revision?.dialogue?.name} /></label>
-      <label>病患對話<textarea name="speech" defaultValue={revision?.dialogue?.speech} /></label>
+      <label>病人稱呼<input name="patient" defaultValue={revision?.dialogue?.name} /></label>
+      <label>病人對話<textarea name="speech" defaultValue={revision?.dialogue?.speech} /></label>
       <label>題目／處方內容<textarea name="prompt" required defaultValue={question?.prompt} /></label>
       <label>教師解析<textarea name="explanation" required defaultValue={question?.explanation} /></label>
       {kind === 'RX' ? <label>RX 正確藥品 ID（半形分號分隔）<input name="rx" required list="bank-medicines"

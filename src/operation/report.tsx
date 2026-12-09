@@ -37,9 +37,8 @@ export function operationReport(run: OperationRun) {
     personal
       ? run.experience === 'assessment' ? '固定考卷 · 我的藥局營業練習' : '隨機個人練習 · 學習與供應能力'
       : '教師指定藥局評量 · 成績',
-    ...(run.mode === 'personal' && run.assessmentCode ? [`考卷代碼：${run.assessmentCode}`] : []),
-    `案例來源版本：${version}`,
-    ...(run.mode === 'teacher' ? [`學生姓名：${run.session.studentName}`] : []),
+    ...(run.mode === 'teacher' || run.experience !== 'assessment' ? [`案例來源版本：${version}`] : []),
+    ...(run.mode === 'teacher' ? [`學生姓名：${run.session.studentName}`] : run.studentName ? [`學生姓名：${run.studentName}`] : []),
     `完成 ${totals.questions} 題 · 預定 ${planned} 題 · 實際 ${cases.length} 題`,
     `OTC ${cases.filter((question) => question.kind === 'otc').length} 題 · RX ${cases.filter((question) => question.kind === 'prescription').length} 題`,
     `總分 ${formatScore(totals.rawScore)}／${formatScore(totals.maximumScore)} · 百分制 ${formatScore(totals.percentage)}`,
@@ -104,7 +103,7 @@ export function operationReport(run: OperationRun) {
     ? `RX 全對 ${strictRx.filter(({ scoring }) => scoring.accuracy === 100).length}／${strictRx.length} 題`
     : undefined;
   return { summary, items, rxSummary, score: formatScore(totals.percentage), count: totals.questions,
-    studentName: run.mode === 'teacher' ? run.session.studentName : undefined };
+    studentName: run.mode === 'teacher' ? run.session.studentName : run.studentName };
 }
 
 type Report = ReturnType<typeof operationReport>;

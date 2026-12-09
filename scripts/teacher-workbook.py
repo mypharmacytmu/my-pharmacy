@@ -26,7 +26,7 @@ SHEETS = [
     "01_案例編輯", "02_藥品資料", "03_教師藥局", "04_課程設定",
 ]
 HEADERS = [
-    "案例編號|題型|病患稱呼|病患對話|題目／處方內容|教師解析|目標秒數|個人練習開放|OTC 需求|OTC 過敏分類|懷孕狀態|OTC 最大種類數|RX 正確藥品|審核狀態|案例標題",
+    "案例編號|題型|病人稱呼|病人對話|題目／處方內容|教師解析|目標秒數|個人練習開放|OTC 需求|OTC 過敏分類|懷孕狀態|OTC 最大種類數|RX 正確藥品|審核狀態|案例標題",
     "藥品 ID|英文學名|商品名|劑量|劑型|藥理分類|適應症|懷孕安全代碼|教師備註|審核狀態",
     "教師版本名稱|藥架|格位|藥品|是否可選",
     "設定|內容|案例編號|個人順序|教師順序",
@@ -35,7 +35,7 @@ HEADERS = [line.split("|") for line in HEADERS]
 SETTINGS = ["教材名稱", "教師版本", "個人練習版本", "案例來源版本", "個人 OTC 題數", "個人 RX 題數", "教師測試代碼", "教材審核狀態"]
 CONFIG = dict(zip(SETTINGS, range(2, 10)))
 STATUS = "DEMO_NOT_APPROVED"
-FALLBACK = "未提供病患對話的案例由應用程式顯示中性備援文字；原 prompt 保留且只在確認後展示。"
+FALLBACK = "未提供病人對話的案例由應用程式顯示中性備援文字；原 prompt 保留且只在確認後展示。"
 STATUS_CHOICES = ["DEMO", "待審核", "已核准"]
 YESNO = {"是": True, "否": False}
 PREGNANCY = {"是": "yes", "否": "no", "未知": "unknown"}
@@ -252,6 +252,9 @@ def convert(workbook, output, native_fields):
     require(book.sheetnames == SHEETS, "活頁簿", 1, "工作表", "工作表缺少或順序不符", "使用原始四張表模板")
     for sheet, headers in zip(book, HEADERS):
         actual = [cell.value for cell in next(sheet.iter_rows(max_row=1, max_col=len(headers)))]
+        if sheet.title == SHEETS[0]:
+            actual = ["病人稱呼" if value == "病患稱呼" else "病人對話" if value == "病患對話" else value
+                      for value in actual]
         require(actual == headers, sheet.title, 1, "欄位標題", "標題不符", "保留模板欄名")
     case_sheet, medicine_sheet, rack_sheet, course_sheet = book.worksheets
     cn, mn, rn, sn = SHEETS
@@ -312,7 +315,7 @@ def convert(workbook, output, native_fields):
                 require(answer in medicines, cn, i, field, f"找不到藥品 ID：{answer}", "使用第 02 表的藥品 ID")
             question["answerMedicineIds"] = answers
         if patient is not None or speech is not None:
-            dialogues[key] = dict(name=text(patient, cn, i, "病患稱呼"), speech=text(speech, cn, i, "病患對話"))
+            dialogues[key] = dict(name=text(patient, cn, i, "病人稱呼"), speech=text(speech, cn, i, "病人對話"))
         cases[key] = question
         case_status[key] = select(status, STATUS_CHOICES, cn, i, "審核狀態")
         case_rows[key] = i

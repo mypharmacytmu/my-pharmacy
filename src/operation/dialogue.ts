@@ -31,6 +31,6 @@ export function validateDialogue(value: unknown): DialoguePresentation {
 }
 
 export const fallbackDialogue = {
-  name: '病患',
+  name: '病人',
   speech: '您好，想請藥師幫忙。請先查看我的需求。',
 };
