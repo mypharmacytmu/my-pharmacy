@@ -88,6 +88,14 @@ b.save(sys.argv[3])
   await preview(changed);
   await expect(page.getByText(/PHASE2_RX · 更新/)).toBeVisible();
   await apply();
+  // The slot editor is intentionally page-memory only; reapply it after a full reload.
+  await nav.getByRole('link', { name: '組卷格位' }).click();
+  await page.getByLabel('新增組卷編號').fill('RX2501');
+  await page.getByRole('button', { name: '建立／編輯此編號' }).click();
+  await page.getByLabel(/從 Excel 整組匯入/).setInputFiles({ name: 'slot-design.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(bytes) });
+  await page.getByRole('button', { name: '預覽 Excel 格位' }).click();
+  await page.getByRole('button', { name: '套用到此頁' }).click();
   await nav.getByRole('link', { name: '教師評量' }).click();
   await page.getByLabel('評量名稱').fill('多藥品處方評量');
   await page.getByLabel('教師代碼').fill('RX2501');
