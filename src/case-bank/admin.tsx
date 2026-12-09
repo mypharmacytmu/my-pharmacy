@@ -483,7 +483,10 @@ function SlotManagement({ bank, publishedAssessments, perform, onDesignChange }:
       <label>選擇組卷編號<select value={code} onChange={(event) => { setCode(event.target.value); setPreview(undefined); }}>
         <option value="">選擇已發布的組卷編號</option>{allCodes.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
       <label>新增組卷編號<input value={newCode} maxLength={6} placeholder="例如 DEMO32" onChange={(event) => setNewCode(event.target.value.toUpperCase())} /></label>
-      <button type="button" onClick={() => void perform(startNew)}>建立／編輯此編號</button>
+      <button type="button" onClick={() => {
+        try { startNew(); setFeedback('格位只暫存在目前管理工作階段；請發布後才會對學生生效。'); }
+        catch (failure) { setFeedback(message(failure)); }
+      }}>建立／編輯此編號</button>
     </div>
     {design && <>
       <section className="bank-preview"><h2>{design.code} · 格位設計</h2>
