@@ -5,7 +5,10 @@ import { transitionPersonalSession, type PersonalSession, type PersonalSessionEv
 import { summarizeTeacherSession, transitionTeacherSession, type TeacherSession } from '../simulation/teacher-session';
 
 export type OperationRun =
-  | { mode: 'personal'; session: PersonalSession; scene: Game; taxonomy: TeachingTaxonomy }
+  | {
+      mode: 'personal'; session: PersonalSession; scene: Game; taxonomy: TeachingTaxonomy;
+      experience?: 'random-practice' | 'assessment'; assessmentCode?: string;
+    }
   | { mode: 'teacher'; session: TeacherSession; scene: Game };
 
 export type OperationEvent = PersonalSessionEvent;

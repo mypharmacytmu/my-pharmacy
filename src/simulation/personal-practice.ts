@@ -6,6 +6,7 @@ import type {
   FeasibilityResult, MedicineReference, PharmacySnapshot, SimulationCase, SimulationEdition,
 } from './model';
 import { SimulationValidationError, validateSimulationEdition } from './validation';
+import { resolveTeacherSessionCases, type ValidatedTeacherPublication } from './teacher-publication';
 
 /** Published teaching content. Contains no pharmacy or student stock. */
 export interface PersonalCaseSource extends Pick<SimulationEdition,
@@ -229,15 +230,26 @@ export function planPersonalPractice(
 ): PersonalPracticePlan {
   validatePersonalCaseSource(source);
   validatePersonalPracticeConfig(config, source);
+  const planned = config.eligibleCaseIds ? { ...personalPracticeCounts } : { ...config.targetCounts! };
+  const eligibleCaseIds = config.eligibleCaseIds ?? config.approvedCaseIds!;
+  const caseOrder = config.eligibleCaseIds ? shuffled(eligibleCaseIds, random) : eligibleCaseIds;
+  return planSelectedCases(game, source, mappings, caseOrder, planned, config.version);
+}
+
+function planSelectedCases(
+  game: Game,
+  source: PersonalCaseSource,
+  mappings: PersonalMedicineMappings,
+  caseOrder: readonly string[],
+  planned: PracticeCounts,
+  practiceVersion: string,
+): PersonalPracticePlan {
   const { snapshot, answerIds } = buildSnapshot(game, source, mappings);
   const inventory = availableInventory(snapshot);
   const questions = new Map(source.cases.map((question) => [question.id, question]));
   const cases: PlannedPersonalCase[] = [];
   const diagnostics: PersonalCaseDiagnostic[] = [];
   const actual = { otc: 0, prescription: 0 };
-  const planned = config.eligibleCaseIds ? { ...personalPracticeCounts } : { ...config.targetCounts! };
-  const eligibleCaseIds = config.eligibleCaseIds ?? config.approvedCaseIds!;
-  const caseOrder = config.eligibleCaseIds ? shuffled(eligibleCaseIds, random) : eligibleCaseIds;
   for (const id of caseOrder) {
     const question = structuredClone(questions.get(id)!);
     const sourceAnswerMedicineId = question.kind === 'prescription' ? question.answerMedicineId : undefined;
@@ -267,11 +279,35 @@ export function planPersonalPractice(
     });
   }
   const summary: PlanSummary = {
-    practiceVersion: config.version, sourceVersion: config.sourceVersion, taxonomyVersion: config.taxonomyVersion,
+    practiceVersion, sourceVersion: source.version, taxonomyVersion: source.taxonomy.taxonomyVersion,
     planned, actual, shortfalls, diagnostics,
   };
   const [first, ...rest] = cases;
   return first
     ? { ...summary, status: 'ready', snapshot, cases: [first, ...rest] }
     : { ...summary, status: 'cannot_start', reason: 'no_eligible_cases' };
+}
+
+/** Use a published assessment's cases and schedule with the student's current pharmacy snapshot. */
+export function planPersonalAssessment(
+  game: Game,
+  publication: ValidatedTeacherPublication,
+  selectedCaseIds: readonly string[],
+  mappings: PersonalMedicineMappings,
+): PersonalPracticePlan {
+  const { edition } = publication;
+  const source: PersonalCaseSource = {
+    schemaVersion: edition.schemaVersion,
+    version: edition.version,
+    rulesVersion: edition.rulesVersion,
+    taxonomy: edition.taxonomy,
+    cases: edition.cases,
+    medicines: edition.pharmacy.medicines,
+  };
+  validatePersonalCaseSource(source);
+  const selected = resolveTeacherSessionCases(publication, selectedCaseIds);
+  const planned = selected.reduce<PracticeCounts>((counts, question) => ({
+    ...counts, [question.kind]: counts[question.kind] + 1,
+  }), { otc: 0, prescription: 0 });
+  return planSelectedCases(game, source, mappings, selected.map(({ id }) => id), planned, edition.version);
 }

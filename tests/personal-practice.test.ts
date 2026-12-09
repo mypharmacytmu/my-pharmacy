@@ -10,6 +10,8 @@ import {
   createPersonalSession, transitionPersonalSession, unavailableNotice,
   type PersonalSession,
 } from '../src/simulation/personal-session';
+import { validateTeacherPublication } from '../src/simulation/teacher-publication';
+import { planPublishedAssessment } from '../src/operation/data';
 
 const studentA: Medicine = {
   id: 'student-a', genericName: 'Fixture A', strength: '2 units', dosageFormId: 'tablet',
@@ -346,4 +348,28 @@ test('automatic eligible IDs draw at most four OTC and two RX without repetition
     { kind: 'otc', missing: 2, reason: 'insufficient_eligible_cases' },
     { kind: 'prescription', missing: 1, reason: 'insufficient_eligible_cases' },
   ]);
+});
+
+test('published assessment cases run in the student pharmacy without copying teacher racks or requiring personal-practice opt-in', () => {
+  const cases = [{ ...otc, allowPersonalPractice: false }, { ...rx, allowPersonalPractice: false }];
+  const publication = validateTeacherPublication({
+    edition: {
+      schemaVersion: 2, version: 'assessment-v1', rulesVersion: 'phase2a-1', taxonomy: source.taxonomy, cases,
+      pharmacy: {
+        source: 'teacher', layoutVersion: 'c05', medicines: source.medicines,
+        racks: [{ rackId: 'OTC-04', placements: [
+          { slotIndex: 0, medicineId: 'reviewed-a', selectable: true },
+          { slotIndex: 1, medicineId: 'reviewed-b', selectable: true },
+        ] }],
+      },
+    },
+    schedule: { kind: 'fixed', caseIds: cases.map(({ id }) => id) },
+    review: { taxonomyVersion: source.taxonomy.taxonomyVersion, approvedCaseIds: cases.map(({ id }) => id) },
+  });
+  const plan = ready(planPublishedAssessment(stocked, publication, cases.map(({ id }) => id)));
+  expect(plan.cases.map(({ question }) => question.id)).toEqual(cases.map(({ id }) => id));
+  expect(plan.snapshot.source).toBe('personal');
+  expect(plan.snapshot.racks.map(({ rackId }) => rackId)).toEqual(stocked.racks.map(({ id }) => id));
+  expect(plan.snapshot.racks.map(({ rackId }) => rackId)).not.toContain('OTC-04');
+  expect([...availableInventory(plan.snapshot).keys()]).toEqual([studentA.id, studentB.id]);
 });

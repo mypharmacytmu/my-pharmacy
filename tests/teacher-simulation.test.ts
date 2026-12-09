@@ -4,7 +4,7 @@ import { scoreAnswer } from '../src/simulation/engine';
 import type { MedicineReference, OtcCase, PharmacySnapshot, PrescriptionCase, StudentAnswer } from '../src/simulation/model';
 import { loadTeacherVersion, type TeacherVersionReader } from '../src/simulation/teacher-loader';
 import {
-  resolveTeacherSessionCases, teacherScheduleCounts, validateTeacherPublication,
+  resolveTeacherSessionCases, selectTeacherSessionCaseIds, teacherScheduleCounts, validateTeacherPublication,
   type TeacherPublication,
 } from '../src/simulation/teacher-publication';
 import {
@@ -158,6 +158,11 @@ test('T13 neither schedule auto-selects cases; externally resolved sequences obe
   expect(resolveTeacherSessionCases(pool, [rx.id, other.id]).map(({ id }) => id)).toEqual([rx.id, other.id]);
   expect(() => resolveTeacherSessionCases(pool, [otc.id, other.id])).toThrow(expect.objectContaining({ code: 'case_count' }));
   expect(() => resolveTeacherSessionCases(pool, [rx.id, rx.id])).toThrow(expect.objectContaining({ code: 'duplicate' }));
+  expect(selectTeacherSessionCaseIds(fixed, () => 0)).toEqual(caseIds);
+  const drawn = selectTeacherSessionCaseIds(pool, () => 0);
+  expect(drawn).toHaveLength(2);
+  expect(new Set(drawn).size).toBe(2);
+  expect(resolveTeacherSessionCases(pool, drawn).map(({ id }) => id)).toEqual(drawn);
 });
 
 test('T36 review must approve each case and pin the edition taxonomy', () => {

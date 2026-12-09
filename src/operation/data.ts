@@ -1,8 +1,12 @@
 import { validateDialogue } from './dialogue';
 import { identity, type Game } from '../model';
-import { planPersonalPractice, type PersonalCaseSource, type PersonalPracticeConfig } from '../simulation/personal-practice';
+import {
+  planPersonalAssessment, planPersonalPractice, type PersonalCaseSource,
+  type PersonalMedicineMappings, type PersonalPracticeConfig,
+} from '../simulation/personal-practice';
 import type { PrescriptionIdentity } from '../simulation/model';
 import type { TeacherVersionReader } from '../simulation/teacher-loader';
+import type { ValidatedTeacherPublication } from '../simulation/teacher-publication';
 import { publicSheetsRepository, sheetsTeacherReader } from '../google/published';
 import { validateLibraryIndex, type LibraryIndex } from '../case-bank/library';
 
@@ -40,7 +44,7 @@ export function browserTeacherReader(signal?: AbortSignal): TeacherVersionReader
   };
 }
 
-export function planPersonalResource(game: Game, resource: PersonalPracticeResource) {
+function personalMappings(game: Game, resource: PersonalPracticeResource): PersonalMedicineMappings {
   if (!Array.isArray(resource.bindings)) throw new Error('Invalid personal mapping list');
   const mapped = new Map<string, string>();
   const references = new Map(resource.source.medicines.map((item) => [item.id, item]));
@@ -64,14 +68,45 @@ export function planPersonalResource(game: Game, resource: PersonalPracticeResou
       // Equivalent RX IDs can share a student mapping only when their OTC metadata agrees.
     } else mapped.set(key, teachingMedicineId);
   }
-  return planPersonalPractice(game, resource.source, resource.config, {
+  return {
     sourceVersion: resource.config.sourceVersion,
     taxonomyVersion: resource.config.taxonomyVersion,
     bindings: game.catalog.flatMap((medicine) => {
       const teachingMedicineId = mapped.get(identity(medicine));
       return teachingMedicineId ? [{ medicineId: medicine.id, teachingMedicineId }] : [];
     }),
-  });
+  };
+}
+
+export function planPersonalResource(game: Game, resource: PersonalPracticeResource) {
+  return planPersonalPractice(game, resource.source, resource.config, personalMappings(game, resource));
+}
+
+export function planPublishedAssessment(
+  game: Game,
+  publication: ValidatedTeacherPublication,
+  selectedCaseIds: readonly string[],
+) {
+  const { edition } = publication;
+  const resource: PersonalPracticeResource = {
+    source: {
+      schemaVersion: edition.schemaVersion, version: edition.version, rulesVersion: edition.rulesVersion,
+      taxonomy: edition.taxonomy, cases: edition.cases, medicines: edition.pharmacy.medicines,
+    },
+    config: {
+      version: edition.version, sourceVersion: edition.version,
+      taxonomyVersion: edition.taxonomy.taxonomyVersion,
+      approvedCaseIds: selectedCaseIds,
+      targetCounts: { otc: 0, prescription: 0 },
+    },
+    bindings: edition.pharmacy.medicines.map((medicine) => ({
+      identity: {
+        genericName: medicine.genericName, strength: medicine.strength, dosageFormId: medicine.dosageFormId,
+      },
+      teachingMedicineId: medicine.id,
+    })),
+  };
+  return planPersonalAssessment(game, publication, selectedCaseIds, personalMappings(game, resource));
 }
 
 export function applyPublishedCaseStates(config: PersonalPracticeConfig, index: LibraryIndex) {
@@ -112,12 +147,12 @@ export async function loadPersonalPractice(game: Game, signal?: AbortSignal) {
 }
 
 export async function loadPatientDialogue(
-  mode: 'personal' | 'teacher', version: string, signal: AbortSignal,
+  mode: 'personal' | 'teacher' | 'personal-assessment', version: string, signal: AbortSignal,
 ) {
-  if (mode === 'teacher' || mode === 'personal') {
+  if (mode === 'teacher' || mode === 'personal' || mode === 'personal-assessment') {
     try {
       const repository = await publicSheetsRepository(signal);
-      if (repository) return mode === 'teacher' ? {
+      if (repository) return mode !== 'personal' ? {
         schemaVersion: 1 as const, personalSourceVersion: '', teacherVersion: version,
         cases: await repository.dialogue(version, signal), teacherBrands: {},
       } : {
@@ -128,7 +163,7 @@ export async function loadPatientDialogue(
       if (signal.aborted) return undefined;
     }
   }
-  const paths = mode === 'teacher'
+  const paths = mode !== 'personal'
     ? [`simulation/dialogue/teacher/${encodeURIComponent(version)}.json`, 'simulation/dialogue.json']
     : ['simulation/dialogue.json'];
   for (const path of paths) {

@@ -34,7 +34,10 @@ export function operationReport(run: OperationRun) {
   const diagnostics = personal ? run.session.plan.diagnostics.length : 0;
   const summary = [
     '教學模擬用途，非實際用藥建議。',
-    personal ? '個人藥局營業體驗 · 學習與供應能力' : '教師指定藥局評量 · 成績',
+    personal
+      ? run.experience === 'assessment' ? '固定考卷 · 我的藥局營業練習' : '隨機個人練習 · 學習與供應能力'
+      : '教師指定藥局評量 · 成績',
+    ...(run.mode === 'personal' && run.assessmentCode ? [`考卷代碼：${run.assessmentCode}`] : []),
     `案例來源版本：${version}`,
     ...(run.mode === 'teacher' ? [`學生姓名：${run.session.studentName}`] : []),
     `完成 ${totals.questions} 題 · 預定 ${planned} 題 · 實際 ${cases.length} 題`,
