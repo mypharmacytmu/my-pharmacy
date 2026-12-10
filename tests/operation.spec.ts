@@ -489,7 +489,7 @@ test('reduced motion and repeat dialogue preserve the service clock across submi
   await page.getByRole('button', { name: '抱歉，這個我們藥局沒有賣', exact: true }).click();
   await submit(page);
   await page.getByRole('button', { name: '結束營業，查看成果' }).click();
-  await expect(page.locator('.result-score')).toHaveText('99.3 分！');
+  await expect(page.locator('.result-score')).toHaveText('這間藥局怎麼甚麼都沒賣?');
 });
 
 test('teacher dialogue and requirements remain readable when WebGL cannot start', async ({ page }) => {
