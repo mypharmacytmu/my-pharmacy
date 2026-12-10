@@ -239,15 +239,22 @@ test('empty personal stock retains both natural unavailability cases', async ({ 
 
 test('my pharmacy offers a published assessment code and keeps the student racks and shortage handling', async ({ page }) => {
   const edition = await openDemo(page);
+  const studentName = '個人藥局測試';
   await page.getByRole('button', { name: '進入我的藥局' }).click();
   await page.getByRole('button', { name: '開始營業' }).click();
   await expect(page.getByRole('button', { name: /隨機個人練習/ })).toBeVisible();
   await page.getByRole('button', { name: /輸入考卷代碼/ }).click();
   await page.getByLabel('考卷代碼').fill('demo31');
   await page.getByRole('button', { name: '載入考卷' }).click();
-  await expect(page.getByText(/考卷已驗證.*發布順序/)).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('載入成功，請輸入你的名字');
+  await expect(page.getByLabel('你的名字')).toBeVisible();
+  await expect(page.getByText(edition.version, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/發布順序|依題庫設定抽/)).toHaveCount(0);
+  await page.getByLabel('你的名字').fill(studentName);
   await page.getByRole('button', { name: '使用我的藥局開始' }).click();
   await expect(page.getByText('固定考卷 · 我的藥局營業練習')).toBeVisible();
+  await expect(page.getByText(edition.version, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/考卷代碼：|發布順序|依題庫設定抽/)).toHaveCount(0);
   await startService(page);
   await expect(page.getByText(edition.cases[0].prompt, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'OTC-02', exact: true }).click();
@@ -255,6 +262,19 @@ test('my pharmacy offers a published assessment code and keeps the student racks
   await page.getByRole('button', { name: '抱歉，這個我們藥局沒有賣', exact: true }).click();
   await submit(page);
   await expect(page.getByText('已完成這位病人的服務！')).toBeVisible();
+  await page.getByRole('button', { name: '接待下一位' }).click();
+  await startService(page);
+  await expect(page.locator('.prescription-sheet')).toContainText(edition.cases[1].prompt);
+  await page.getByRole('button', { name: '抱歉，這個我們藥局沒有賣', exact: true }).click();
+  await submit(page);
+  await expect(page.getByText('已完成這位病人的服務！')).toBeVisible();
+  await page.getByRole('button', { name: '結束營業，查看成果' }).click();
+  const results = page.getByRole('dialog');
+  await expect(results.getByRole('heading', { name: `${studentName}藥師，辛苦了！` })).toBeVisible();
+  await results.getByRole('button', { name: '查看詳細解析' }).click();
+  await expect(results.getByText(`學生姓名：${studentName}`, { exact: true })).toBeVisible();
+  await expect(results.getByText(`案例來源版本：${edition.version}`, { exact: true })).toHaveCount(0);
+  await expect(results.getByText(/考卷代碼：|發布順序|依題庫設定抽/)).toHaveCount(0);
 });
 
 test('personal assessment code errors stay in code mode and never fall back to random practice', async ({ page }) => {
