@@ -14,6 +14,8 @@ const safetyReason = {
   pregnancy_data_insufficient: '懷孕安全資料不足',
 };
 const rxField = { genericName: '學名', strength: '劑量', dosageFormId: '劑型' };
+const correctUnavailableThreshold = 2;
+const emptyPharmacyScoreMessage = '這間藥局怎麼甚麼都沒賣?';
 
 export function operationReport(run: OperationRun) {
   const attempts = operationAttempts(run);
@@ -32,6 +34,9 @@ export function operationReport(run: OperationRun) {
   };
   const planned = personal ? run.session.plan.planned.otc + run.session.plan.planned.prescription : cases.length;
   const diagnostics = personal ? run.session.plan.diagnostics.length : 0;
+  const correctUnavailableCount = personal ? attempts.filter(({ answer, scoring }) =>
+    answer.kind === 'unavailable' && scoring.detail.kind === 'unavailable' && scoring.detail.feasibility === 'unsolvable').length : 0;
+  const scoreMessage = correctUnavailableCount >= correctUnavailableThreshold ? emptyPharmacyScoreMessage : undefined;
   const summary = [
     '教學模擬用途，非實際用藥建議。',
     personal
@@ -41,8 +46,9 @@ export function operationReport(run: OperationRun) {
     ...(run.mode === 'teacher' ? [`學生姓名：${run.session.studentName}`] : run.studentName ? [`學生姓名：${run.studentName}`] : []),
     `完成 ${totals.questions} 題 · 預定 ${planned} 題 · 實際 ${cases.length} 題`,
     `OTC ${cases.filter((question) => question.kind === 'otc').length} 題 · RX ${cases.filter((question) => question.kind === 'prescription').length} 題`,
-    `總分 ${formatScore(totals.rawScore)}／${formatScore(totals.maximumScore)} · 百分制 ${formatScore(totals.percentage)}`,
-    `整體準確率 ${formatScore(totals.accuracy)}% · 總作答時間 ${formatScore(totals.elapsedSeconds)} 秒`,
+    scoreMessage ?? `總分 ${formatScore(totals.rawScore)}／${formatScore(totals.maximumScore)} · 百分制 ${formatScore(totals.percentage)}`,
+    ...(!scoreMessage ? [`整體準確率 ${formatScore(totals.accuracy)}%`] : []),
+    `總作答時間 ${formatScore(totals.elapsedSeconds)} 秒`,
     ...(personal ? run.session.plan.shortfalls.map((item) => `${item.kind === 'otc' ? 'OTC' : 'RX'} 減少 ${item.missing} 題：${item.reason === 'insufficient_scoring_data' ? '必要教學資料不足' : '核准案例不足'}`) : []),
     ...(diagnostics ? [`資料不足的未入選案例：${diagnostics} 題`] : []),
   ];
@@ -102,7 +108,7 @@ export function operationReport(run: OperationRun) {
   const rxSummary = strictRx.length
     ? `RX 全對 ${strictRx.filter(({ scoring }) => scoring.accuracy === 100).length}／${strictRx.length} 題`
     : undefined;
-  return { summary, items, rxSummary, score: formatScore(totals.percentage), count: totals.questions,
+  return { summary, items, rxSummary, score: formatScore(totals.percentage), scoreMessage, count: totals.questions,
     studentName: run.mode === 'teacher' ? run.session.studentName : run.studentName };
 }
 
@@ -133,8 +139,8 @@ async function exportPng(report: Report, date: string) {
   context.fillText(cardTitle, 42, 58);
   context.font = '400 25px sans-serif';
   context.fillText(report.studentName ? `${report.studentName} 藥師` : '藥師', 42, 112, 810);
-  context.font = '700 66px sans-serif';
-  context.fillText(`${report.score} 分`, 42, 200);
+  context.font = report.scoreMessage ? '700 34px sans-serif' : '700 66px sans-serif';
+  context.fillText(report.scoreMessage ?? `${report.score} 分`, 42, 200, 810);
   context.font = '400 25px sans-serif';
   context.fillText(`完成 ${report.count} 題 · ${date}`, 42, 252, 810);
   if (report.rxSummary) context.fillText(report.rxSummary, 42, 282, 810);
@@ -174,7 +180,9 @@ export function OperationResults({ report, onRestart }: { report: Report; onRest
         {report.items.map((item) => <OperationReview key={item.id} item={item} />)}
       </div> : <>
         <p>你這次的營業成績是……</p>
-        <p className="result-score">{report.score} 分！</p>
+        <p className={`result-score${report.scoreMessage ? ' result-score-message' : ''}`}>
+          {report.scoreMessage ?? `${report.score} 分！`}
+        </p>
         <p>完成 {report.count} 題</p>
         <p>每次練習都能讓下一次服務更熟練。</p>
       </>}
