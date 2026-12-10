@@ -45,7 +45,7 @@ async function pick(page: Page, rack: string, slot: number) {
   await page.getByRole('dialog', { name: '藥品標籤' }).getByRole('button', { name: '確定選擇' }).click();
 }
 
-async function expectResults(page: Page) {
+async function expectResults(page: Page, emptyPharmacyWarning = false) {
   await page.getByRole('button', { name: '結束營業，查看成果' }).click();
   const modal = page.getByRole('dialog');
   await expect(modal.getByText(/辛苦了！/)).toBeVisible();
@@ -53,6 +53,7 @@ async function expectResults(page: Page) {
   await expect(modal.getByText(/教師解析/)).toHaveCount(0);
   await capture(page, 'results');
   const score = await modal.locator('.result-score').innerText();
+  if (emptyPharmacyWarning) expect(score).toBe('這間藥局怎麼甚麼都沒賣?');
   const download = page.waitForEvent('download');
   await modal.getByRole('button', { name: '下載成績卡', exact: true }).click();
   const card = await download;
@@ -65,7 +66,12 @@ async function expectResults(page: Page) {
   expect(drawn).toContain(score.replace('！', ''));
   expect(drawn.join('')).not.toContain('教師解析');
   await modal.getByRole('button', { name: '查看詳細解析' }).click();
-  await expect(modal.getByText(/整體準確率 100.0%/)).toBeVisible();
+  if (emptyPharmacyWarning) {
+    await expect(modal.locator('.operation-summary').getByText('這間藥局怎麼甚麼都沒賣?', { exact: true })).toBeVisible();
+    await expect(modal.getByText(/整體準確率/)).toHaveCount(0);
+  } else {
+    await expect(modal.getByText(/整體準確率 100.0%/)).toBeVisible();
+  }
   await expect(modal.getByText(/教師解析/)).toHaveCount(2);
   await capture(page, 'analysis');
 }
@@ -234,7 +240,7 @@ test('empty personal stock retains both natural unavailability cases', async ({ 
     if (index === 0) await page.getByRole('button', { name: '接待下一位' }).click();
   }
   expect(remainingQuestions).toEqual([]);
-  await expectResults(page);
+  await expectResults(page, true);
 });
 
 test('my pharmacy offers a published assessment code and keeps the student racks and shortage handling', async ({ page }) => {
@@ -483,7 +489,7 @@ test('reduced motion and repeat dialogue preserve the service clock across submi
   await page.getByRole('button', { name: '抱歉，這個我們藥局沒有賣', exact: true }).click();
   await submit(page);
   await page.getByRole('button', { name: '結束營業，查看成果' }).click();
-  await expect(page.locator('.result-score')).toHaveText('99.3 分！');
+  await expect(page.locator('.result-score')).toHaveText('這間藥局怎麼甚麼都沒賣?');
 });
 
 test('teacher dialogue and requirements remain readable when WebGL cannot start', async ({ page }) => {

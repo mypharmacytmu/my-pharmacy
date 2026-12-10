@@ -37,6 +37,7 @@
 @media (prefers-reduced-motion: reduce) { .operation-patience[data-tone="expired"] { animation: none; } }
 .result-modal { width: min(40rem, calc(100% - 2rem)); max-height: 88dvh; background: #f5faef; }
 .result-modal .result-score { font-size: clamp(2.6rem, 8vw, 4.5rem); font-weight: 800; color: #146348; margin: .35rem 0; }
+.result-modal .result-score-message { font-size: clamp(1.35rem, 4.5vw, 2.25rem); line-height: 1.35; }
 .result-modal .operation-summary { max-height: 55dvh; padding-right: .6rem; overflow: auto; }
 .result-modal .actions { margin-top: .9rem; }
 .result-modal[open] { animation: scorecard-appear .22s ease-out; }
