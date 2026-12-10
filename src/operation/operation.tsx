@@ -205,7 +205,7 @@ function Question({ run, question, dialogue, dispatch }: {
     <p className="eyebrow">{mode === 'personal'
       ? run.experience === 'assessment' ? '固定考卷 · 我的藥局營業練習' : '隨機個人練習'
       : '教師指定藥局評量'}</p>
-    <h1 ref={startHeading} tabIndex={-1}>{locked ? '服務完成' : answering ? '病患服務' : '接待病患'}</h1>
+    <h1 ref={startHeading} tabIndex={-1}>{locked ? '服務完成' : answering ? '病人服務' : '接待病人'}</h1>
     <p>第 {runIndex + 1}／{operationCases(run).length} 題 · {question.kind === 'otc' ? 'OTC' : 'RX'}</p>
     {mode === 'personal' && <><p>
       預定 {run.session.plan.planned.otc + run.session.plan.planned.prescription} 題，
@@ -221,7 +221,7 @@ function Question({ run, question, dialogue, dispatch }: {
       <div>
         <div className="actions operation-tools">
           {phase !== 'entering' && !locked &&
-            <button ref={talkFallback} onClick={talk}>{answering ? '重看需求' : '與病患對話'}</button>}
+            <button ref={talkFallback} onClick={talk}>{answering ? '重看需求' : '與病人對話'}</button>}
           {rack && <button onClick={() => openRack()}>返回藥局總覽</button>}
           {!rack && <button onClick={() => camera('entrance')}>入口視角</button>}
           <button onClick={() => camera('overview')}>恢復預設視角</button>
@@ -256,9 +256,9 @@ function Question({ run, question, dialogue, dispatch }: {
               </li>;
             })}</ul>}
         </section>}
-        {!answering && <p role="status">{phase === 'entering' ? '病患正走向服務櫃檯…' : '請與病患對話，確認後開始服務。'}</p>}
+        {!answering && <p role="status">{phase === 'entering' ? '病人正走向服務櫃檯…' : '請與病人對話，確認後開始服務。'}</p>}
         {answering && <>
-        <h2>{question.kind === 'otc' ? '病患需求' : '處方箋'}</h2>
+        <h2>{question.kind === 'otc' ? '病人需求' : '處方箋'}</h2>
         <p className={question.kind === 'prescription' ? 'operation-prompt prescription-sheet' : 'operation-prompt'}>
           {question.kind === 'prescription' && <strong aria-hidden="true">Rx</strong>}
           {question.prompt}
@@ -273,7 +273,7 @@ function Question({ run, question, dialogue, dispatch }: {
         <label className="operation-patience" data-tone={
           displayElapsed >= question.targetSeconds ? (locked ? 'red' : 'expired') :
             displayElapsed >= question.targetSeconds * 0.8 ? 'red' : displayElapsed >= question.targetSeconds * 0.5 ? 'yellow' : 'green'
-        }>病患耐心
+        }>病人耐心
           <progress max={question.targetSeconds}
             value={Math.max(0, question.targetSeconds - displayElapsed)} />
         </label>
@@ -299,7 +299,7 @@ function Question({ run, question, dialogue, dispatch }: {
         </>}
         {message && <p role="alert">{message}</p>}
         {attempt && <>
-          <p role="status">已完成這位病患的服務！</p>
+          <p role="status">已完成這位病人的服務！</p>
           <button className="primary" onClick={() => {
             if (advancing.current) return;
             advancing.current = true;
@@ -332,7 +332,7 @@ class OperationSceneBoundary extends Component<{ children: ReactNode }, { unavai
 
   render() {
     return this.state.unavailable
-      ? <p role="status">無法顯示 3D 藥局。仍可與病患對話、查看需求和使用適用的無法供應選項。</p>
+      ? <p role="status">無法顯示 3D 藥局。仍可與病人對話、查看需求和使用適用的無法供應選項。</p>
       : this.props.children;
   }
 }

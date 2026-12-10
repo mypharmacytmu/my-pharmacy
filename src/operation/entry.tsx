@@ -89,27 +89,28 @@ export function PersonalStart({ game, onStart, onBack }: {
       <button className="primary" disabled={busy}>{busy ? '載入中…' : '載入考卷'}</button>
       <button type="button" disabled={busy} onClick={() => reset('choice')}>返回選擇方式</button>
     </form>}
-    {view === 'assessment' && loaded && <section>
-      <h2>{loaded.publication.edition.version}</h2>
-      <p role="status">考卷已驗證。{loaded.publication.schedule.kind === 'fixed'
-        ? `將依發布順序進行 ${loaded.publication.schedule.caseIds.length} 題。`
-        : `每次依題庫設定抽 OTC ${loaded.publication.schedule.counts.otc} 題、RX ${loaded.publication.schedule.counts.prescription} 題。`}</p>
+    {view === 'assessment' && loaded && <form onSubmit={(event) => {
+      event.preventDefault();
+      const studentName = String(new FormData(event.currentTarget).get('student')).trim();
+      if (!studentName) { setMessage('請輸入你的名字。'); return; }
+      try {
+        const plan = planPublishedAssessment(game, loaded.publication, selectTeacherSessionCaseIds(loaded.publication));
+        if (plan.status === 'cannot_start') { setMessage(explainPlanFailure(plan)); return; }
+        onStart({ mode: 'personal', experience: 'assessment', studentName,
+          session: createPersonalSession(plan), taxonomy: structuredClone(loaded.publication.edition.taxonomy),
+          scene: activateC05(snapshotScene(plan.snapshot, game)) });
+      } catch (error) {
+        console.debug('Personal assessment planning failed', error);
+        setMessage('考卷已載入，但無法建立本次練習。請確認藥品資料後重試。');
+      }
+    }}>
+      <p role="status">載入成功，請輸入你的名字</p>
+      <label>你的名字<input required name="student" autoComplete="off" /></label>
       <div className="actions">
-        <button className="primary" onClick={() => {
-          try {
-            const plan = planPublishedAssessment(game, loaded.publication, selectTeacherSessionCaseIds(loaded.publication));
-            if (plan.status === 'cannot_start') { setMessage(explainPlanFailure(plan)); return; }
-            onStart({ mode: 'personal', experience: 'assessment', assessmentCode: loaded.code,
-              session: createPersonalSession(plan), taxonomy: structuredClone(loaded.publication.edition.taxonomy),
-              scene: activateC05(snapshotScene(plan.snapshot, game)) });
-          } catch (error) {
-            console.debug('Personal assessment planning failed', error);
-            setMessage('考卷已載入，但無法建立本次練習。請確認藥品資料後重試。');
-          }
-        }}>使用我的藥局開始</button>
-        <button onClick={() => { setLoaded(undefined); setMessage(''); }}>輸入其他代碼</button>
+        <button className="primary">使用我的藥局開始</button>
+        <button type="button" onClick={() => { setLoaded(undefined); setMessage(''); }}>輸入其他代碼</button>
       </div>
-    </section>}
+    </form>}
     {message && view === 'assessment' && <p role="alert">{message}</p>}
     <button onClick={onBack}>返回我的藥局</button>
   </section>;

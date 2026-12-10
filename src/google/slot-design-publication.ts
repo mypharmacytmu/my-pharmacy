@@ -3,7 +3,7 @@ import { slots } from '../model';
 import type { Bank, SlotDesign } from '../case-bank/model';
 import type { MedicineReference } from '../simulation/model';
 import { googleSession } from './session';
-import { PublicSheetsRepository } from './published';
+import { clearPublicSheetsCache, PublicSheetsRepository } from './published';
 import { SheetsClient } from './sheets';
 import { readMedicineImageRecords, markMedicineImagePublished, type MedicineImageRecord } from './case-images';
 import { publishDriveImage, revokePublishedImage } from './drive';
@@ -98,12 +98,14 @@ export async function publishSlotDesign(design: SlotDesign, bank: Bank, actor?: 
     const index = (await repository.readAll()).get('publication_index') ?? [];
     const current = [...index].reverse().find((row) => String(row.content_type) === 'slot_design' && String(row.code) === prepared.code);
     if (current && String(current.version_id) === prepared.versionId && String(current.sha256) === prepared.sha256) {
+      await clearPublicSheetsCache();
       await Promise.allSettled(publishedRecords.map(({ record, url }) => markMedicineImagePublished(record, url, publishedAt)));
       await audit('published');
       return { code: prepared.code, versionId: prepared.versionId, publishedAt, repeated: true };
     }
     await publicClient.append('publication_index!A:F', [['slot_design', prepared.code, true, prepared.versionId, publishedAt, prepared.sha256]]);
     repository.clearPageCache();
+    await clearPublicSheetsCache();
     const active = await repository.currentSlotDesign(prepared.code);
     if (!active || active.versionId !== prepared.versionId || active.sha256 !== prepared.sha256)
       throw new Error('目前格位指標更新後讀回驗證失敗。');
