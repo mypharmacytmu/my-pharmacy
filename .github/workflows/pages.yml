@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy_production:
+        description: 'Deploy to production GitHub Pages'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -75,7 +81,7 @@ jobs:
         run: node scripts/verify-c05-pages-browser.mjs .c05-source
 
   build-production:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true))
     needs: verify
     runs-on: ubuntu-latest
     environment:
@@ -134,7 +140,7 @@ jobs:
           path: dist
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true))
     needs: build-production
     runs-on: ubuntu-latest
     permissions:
