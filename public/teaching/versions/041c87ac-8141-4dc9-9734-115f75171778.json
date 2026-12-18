@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "title": "OTC – Dermatitis",
+  "version": "041c87ac-8141-4dc9-9734-115f75171778",
+  "medicines": [
+    {
+      "genericName": "Petrolatum / Mineral oil / Lanolin alcohol / Panthenol / Glycerin / Bisabolol / Ceresin",
+      "strength": "Petrolatum 41%; others 未提供含量",
+      "dosageFormId": "ointment",
+      "brand": "Aquaphor Healing Ointment",
+      "template": "bottle",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/de2026-01-1-3c04c461a1.webp"
+    },
+    {
+      "genericName": "White petrolatum USP",
+      "strength": "100%",
+      "dosageFormId": "ointment",
+      "brand": "Vaseline Original Healing Jelly",
+      "template": "bottle",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/de2026-02-1-511219a742.webp"
+    },
+    {
+      "genericName": "Licochalcone A / Ceramide NP / Omega-6 fatty acids / Decanediol / Menthoxypropanediol",
+      "strength": "未提供含量",
+      "dosageFormId": "cream",
+      "brand": "Eucerin Advanced Repair Cream",
+      "template": "bottle",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/de2026-03-1-4dd925d50a.webp"
+    },
+    {
+      "genericName": "Avena sativa (oat) kernel flour / oil / extract",
+      "strength": "未提供含量",
+      "dosageFormId": "cream",
+      "brand": "Aveeno Skin Relief Moisture Repair Cream",
+      "template": "bottle",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/de2026-04-1-22ef00547c.webp"
+    },
+    {
+      "genericName": "Hydroxyethyl urea / Ceramide NP / AP / EOP / Butyrospermum parkii butter",
+      "strength": "未提供含量",
+      "dosageFormId": "lotion",
+      "brand": "CeraVe Intensive Moisturising Lotion",
+      "template": "bottle",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/de2026-05-1-3f23e8515b.webp"
+    },
+    {
+      "genericName": "Hydrocortisone",
+      "strength": "10 mg",
+      "dosageFormId": "cream",
+      "brand": "吉舒乳膏",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/de2026-06-1-9a87fdb8bb.webp"
+    }
+  ]
+}

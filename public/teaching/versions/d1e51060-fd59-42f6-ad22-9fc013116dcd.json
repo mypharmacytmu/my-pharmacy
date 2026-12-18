@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "title": "OTC – Wound & Acne",
+  "version": "d1e51060-fd59-42f6-ad22-9fc013116dcd",
+  "medicines": [
+    {
+      "genericName": "Benzoyl peroxide",
+      "strength": "50 mg/g",
+      "dosageFormId": "gel",
+      "brand": "雅若凝膠",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-01-1-4193229f79.webp"
+    },
+    {
+      "genericName": "Tretinoin",
+      "strength": "0.5 mg/g",
+      "dosageFormId": "cream",
+      "brand": "喜多愛膚乳膏",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-02-1-1dc214d94e.webp"
+    },
+    {
+      "genericName": "Tretinoin",
+      "strength": "1 mg/g",
+      "dosageFormId": "cream",
+      "brand": "愛潔膚乳膏",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-03-1-af5093c9cd.webp"
+    },
+    {
+      "genericName": "Salicylic acid",
+      "strength": "2%",
+      "dosageFormId": "topical-solution",
+      "brand": "Paula’s Choice 2% BHA Liquid Exfoliant",
+      "template": "bottle",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-04-1-a4c6ab804c.webp"
+    },
+    {
+      "genericName": "Salicylic acid",
+      "strength": "2%",
+      "dosageFormId": "lotion",
+      "brand": "CeraVe Blemish Control Cleanser",
+      "template": "bottle",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-05-1-e8a66b4fa7.webp"
+    },
+    {
+      "genericName": "Neomycin sulfate",
+      "strength": "5 mg/g",
+      "dosageFormId": "ointment",
+      "brand": "新黴素軟膏",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-06-1-3fdb641ce8.webp"
+    },
+    {
+      "genericName": "Neomycin sulfate / Bacitracin zinc",
+      "strength": "5 mg/g / 12.5 mg/g",
+      "dosageFormId": "ointment",
+      "brand": "利膚外傷軟膏",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-07-1-01e7415596.webp"
+    },
+    {
+      "genericName": "Neomycin (as sulfate) / Bacitracin (as zinc) / Polymyxin B (as sulfate)",
+      "strength": "3.5 mg/g potency / 400 units/g potency / 5000 units/g potency",
+      "dosageFormId": "ointment",
+      "brand": "使皮新 Spersin",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-08-1-c2172e3819.webp"
+    },
+    {
+      "genericName": "Camphor / Menthol / Eucalyptus oil / Methyl salicylate / Turpentine oil / Titanium dioxide / Petrolatum base",
+      "strength": "未提供含量",
+      "dosageFormId": "ointment",
+      "brand": "曼秀雷敦軟膏",
+      "template": "bottle",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-09-1-e24a538d07.webp"
+    },
+    {
+      "genericName": "Povidone-iodine",
+      "strength": "100 mg/mL",
+      "dosageFormId": "topical-solution",
+      "brand": "全碘",
+      "template": "bottle",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-10-1-f703ed6971.webp"
+    },
+    {
+      "genericName": "Hydrogen peroxide",
+      "strength": "30 mg/mL",
+      "dosageFormId": "topical-solution",
+      "brand": "雙氧水",
+      "template": "bottle",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-11-1-87ef2103d2.webp"
+    },
+    {
+      "genericName": "Sodium chloride",
+      "strength": "9 mg/mL",
+      "dosageFormId": "topical-solution",
+      "brand": "沖洗用食鹽水",
+      "template": "pouch",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/wa2026-12-1-13d9e73106.webp"
+    }
+  ]
+}

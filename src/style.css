@@ -655,3 +655,13 @@ button.operation-start { min-height: 52px; padding: .75rem 1.4rem; font-weight: 
   box-shadow: 0 3px 9px #13594333; }
 button.operation-start:hover { filter: brightness(1.08); }
 button.operation-start:active { box-shadow: none; }
+/* 管理清單：分類與進貨來源篩選 */
+.catalog-controls {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 0.9rem;
+  margin-bottom: 0.6rem;
+}
+.catalog-controls .picker-count { margin-bottom: 0; }
+.medicine-list .supply-label { color: var(--muted); }

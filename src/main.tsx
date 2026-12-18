@@ -5,6 +5,7 @@ import {
   initialGame,
   formLabel,
   previewSupply,
+  importSupply,
   removeMedicine,
   upsert,
   type Medicine,
@@ -43,7 +44,7 @@ function App() {
     setPage('operation');
   }, []);
   const [edit, setEdit] = useState<Medicine>();
-  const [pack, setPack] = useState<TeachingPack>();
+  const [pack, setPack] = useState<TeachingPack & { code: string }>();
   const [result, setResult] = useState<ReturnType<typeof previewSupply>>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -201,7 +202,7 @@ function App() {
               />
             )}
             {page === 'catalog' && (
-              <MedicineList catalog={game.catalog}>
+              <MedicineList catalog={game.catalog} managementFilters>
                 {(med) => (
                   <div className="actions">
                     <button
@@ -221,7 +222,7 @@ function App() {
                         );
                         if (
                           confirm(
-                            `刪除 ${med.genericName}？將清空 ${references.length} 個格位${references.length ? '：' + references.join('、') : ''}。`,
+                            `刪除 ${med.brand ? `${med.genericName}（${med.brand}）` : med.genericName}？將清空 ${references.length} 個格位${references.length ? '：' + references.join('、') : ''}。`,
                           )
                         )
                           setGame(removeMedicine(game, med.id));
@@ -284,17 +285,8 @@ function App() {
                         className="primary"
                         onClick={() => {
                           try {
-                            const next = previewSupply(
-                              game.catalog,
-                              pack.medicines,
-                            );
-                            setGame({
-                              ...game,
-                              catalog: next.fresh.reduce(
-                                (catalog, input) => upsert(catalog, input),
-                                game.catalog,
-                              ),
-                            });
+                            const next = importSupply(game.catalog, pack.medicines, pack.code);
+                            setGame({ ...game, catalog: next.catalog });
                             setPack(undefined);
                             setResult(next);
                           } catch (err) {
@@ -360,6 +352,7 @@ function BatchList({ batch }: { batch: ReturnType<typeof previewSupply> }) {
               {batch[key].map((m, i) => (
                 <li key={i}>
                   {m.genericName} · {m.strength} · {formLabel(m.dosageFormId)}
+                  {m.brand ? ` · ${m.brand}` : ''}
                 </li>
               ))}
             </ul>

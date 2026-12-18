@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "title": "OTC – Allergic Rhinitis",
+  "version": "4097d95a-274a-4040-b784-c8c56e81dcdf",
+  "medicines": [
+    {
+      "genericName": "Glycyrrhizin / Orotic acid / Chlorpheniramine maleate / Pyridoxine hydrochloride",
+      "strength": "50 mg / 35 mg / 5 mg / 2 mg",
+      "dosageFormId": "capsule",
+      "brand": "敏的抗過敏膠囊",
+      "template": "box",
+      "image": "images/ar2026-01-1-eaff6976ac.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": "OTC"
+    },
+    {
+      "genericName": "Cetirizine hydrochloride",
+      "strength": "10 mg",
+      "dosageFormId": "tablet",
+      "brand": "理冒敏寧",
+      "template": "box",
+      "image": "images/ar2026-02-1-03c3e7af5d.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": "OTC"
+    },
+    {
+      "genericName": "Chlorpheniramine maleate / Lidocaine HCl / Methyl salicylate / DL-Menthol / DL-Camphor",
+      "strength": "10 mg / 30 mg / 10 mg / 10 mg / 5 mg",
+      "dosageFormId": "cream",
+      "brand": "強力施美藥膏",
+      "template": "box",
+      "image": "images/ar2026-03-1-61f31d44b0.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": "OTC"
+    },
+    {
+      "genericName": "Diphenhydramine hydrochloride",
+      "strength": "10 mg",
+      "dosageFormId": "tablet",
+      "brand": "柏那",
+      "template": "bottle",
+      "image": "images/ar2026-04-1-ad91d00c19.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": "OTC"
+    },
+    {
+      "genericName": "Loratadine",
+      "strength": "10 mg",
+      "dosageFormId": "tablet",
+      "brand": "納寧錠 (Clarityne)",
+      "template": "box",
+      "image": "images/ar2026-05-1-ebfb6e2b94.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": "OTC"
+    },
+    {
+      "genericName": "Fexofenadine hydrochloride",
+      "strength": "60 mg",
+      "dosageFormId": "tablet",
+      "brand": "汎敏定",
+      "template": "box",
+      "image": "images/ar2026-06-1-a006bcf6e9.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": "OTC"
+    },
+    {
+      "genericName": "Fluticasone propionate",
+      "strength": "50 mcg/spray",
+      "dosageFormId": "nasal-spray",
+      "brand": "歐治鼻舒敏",
+      "template": "box",
+      "image": "images/ar2026-07-1-62370659fe.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": "OTC"
+    },
+    {
+      "genericName": "Econazole nitrate / Triamcinolone acetonide",
+      "strength": "10 mg (1%) / 1 mg (0.1%)",
+      "dosageFormId": "cream",
+      "brand": "益膚清 (Econazine)",
+      "template": "box",
+      "image": "images/ar2026-08-1-aadb91ed8b.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": "OTC"
+    },
+    {
+      "genericName": "Sodium chloride",
+      "strength": "未提供濃度",
+      "dosageFormId": "nasal-spray",
+      "brand": "歐治鼻鼻用海水噴霧器",
+      "template": "bottle",
+      "image": "images/ar2026-09-1-adb8cb8894.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": null
+    },
+    {
+      "genericName": "Cromolyn sodium",
+      "strength": "40 mg",
+      "dosageFormId": "nasal-spray",
+      "brand": "敏保鼻用噴液劑",
+      "template": "bottle",
+      "image": "images/ar2026-10-1-1135cb9d12.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": "RX"
+    },
+    {
+      "genericName": "Mometasone furoate",
+      "strength": "50 mcg",
+      "dosageFormId": "nasal-spray",
+      "brand": "內舒拿 (Nasonex)",
+      "template": "box",
+      "image": "images/ar2026-11-1-e699b0b30b.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": "OTC"
+    },
+    {
+      "genericName": "Xylometazoline HCl",
+      "strength": "1 mg/mL",
+      "dosageFormId": "nasal-spray",
+      "brand": "樂佐寧 (Nazoline)",
+      "template": "box",
+      "image": "images/ar2026-12-1-30e5fa84fd.webp",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "classification": "OTC"
+    }
+  ]
+}

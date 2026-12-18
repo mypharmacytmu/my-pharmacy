@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "title": "OTC – Myalgia",
+  "version": "6878be25-8cdf-41d0-b039-4c4246142a97",
+  "medicines": [
+    {
+      "genericName": "Methyl salicylate / L-Menthol",
+      "strength": "1460 mg/118 mL / 438 mg/118 mL",
+      "dosageFormId": "topical-solution",
+      "brand": "撒隆巴斯噴劑",
+      "template": "bottle",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/my2026-01-1-c78b861a84.webp"
+    },
+    {
+      "genericName": "Methyl salicylate / L-Menthol / dl-Camphor / Tocopherol acetate",
+      "strength": "123.4 mg / 112.1 mg / 24.3 mg / 39.1 mg",
+      "dosageFormId": "transdermal-patch",
+      "brand": "撒隆巴斯貼布",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/my2026-02-1-b4fce201f8.webp"
+    },
+    {
+      "genericName": "Diclofenac sodium",
+      "strength": "60 mg/patch (12 g, 10 × 14 cm)",
+      "dosageFormId": "transdermal-patch",
+      "brand": "非炎酸痛水性貼布",
+      "template": "pouch",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/my2026-04-1-874edbafd2.webp"
+    },
+    {
+      "genericName": "Diclofenac sodium",
+      "strength": "10 mg",
+      "dosageFormId": "gel",
+      "brand": "非炎 Voren-G",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/my2026-05-1-698e864c03.webp"
+    },
+    {
+      "genericName": "Diclofenac sodium",
+      "strength": "60 mg/patch (12 g, 10 × 14 cm)",
+      "dosageFormId": "transdermal-patch",
+      "brand": "普拿疼肌立水性酸痛藥布",
+      "template": "pouch",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/my2026-06-1-3453e3b3e9.webp"
+    },
+    {
+      "genericName": "Flurbiprofen",
+      "strength": "40 mg/patch (14 g, 10 × 14 cm)",
+      "dosageFormId": "transdermal-patch",
+      "brand": "Flurbi Pap 40",
+      "template": "pouch",
+      "classification": "RX",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/my2026-07-1-a460a58be5.webp"
+    },
+    {
+      "genericName": "Indomethacin",
+      "strength": "70 mg/patch (14 g, 10 × 14 cm)",
+      "dosageFormId": "transdermal-patch",
+      "brand": "痛得貼藥膠布",
+      "template": "pouch",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/my2026-08-1-feb171d4bb.webp"
+    },
+    {
+      "genericName": "Ketoprofen",
+      "strength": "30 mg/patch (14 g, 10 × 14 cm)",
+      "dosageFormId": "transdermal-patch",
+      "brand": "切痛寧藥膠布",
+      "template": "pouch",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/my2026-09-1-86486d20d4.webp"
+    },
+    {
+      "genericName": "Root of Moghania extract / Bergamot essential oil / Fresh chili juice / Peppermint essential oil / Eucalyptus essential oil / Wintergreen essential oil / Resin",
+      "strength": "未提供含量",
+      "dosageFormId": "transdermal-patch",
+      "brand": "一條根貼布",
+      "template": "pouch",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/my2026-10-1-287efe891e.webp"
+    },
+    {
+      "genericName": "Saposhnikovia root / Mugwort / Moutan bark / Carpesium fruit / Cimicifuga rhizome / Sophora root / Lycopodium herb / Red peony root / Sichuan pepper / Licorice root / Jin Bu Huan / Tienchi ginseng / Menthol / Methyl salicylate",
+      "strength": "未提供各成分含量; ethanol added to 1 mL",
+      "dosageFormId": "topical-solution",
+      "brand": "肌樂噴劑",
+      "template": "bottle",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/my2026-11-1-ed9c3fb76a.webp"
+    },
+    {
+      "genericName": "Methyl salicylate / L-Menthol / dl-Camphor / Chlorpheniramine maleate / Thymol / 4-Hydroxy-3-methoxybenzyl nonylic acid amide",
+      "strength": "未提供含量",
+      "dosageFormId": "topical-solution",
+      "brand": "按摩樂外用液劑",
+      "template": "bottle",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/my2026-12-1-1c2d5b07d4.webp"
+    }
+  ]
+}

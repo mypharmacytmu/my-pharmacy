@@ -11,7 +11,7 @@ import {
   validatePack,
   type CodeIndex,
 } from '../src/teaching';
-import { identity } from '../src/model';
+import { productIdentity } from '../src/model';
 
 const directory = 'public/teaching';
 const indexPath = `${directory}/index.json`;
@@ -146,7 +146,7 @@ for (const [code, entry] of Object.entries(current.codes)) {
     throw new Error(`歷史版本缺少原始檔案：${code}`);
   const ids = new Set<string>();
   for (const med of pack.medicines) {
-    const key = identity(med);
+    const key = productIdentity(med);
     if (ids.has(key))
       throw new Error(`${code} 中含有重複藥品：${med.genericName}`);
     ids.add(key);

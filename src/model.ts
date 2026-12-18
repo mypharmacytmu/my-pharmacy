@@ -71,6 +71,8 @@ export interface MedicineInput {
 }
 export interface Medicine extends MedicineInput {
   id: string;
+  /** 教材進貨來源，僅在本次個人藥局使用。 */
+  supplyCode?: string;
 }
 
 export const formLabel = (id: string) => {
@@ -87,6 +89,10 @@ export const identity = (medicine: MedicineInput) =>
     medicine.strength.replace(/\s/gu, '').toLowerCase(),
     medicine.dosageFormId,
   ]);
+
+// Inventory products distinguish brands; simulation scoring retains the upstream three-field identity.
+export const productIdentity = (medicine: MedicineInput) =>
+  JSON.stringify([identity(medicine), (medicine.brand ?? '').trim().replace(/\s+/gu, ' ').toLowerCase()]);
 
 const paletteIds = Object.keys(palettes) as Palette[];
 export function paletteFor(medicine: MedicineInput): Palette {
@@ -147,12 +153,18 @@ export function upsert(
   catalog: Medicine[],
   input: MedicineInput,
   id = crypto.randomUUID() as string,
+  supplyCode?: string,
 ) {
   validateMedicine(input);
-  if (catalog.some((m) => m.id !== id && identity(m) === identity(input)))
-    throw new Error('已有相同學名、劑量及劑型的藥品。');
-  const item = { ...input, id };
-  return catalog.some((m) => m.id === id)
+  if (catalog.some((m) => m.id !== id && productIdentity(m) === productIdentity(input)))
+    throw new Error('已有相同學名、劑量、劑型及商品名的藥品。');
+  const existing = catalog.find((m) => m.id === id);
+  const origin = existing ? existing.supplyCode : supplyCode;
+  const item: Medicine = { ...input, id };
+  // 來源由進貨流程決定，避免編輯藥品時更換或遺失代碼。
+  if (origin) item.supplyCode = origin;
+  else delete item.supplyCode;
+  return existing
     ? catalog.map((m) => (m.id === id ? item : m))
     : [...catalog, item];
 }
@@ -161,16 +173,46 @@ export function previewSupply<T extends MedicineInput>(
   catalog: Medicine[],
   batch: T[],
 ) {
-  const seen = new Set(catalog.map(identity));
+  const seen = new Set(catalog.map(productIdentity));
   const fresh: T[] = [];
   const duplicates: T[] = [];
   for (const input of batch) {
     validateMedicine(input);
-    const key = identity(input);
+    const key = productIdentity(input);
     (seen.has(key) ? duplicates : fresh).push(input);
     seen.add(key);
   }
   return { fresh, duplicates };
+}
+
+export function importSupply(catalog: Medicine[], batch: MedicineInput[], code: string) {
+  const result = previewSupply(catalog, batch);
+  return {
+    ...result,
+    catalog: result.fresh.reduce(
+      (items, input) => upsert(items, input, undefined, code),
+      catalog,
+    ),
+  };
+}
+
+export const catalogClassifications = ['全部', 'OTC', 'RX', '未分類'] as const;
+export type CatalogClassification = (typeof catalogClassifications)[number];
+export const manualSupply = 'manual';
+export function supplyCodes(catalog: Medicine[]) {
+  return [...new Set(catalog.flatMap((m) => m.supplyCode ? [m.supplyCode] : []))].sort();
+}
+export function filterCatalog(
+  catalog: Medicine[],
+  query: string,
+  classification: CatalogClassification,
+  supply: string = '',
+) {
+  return searchCatalog(catalog, query).filter(
+    (m) =>
+      (classification === '全部' || (m.classification ?? '未分類') === classification) &&
+      (!supply || (supply === manualSupply ? !m.supplyCode : m.supplyCode === supply)),
+  );
 }
 
 export function searchCatalog(catalog: Medicine[], query: string) {

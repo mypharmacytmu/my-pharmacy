@@ -147,9 +147,16 @@ export async function loadIndex(signal?: AbortSignal) {
 export async function loadPack(raw: string, signal: AbortSignal) {
   const { publicSheetsRepository } = await import('./google/published');
   const sheets = await publicSheetsRepository(signal);
-  if (sheets) return loadPackImages(await sheets.loadTeachingPack(raw, signal), signal);
   const code = normalizeCode(raw);
-  const index = await loadIndex(signal);
+  if (sheets) return { ...(await loadPackImages(await sheets.loadTeachingPack(code, signal), signal)), code };
+  return loadBundledPack(code, signal);
+}
+
+/** Read the repository's bundled teaching assets for local practice or explicit teacher import.
+ * Cloud-enabled student sessions never fall back here after a cloud error or missing code. */
+export async function loadBundledPack(raw: string, signal: AbortSignal) {
+  const code = normalizeCode(raw);
+  const index = validateIndex(await (await fetchResource('index.json', signal)).json());
   const entry = index.codes[code];
   if (!entry) throw new Error('找不到這組教材代碼。');
   if (!entry.active) throw new Error('這組代碼已停用。');
@@ -157,7 +164,7 @@ export async function loadPack(raw: string, signal: AbortSignal) {
     await (await fetchResource(entry.manifest, signal)).json(),
     entry.manifest,
   );
-  return loadPackImages(pack, signal);
+  return { ...(await loadPackImages(pack, signal)), code };
 }
 
 async function loadPackImages(pack: TeachingPack, signal: AbortSignal) {

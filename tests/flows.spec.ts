@@ -511,3 +511,82 @@ test('學名與商品名搜尋、整格替換及丟棄', async ({ page }) => {
   ).toBeVisible();
   await expect(row('Beta Example')).toBeVisible();
 });
+
+test('同成分不同品牌可各自進貨，再次匯入均判斷為重複', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: '我要管理藥品' }).click();
+  await page.getByRole('button', { name: /從已知的代碼進貨/ }).click();
+  await page.getByLabel('教材代碼').fill('AN2026');
+  await page.getByRole('button', { name: '預覽進貨' }).click();
+  await expect(page.getByText('新增 7 項')).toBeVisible();
+  await expect(page.getByText(/Acetaminophen · 500 mg · .*Tylenol Extra Strength/)).toBeVisible();
+  await expect(page.getByText(/Acetaminophen · 500 mg · .*普拿疼速效/)).toBeVisible();
+  await page.getByRole('button', { name: '確認進貨' }).click();
+  await expect(page.getByRole('heading', { name: '進貨完成' })).toBeVisible();
+  await page.getByRole('button', { name: '預覽進貨' }).click();
+  await expect(page.getByText('重複品項，不可加入 7 項').last()).toBeVisible();
+});
+
+
+test('管理清單可同時篩選進貨代碼、分類與搜尋，編輯保留來源', async ({ page }) => {
+  const item = { dosageFormId: 'tablet', strength: '500 mg' };
+  const first = { ...item, genericName: 'Batch OTC', classification: 'OTC' };
+  await page.route('**/teaching/index.json', (route) => route.fulfill({ json: {
+    schemaVersion: 1, codes: {
+      AR2026: { active: true, manifest: 'versions/first.json' },
+      GI2026: { active: true, manifest: 'versions/second.json' },
+    },
+  } }));
+  await page.route('**/teaching/versions/first.json', (route) => route.fulfill({ json: {
+    schemaVersion: 1, title: 'First', version: 'first',
+    medicines: [first, { ...item, genericName: 'Batch Unknown', classification: null }],
+  } }));
+  await page.route('**/teaching/versions/second.json', (route) => route.fulfill({ json: {
+    schemaVersion: 1, title: 'Second', version: 'second',
+    medicines: [first, { ...item, genericName: 'Batch RX', classification: 'RX' }],
+  } }));
+  await page.goto('./');
+  await page.getByRole('button', { name: '我要管理藥品' }).click();
+  await page.getByRole('button', { name: /從已知的代碼進貨/ }).click();
+  for (const code of ['ar2026', 'GI2026']) {
+    await page.getByLabel('教材代碼').fill(code);
+    await page.getByRole('button', { name: '預覽進貨' }).click();
+    await page.getByRole('button', { name: '確認進貨' }).click();
+    await expect(page.getByRole('heading', { name: '進貨完成' })).toBeVisible();
+  }
+  await page.getByRole('button', { name: '← 返回管理藥品' }).click();
+  await page.getByRole('button', { name: /我要進貨/ }).click();
+  await fillMedicine(page, 'Manual');
+  await page.getByRole('button', { name: '新增藥品' }).click();
+  const select = page.getByLabel('進貨批號（教材代碼）');
+  const rows = page.locator('.medicine-list > li');
+  const classification = (name: string) => page.getByRole('group', { name: '藥品分類' }).getByRole('button', { name, exact: true });
+  await expect(rows).toHaveCount(4);
+  await select.selectOption('AR2026');
+  await expect(rows).toHaveCount(2);
+  await classification('OTC').click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Batch OTC');
+  await classification('RX').click();
+  await expect(rows).toHaveCount(0);
+  await select.selectOption('GI2026');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Batch RX');
+  await rows.first().getByRole('button', { name: '編輯' }).click();
+  await page.getByLabel('英文學名').fill('Batch RX Edited');
+  await page.getByRole('button', { name: '儲存修改' }).click();
+  await select.selectOption('GI2026');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Batch RX Edited');
+  await select.selectOption('AR2026');
+  await classification('未分類').click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Batch Unknown');
+  await page.getByLabel('搜尋學名或商品名').fill('nothing');
+  await expect(rows).toHaveCount(0);
+  await page.getByRole('button', { name: '清除篩選' }).click();
+  await expect(rows).toHaveCount(4);
+  await select.selectOption('manual');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Manual');
+});

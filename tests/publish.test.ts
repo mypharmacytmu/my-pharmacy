@@ -17,7 +17,7 @@ it('發布檢查解碼圖檔、禁止歷史覆寫並允許停用及重新啟用'
       spawnSync(
         process.execPath,
         [
-          resolve('node_modules/tsx/dist/cli.mjs'),
+          '--import', import.meta.resolve('tsx'),
           resolve('scripts/check-teaching.ts'),
           ...(base ? [base] : []),
         ],

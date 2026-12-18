@@ -3,6 +3,12 @@ import {
   addRack,
   forms,
   initialGame,
+  identity,
+  productIdentity,
+  importSupply,
+  filterCatalog,
+  supplyCodes,
+  manualSupply,
   nameRack,
   packages,
   place,
@@ -45,7 +51,7 @@ describe('個人藥品與固定模型', () => {
       expect(() => upsert([], { ...tablet, [key]: ' ' })).toThrow();
     expect(upsert([], tablet)).toHaveLength(1);
   });
-  it('使用三欄正規化且不換算劑量', () => {
+  it('使用四欄商品識別且保留三欄臨床匹配、不換算劑量', () => {
     const catalog = upsert([], tablet, 'x');
     expect(() =>
       upsert(catalog, {
@@ -70,6 +76,40 @@ describe('個人藥品與固定模型', () => {
         'ACTI',
       ),
     ).toHaveLength(1);
+  });
+  it('保留不同商品名，但拒絕同品牌重複與編輯碰撞', () => {
+    const a = { ...tablet, brand: 'Brand A' };
+    const b = { ...tablet, brand: 'Brand B' };
+    const first = upsert([], a, 'a');
+    const both = upsert(first, b, 'b');
+    expect(both.map((m) => m.brand)).toEqual(['Brand A', 'Brand B']);
+    expect(() => upsert(both, { ...a, brand: ' BRAND   A ' })).toThrow();
+    expect(() => upsert(both, a, 'b')).toThrow();
+    expect(upsert(both, { ...a, image: 'new.png' }, 'a')).toHaveLength(2);
+    expect(previewSupply(both, [a, b]).duplicates).toEqual([a, b]);
+    expect(previewSupply([], [{ ...tablet, brand: ' ' }, tablet]).duplicates)
+      .toEqual([tablet]);
+    expect(identity(a)).toBe(identity(b));
+    expect(productIdentity(a)).not.toBe(productIdentity(b));
+  });
+  it('進貨代碼與分類交集、重複進貨及編輯保留來源', () => {
+    const otc = { ...tablet, classification: 'OTC' as const };
+    const rx = { ...tablet, brand: 'RX brand', classification: 'RX' as const };
+    const unknown = { ...tablet, brand: 'Unknown brand', classification: null };
+    const first = importSupply([], [otc, unknown], 'AR2026');
+    const second = importSupply(first.catalog, [otc, rx], 'GI2026');
+    const catalog = upsert(second.catalog, { ...tablet, brand: 'Manual' });
+    expect(second.duplicates).toEqual([otc]);
+    expect(supplyCodes(catalog)).toEqual(['AR2026', 'GI2026']);
+    expect(filterCatalog(catalog, '', 'OTC', 'AR2026')).toHaveLength(1);
+    expect(filterCatalog(catalog, '', 'OTC', 'GI2026')).toHaveLength(0);
+    expect(filterCatalog(catalog, 'brand', '未分類', 'AR2026')).toHaveLength(1);
+    expect(filterCatalog(catalog, '', 'RX', 'GI2026')).toHaveLength(1);
+    expect(filterCatalog(catalog, '', '全部', manualSupply)).toHaveLength(1);
+    expect(filterCatalog(catalog, '', '未分類')).toHaveLength(2);
+    const edited = upsert(catalog, { ...otc, brand: 'Edited' }, catalog[0].id);
+    expect(edited[0].supplyCode).toBe('AR2026');
+    expect(filterCatalog(edited, '', '全部', 'AR2026')).toHaveLength(2);
   });
   it('核對所有固定劑型及映射順序與幾何尺寸', () => {
     const ordered =
@@ -99,8 +139,8 @@ describe('個人藥品與固定模型', () => {
     expect(
       previewSupply(catalog, [tablet, second, { ...second, brand: 'Skipped' }]),
     ).toEqual({
-      fresh: [second],
-      duplicates: [tablet, { ...second, brand: 'Skipped' }],
+      fresh: [second, { ...second, brand: 'Skipped' }],
+      duplicates: [tablet],
     });
     expect(() =>
       previewSupply(catalog, [second, { ...tablet, strength: '' }]),

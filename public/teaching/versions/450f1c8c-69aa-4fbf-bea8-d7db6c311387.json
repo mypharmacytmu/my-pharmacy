@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "title": "OTC – GI",
+  "version": "450f1c8c-69aa-4fbf-bea8-d7db6c311387",
+  "medicines": [
+    {
+      "genericName": "Bisacodyl",
+      "strength": "5 mg",
+      "dosageFormId": "enteric-coated-tablet",
+      "brand": "倍加麗便秘藥",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-01-1-42edcc9406.webp"
+    },
+    {
+      "genericName": "Magnesium aluminum hydroxide carbonate hydrate (Hydrotalcite)",
+      "strength": "100 mg/mL",
+      "dosageFormId": "oral-suspension",
+      "brand": "適胃康",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-02-1-495d2f491e.webp"
+    },
+    {
+      "genericName": "Aluminum hydroxide dried gel / Magnesium hydroxide / Simethicone",
+      "strength": "200 mg (eq. 153 mg aluminum hydroxide) / 200 mg / 25 mg",
+      "dosageFormId": "tablet",
+      "brand": "固胃皆樂",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-03-1-c3467ddf58.webp"
+    },
+    {
+      "genericName": "Loperamide hydrochloride",
+      "strength": "2 mg",
+      "dosageFormId": "capsule",
+      "brand": "淨痢止瀉",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-04-1-042079979c.webp"
+    },
+    {
+      "genericName": "Sennosides",
+      "strength": "20 mg (as Sennoside A+B 12 mg)",
+      "dosageFormId": "tablet",
+      "brand": "便通樂",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-05-1-3681a99fad.webp"
+    },
+    {
+      "genericName": "Polymigel / Synthetic hydrotalcite / Sodium bicarbonate / Dimethylpolysiloxane / Sodium copper chlorophyllin / Scopolia extract powder",
+      "strength": "269.2 mg / 230.8 mg / 146.2 mg / 15.4 mg / 23.1 mg / 76.9 mg",
+      "dosageFormId": "granules",
+      "brand": "New Saclon Plus",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-06-1-4ea74aa40f.webp"
+    },
+    {
+      "genericName": "Methylmethionine sulfonium chloride / Sodium bicarbonate / Magnesium carbonate / Precipitated calcium carbonate / Diluted scopolia extract powder / Perilla herb extract / Powdered swertia herb / Biodiastase 2000 / Lipase AP12",
+      "strength": "25 mg / 116.67 mg / 41.67 mg / 200 mg / 15 mg (eq. 5 mg extract) / 5 mg (eq. 45 mg herb) / 5 mg / 4 mg / 2.5 mg",
+      "dosageFormId": "tablet",
+      "brand": "克潰精錠 α",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-07-1-c66821addd.webp"
+    },
+    {
+      "genericName": "Aluminum hydroxide / Magnesium hydroxide / Simethicone",
+      "strength": "40 mg / 40 mg / 4 mg",
+      "dosageFormId": "oral-suspension",
+      "brand": "舒達胃",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-08-1-9aba9c32e1.webp"
+    },
+    {
+      "genericName": "Bisacodyl / Sennoside",
+      "strength": "5 mg / 13.33 mg",
+      "dosageFormId": "tablet",
+      "brand": "便通便 Pantonpan",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-09-1-d07b011335.webp"
+    },
+    {
+      "genericName": "Pantoprazole",
+      "strength": "20 mg",
+      "dosageFormId": "enteric-coated-tablet",
+      "brand": "必胃康",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-11-1-1efaee2acc.webp"
+    },
+    {
+      "genericName": "Bismuth subnitrate / Bismuth subgallate / Albumin tannate",
+      "strength": "33.3 mg / 44.4 mg / 44.4 mg",
+      "dosageFormId": "tablet",
+      "brand": "暮帝納斯 Boterasu",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-12-1-96d3b6b6d3.webp"
+    },
+    {
+      "genericName": "Acrinol / Albumin tannate / Berberine chloride (anhydrous) / Scopolia extract powder / Thiamine mononitrate / Riboflavin",
+      "strength": "7.5 mg / 75 mg / 14 mg / 12.75 mg (eq. 4.25 mg extract) / 1.25 mg / 0.5 mg",
+      "dosageFormId": "tablet",
+      "brand": "大正止瀉藥錠",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-13-1-9db3fa1793.webp"
+    },
+    {
+      "genericName": "Dioctahedral smectite",
+      "strength": "3 g",
+      "dosageFormId": "powder",
+      "brand": "舒腹寧易 SmectaGo",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-14-1-6279e9fc5e.webp"
+    },
+    {
+      "genericName": "Berberine chloride / Bismuth subcarbonate / Diphenhydramine hydrochloride / Papaverine hydrochloride",
+      "strength": "100 mg / 90 mg / 10 mg / 10 mg",
+      "dosageFormId": "capsule",
+      "brand": "痢舒能膠囊",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/gi2026-15-1-a2d87d5410.webp"
+    }
+  ]
+}

@@ -5,7 +5,11 @@ import {
   packages,
   palettes,
   paletteFor,
-  searchCatalog,
+  catalogClassifications,
+  filterCatalog,
+  manualSupply,
+  supplyCodes,
+  type CatalogClassification,
   templateFor,
   type Medicine,
   type MedicineInput,
@@ -291,29 +295,29 @@ export function MedicineForm({
   );
 }
 
-const classifications = ['全部', 'RX', 'OTC', '未分類'] as const;
-
 export function MedicineList({
   catalog,
   children,
   shelfPicker = false,
+  managementFilters = false,
 }: {
   catalog: Medicine[];
   children: (med: Medicine) => React.ReactNode;
   shelfPicker?: boolean;
+  managementFilters?: boolean;
 }) {
   const [query, setQuery] = useState('');
   const [classification, setClassification] =
-    useState<(typeof classifications)[number]>('全部');
+    useState<CatalogClassification>('全部');
+  const [supply, setSupply] = useState('');
   const results = useRef<HTMLDivElement>(null);
-  const matches = searchCatalog(catalog, query).filter(
-    (item) =>
-      classification === '全部' ||
-      (item.classification ?? '未分類') === classification,
-  );
+  const codes = supplyCodes(catalog);
+  // 刪掉該來源的最後一項時仍可返回全部，不會卡在已不存在的選項。
+  const activeSupply = supply === manualSupply || codes.includes(supply) ? supply : '';
+  const matches = filterCatalog(catalog, query, classification, activeSupply);
   return (
     <div className={shelfPicker ? 'shelf-picker' : undefined}>
-      <div className={shelfPicker ? 'shelf-picker-controls' : undefined}>
+      <div className={shelfPicker ? 'shelf-picker-controls' : managementFilters ? 'catalog-controls' : undefined}>
         <label>
           搜尋學名或商品名
           <input
@@ -325,10 +329,23 @@ export function MedicineList({
             type="search"
           />
         </label>
-        {shelfPicker && (
+        {managementFilters && (
+          <label>
+            進貨批號（教材代碼）
+            <select
+              value={activeSupply}
+              onChange={(e) => setSupply(e.target.value)}
+            >
+              <option value="">全部進貨批號</option>
+              {codes.map((code) => <option key={code} value={code}>{code}</option>)}
+              <option value={manualSupply}>自行進貨</option>
+            </select>
+          </label>
+        )}
+        {(shelfPicker || managementFilters) && (
           <>
             <div className="picker-filters" role="group" aria-label="藥品分類">
-              {classifications.map((filter) => (
+              {catalogClassifications.map((filter) => (
                 <button
                   key={filter}
                   type="button"
@@ -341,9 +358,16 @@ export function MedicineList({
                   {filter}
                 </button>
               ))}
+              {managementFilters && (query || activeSupply || classification !== '全部') && (
+                <button type="button" onClick={() => {
+                  setQuery('');
+                  setSupply('');
+                  setClassification('全部');
+                }}>清除篩選</button>
+              )}
             </div>
             <p className="picker-count" aria-live="polite">
-              符合條件：{matches.length} 種藥品
+              符合條件：{matches.length} 種藥品{managementFilters ? ' / 共 ' + catalog.length + ' 種' : ''}
             </p>
           </>
         )}
@@ -363,6 +387,7 @@ export function MedicineList({
                 <div>
                   <strong>{m.genericName}</strong> <span>{m.strength}</span>
                   {m.brand && <small>{m.brand}</small>}
+                  {managementFilters && <small className="supply-label">進貨來源：{m.supplyCode ?? '自行進貨'}</small>}
                 </div>
                 <span className="pill">{m.classification ?? '未分類'}</span>
                 {children(m)}

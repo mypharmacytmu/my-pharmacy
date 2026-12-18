@@ -73,6 +73,12 @@ async function expectResults(page: Page, emptyPharmacyWarning = false) {
     await expect(modal.getByText(/整體準確率 100.0%/)).toBeVisible();
   }
   await expect(modal.getByText(/教師解析/)).toHaveCount(2);
+  await expect(modal.getByText('本題未附文獻連結。', {exact:true})).toHaveCount(2);
+  const detailDownload = page.waitForEvent('download');
+  await modal.getByRole('button', {name:'下載完整詳解',exact:true}).click();
+  const detailFile = await detailDownload;
+  expect(detailFile.suggestedFilename()).toBe('My-Pharmacy-詳細解析.txt');
+  expect(await readFile((await detailFile.path())!, 'utf8')).toContain('教師解析');
   await capture(page, 'analysis');
 }
 

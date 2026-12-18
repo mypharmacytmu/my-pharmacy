@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "title": "OTC – Common Cold",
+  "version": "64ab930a-a2c9-4c8c-8028-1c6f2af22ab3",
+  "medicines": [
+    {
+      "genericName": "Chlorhexidine hydrochloride / Glycyrrhiza extract",
+      "strength": "5 mg / 20 mg",
+      "dosageFormId": "tablet",
+      "brand": "理冒喉悅",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-01-1-ec528af008.webp"
+    },
+    {
+      "genericName": "Acetaminophen / dl-Methylephedrine hydrochloride / Chlorpheniramine maleate / Caffeine anhydrous / Thiamine mononitrate / Riboflavin / Ascorbic acid",
+      "strength": "300 mg / 10 mg / 2.1 mg / 30 mg / 4.5 mg / 4 mg / 21 mg",
+      "dosageFormId": "capsule",
+      "brand": "永克風膠囊",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-02-1-7f51c6da8e.webp"
+    },
+    {
+      "genericName": "Acetaminophen / Pseudoephedrine hydrochloride / Triprolidine hydrochloride / Noscapine hydrochloride / Caffeine anhydrous",
+      "strength": "325 mg / 30 mg / 1.25 mg / 15 mg / 30 mg",
+      "dosageFormId": "capsule",
+      "brand": "克風咳膠囊",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-03-1-af4874a5a1.webp"
+    },
+    {
+      "genericName": "Acetaminophen / Phenylephrine hydrochloride / Dextromethorphan hydrobromide / Caffeine anhydrous / Chlorpheniramine maleate / Ascorbic acid",
+      "strength": "325 mg / 5 mg / 15 mg / 37.5 mg / 2 mg / 125 mg per sachet",
+      "dosageFormId": "granules",
+      "brand": "綜合感冒熱飲",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-04-1-3316125afe.webp"
+    },
+    {
+      "genericName": "Loratadine",
+      "strength": "10 mg",
+      "dosageFormId": "tablet",
+      "brand": "柔樂坦",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-05-1-6c9dccfc56.webp"
+    },
+    {
+      "genericName": "Acetaminophen / Dextromethorphan HBr / Potassium guaiacolsulfonate / Carbinoxamine maleate / Caffeine anhydrous / Riboflavin",
+      "strength": "150 mg / 7.5 mg / 30 mg / 1.25 mg / 15 mg / 1.667 mg per tablet",
+      "dosageFormId": "tablet",
+      "brand": "大正百保能感冒錠",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-06-1-2a721561b5.webp"
+    },
+    {
+      "genericName": "Chlorpheniramine maleate / dl-Methylephedrine HCl / Caffeine anhydrous",
+      "strength": "4 mg / 20 mg / 50 mg per capsule",
+      "dosageFormId": "capsule",
+      "brand": "大正百保能鼻炎膠囊",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-07-1-d88cb4dbae.webp"
+    },
+    {
+      "genericName": "Codeine phosphate / dl-Methylephedrine HCl / Carbinoxamine maleate / Platycodon fluidextract / Glycyrrhiza extract",
+      "strength": "0.48 mg / 2.5 mg / 0.4 mg / 100 mg / 8 mg per mL",
+      "dosageFormId": "syrup",
+      "brand": "大正百保能止咳糖漿",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-08-1-761e4181a6.webp"
+    },
+    {
+      "genericName": "Acetaminophen / Ethenzamide / Codeine phosphate / Chlorpheniramine maleate / dl-Methylephedrine hydrochloride / Caffeine anhydrous",
+      "strength": "100 mg / 83.33 mg / 3 mg / 1.25 mg / 6.67 mg / 20 mg per capsule",
+      "dosageFormId": "capsule",
+      "brand": "斯斯感冒膠囊",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-09-1-3a7c0849b3.webp"
+    },
+    {
+      "genericName": "Pseudoephedrine HCl / Chlorpheniramine maleate / Belladonna total alkaloids / Monoammonium glycyrrhizinate / Caffeine anhydrous",
+      "strength": "60 mg / 3 mg / 0.13 mg / 20 mg / 40 mg per capsule",
+      "dosageFormId": "capsule",
+      "brand": "斯斯鼻炎膠囊",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-10-1-b61bfd72a7.webp"
+    },
+    {
+      "genericName": "Dextromethorphan HBr / dl-Methylephedrine HCl / Noscapine / Potassium guaiacolsulfonate / Carbinoxamine maleate",
+      "strength": "20 mg / 25 mg / 20 mg / 90 mg / 4 mg per capsule",
+      "dosageFormId": "capsule",
+      "brand": "斯斯咳嗽膠囊",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-11-1-d3c86ba2e3.webp"
+    },
+    {
+      "genericName": "Acetylcysteine",
+      "strength": "200 mg",
+      "dosageFormId": "granules",
+      "brand": "欣化痰舒",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-12-1-8f3ade03d0.webp"
+    },
+    {
+      "genericName": "Acetylcysteine",
+      "strength": "200 mg",
+      "dosageFormId": "granules",
+      "brand": "愛克痰 Actein",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-13-1-7ca8b9169d.webp"
+    },
+    {
+      "genericName": "Acetylcysteine",
+      "strength": "600 mg",
+      "dosageFormId": "tablet",
+      "brand": "Actein 發泡錠",
+      "template": "box",
+      "classification": "RX",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/cc2026-14-1-2a7a9e16ed.webp"
+    }
+  ]
+}
