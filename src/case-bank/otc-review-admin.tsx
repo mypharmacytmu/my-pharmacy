@@ -13,7 +13,7 @@ export default function OtcReviewAdmin() {
     <p role="note" className="cloud-warning">教師審查草稿・未核准、未發布。僅供教學設計及計分試算，不供實際用藥決策或學生正式評量。產品分類沿用現有教材，仍須逐項核對 TFDA 仿單；沒有自動判定未分類產品為 OTC。</p>
     <p>既有示範病人案例請至 <a href="#cases">案例題庫</a> 查看；學生示範考卷代碼 DEMO31 不受影響。</p>
     <div className="bank-grid">
-      <label>疾病主題<select value={theme} onChange={e => setTheme(e.target.value)}><option value="">全部疾病主題</option>{themes.map(t => <option key={t}>{t}</option>)}</select></label>
+      <label>疾病主題<select aria-label="疾病主題" value={theme} onChange={e => setTheme(e.target.value)}><option value="">全部疾病主題</option>{themes.map(t => <option key={t}>{t}</option>)}</select></label>
       <label>搜尋主題案例<input placeholder="案例名稱、ID 或進貨代碼" value={search} onChange={e => setSearch(e.target.value)} /></label>
     </div>
     <p role="status">顯示 {shown.length} / {reviewCases.length} 題草稿</p>
@@ -33,7 +33,7 @@ function ReviewCard({row}: {row: ReviewCase}) {
     <summary><strong>{row.title}</strong> · {row.theme} · {row.code} · {row.id}</summary>
     <h3>病人情境</h3><p>{row.prompt}</p>
     <h3>藥品適用性核對表</h3>
-    <label>依案例判定篩選<select value={verdict} onChange={e => setVerdict(e.target.value as Verdict | '')}>
+    <label>依案例判定篩選<select aria-label="依案例判定篩選" value={verdict} onChange={e => setVerdict(e.target.value as Verdict | '')}>
       <option value="">全部判定</option>{Object.entries(verdictLabels).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
     </select></label>
     <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',textAlign:'left'}}>
@@ -45,7 +45,7 @@ function ReviewCard({row}: {row: ReviewCase}) {
     </table></div>
     <h3>評分依據與試算（滿分 100）</h3>
     <p>本題採單一主要產品選擇：優先 50 分、條件式 25 分、不適合 0 分、安全警訊 0 分且安全項目不得分（總分上限 40）。待核對品項不計分，須人工審查。其餘項目由教師核對。</p>
-    <label>試算選擇商品<select value={chosen} onChange={e=>setChosen(e.target.value)}><option value="">請選一項</option>{row.products.map(p=><option key={p.id} value={p.id}>{p.brand} — {p.strength}</option>)}</select></label>
+    <label>試算選擇商品<select aria-label="試算選擇商品" value={chosen} onChange={e=>setChosen(e.target.value)}><option value="">請選一項</option>{row.products.map(p=><option key={p.id} value={p.id}>{p.brand} — {p.strength}</option>)}</select></label>
     <p><label><input type="checkbox" checked={assessment} onChange={e=>setAssessment(e.target.checked)}/> Assessment（20 分）：{row.assessment}</label></p>
     <p><label><input type="checkbox" checked={safety} onChange={e=>setSafety(e.target.checked)}/> Medication Safety（20 分）：{row.safety}</label></p>
     <p><label><input type="checkbox" checked={counsel} onChange={e=>setCounsel(e.target.checked)}/> Patient Counseling（10 分）：{row.counsel}</label></p>
