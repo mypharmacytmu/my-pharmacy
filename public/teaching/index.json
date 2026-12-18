@@ -13,6 +13,34 @@
       "active": true,
       "manifest": "versions/9c73ba8f-2a98-4df4-b0a0-d886b66c1622.json"
     },
+    "AR2026": {
+      "active": true,
+      "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json"
+    },
+    "GI2026": {
+      "active": true,
+      "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json"
+    },
+    "WA2026": {
+      "active": true,
+      "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json"
+    },
+    "AN2026": {
+      "active": true,
+      "manifest": "versions/73e73768-17b5-4572-aa72-c4e5c5ce5960.json"
+    },
+    "CC2026": {
+      "active": true,
+      "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json"
+    },
+    "DE2026": {
+      "active": true,
+      "manifest": "versions/041c87ac-8141-4dc9-9734-115f75171778.json"
+    },
+    "MY2026": {
+      "active": true,
+      "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json"
+    },
     "TEST66": {
       "active": true,
       "manifest": "versions/bf04492b-8785-4e0c-b0ac-aa523c0113b9.json"

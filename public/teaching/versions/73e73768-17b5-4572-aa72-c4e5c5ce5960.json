@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "title": "OTC – Analgesic",
+  "version": "73e73768-17b5-4572-aa72-c4e5c5ce5960",
+  "medicines": [
+    {
+      "genericName": "Acetaminophen / Caffeine anhydrous",
+      "strength": "500 mg / 65 mg",
+      "dosageFormId": "tablet",
+      "brand": "斯斯解痛加強錠",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/an2026-01-1-9b71494415.webp"
+    },
+    {
+      "genericName": "Acetaminophen",
+      "strength": "500 mg",
+      "dosageFormId": "tablet",
+      "brand": "Tylenol Extra Strength",
+      "template": "box",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/an2026-02-1-a1e669e09a.webp"
+    },
+    {
+      "genericName": "Acetaminophen",
+      "strength": "500 mg",
+      "dosageFormId": "tablet",
+      "brand": "普拿疼速效",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/an2026-03-1-dfda513cc7.webp"
+    },
+    {
+      "genericName": "Ibuprofen / Magnesium oxide / Allylisopropylacetylurea / Caffeine anhydrous",
+      "strength": "150 mg / 100 mg / 60 mg / 80 mg",
+      "dosageFormId": "tablet",
+      "brand": "EVE Quick",
+      "template": "box",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/an2026-04-1-a4b9bd163f.webp"
+    },
+    {
+      "genericName": "Ibuprofen",
+      "strength": "200 mg",
+      "dosageFormId": "capsule",
+      "brand": "理冒伊普",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/an2026-05-1-1ce8bf5622.webp"
+    },
+    {
+      "genericName": "Ibuprofen / Caffeine anhydrous / Powdered glycyrrhiza / Peony root extract",
+      "strength": "450 mg / 240 mg / 300 mg / 125 mg",
+      "dosageFormId": "granules",
+      "brand": "改源 IB 止痛",
+      "template": "box",
+      "classification": "OTC",
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/an2026-06-1-29579ffa26.webp"
+    },
+    {
+      "genericName": "Diclofenac sodium",
+      "strength": "10 mg",
+      "dosageFormId": "gel",
+      "brand": "普拿疼肌立酸痛凝膠",
+      "template": "box",
+      "classification": null,
+      "crop": {
+        "mode": "contain",
+        "x": 0.5,
+        "y": 0.5,
+        "zoom": 1
+      },
+      "image": "images/an2026-07-1-daea8edebd.webp"
+    }
+  ]
+}

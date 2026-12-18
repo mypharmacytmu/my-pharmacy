@@ -2,6 +2,7 @@ import { prescriptionAnswerIds } from '../simulation/model';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { formLabel } from '../model';
 import { download } from '../download';
+import { parseExplanation, renderExplanationText } from './explanation';
 import { availableInventory, checkSafety } from '../simulation/engine';
 import { operationAttempts, operationCases, operationSnapshot, operationTotals, type OperationRun } from './run';
 
@@ -49,6 +50,7 @@ export function operationReport(run: OperationRun) {
     scoreMessage ?? `總分 ${formatScore(totals.rawScore)}／${formatScore(totals.maximumScore)} · 百分制 ${formatScore(totals.percentage)}`,
     ...(!scoreMessage ? [`整體準確率 ${formatScore(totals.accuracy)}%`] : []),
     `總作答時間 ${formatScore(totals.elapsedSeconds)} 秒`,
+    '本版成績依選藥準確率與作答時間計算；臨床問診及衛教能力尚未獨立計分。',
     ...(personal ? run.session.plan.shortfalls.map((item) => `${item.kind === 'otc' ? 'OTC' : 'RX'} 減少 ${item.missing} 題：${item.reason === 'insufficient_scoring_data' ? '必要教學資料不足' : '核准案例不足'}`) : []),
     ...(diagnostics ? [`資料不足的未入選案例：${diagnostics} 題`] : []),
   ];
@@ -102,7 +104,7 @@ export function operationReport(run: OperationRun) {
       }
     }
     lines.push(`教師解析：${question.explanation}`);
-    return { id: question.id, title: `第 ${index + 1} 題｜${question.title}`, lines };
+    return { id: question.id, title: `第 ${index + 1} 題｜${question.title}`, lines, explanation: parseExplanation(question.explanation) };
   });
   const strictRx = attempts.filter(({ question }) => question.kind === 'prescription' && question.answerMedicineIds);
   const rxSummary = strictRx.length
@@ -118,8 +120,22 @@ type ReviewItem = Report['items'][number];
 export function OperationReview({ item }: { item: ReviewItem }) {
   return <article className="operation-review">
     <h3>{item.title}</h3>
-    {item.lines.map((line, index) => <p key={index}>{line}</p>)}
+    {item.lines.slice(0, -1).map((line, index) => <p key={index}>{line}</p>)}
+    <section className="operation-explanation">
+      <h4>教師解析</h4>
+      <p className="operation-prompt">{item.explanation.text || '本題未提供詳細解析。'}</p>
+      {item.explanation.references.length > 0 ? <>
+        <h5>參考文獻與指引</h5>
+        <ul>{item.explanation.references.map(({label,url}) => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{label}</a></li>)}</ul>
+      </> : <p className="operation-reference-note">本題未附文獻連結。</p>}
+    </section>
   </article>;
+}
+
+export function reportExplanationText(report: Report) {
+  return [report.summary.join('\n'), ...report.items.map(item =>
+    [item.title, ...item.lines.slice(0, -1), '教師解析：', renderExplanationText(item.explanation)].join('\n')
+  )].join('\n\n');
 }
 
 const cardTitle = 'My Pharmacy v25｜成績卡';
@@ -184,7 +200,8 @@ export function OperationResults({ report, onRestart }: { report: Report; onRest
           {report.scoreMessage ?? `${report.score} 分！`}
         </p>
         <p>完成 {report.count} 題</p>
-        <p>每次練習都能讓下一次服務更熟練。</p>
+        <p>本次成績依選藥準確率與作答時間計算；臨床問診及衛教尚未獨立計分。</p>
+        <p>查看詳細解析可閱讀各題作答結果、教師說明及已附的參考文獻。</p>
       </>}
       <div className="actions">
         <button onClick={() => setDetails(!details)}>{details ? '返回成績卡' : '查看詳細解析'}</button>
@@ -193,6 +210,7 @@ export function OperationResults({ report, onRestart }: { report: Report; onRest
           try { await exportPng(report, date); }
           catch { setError('無法產生成績 PNG，請重試。'); }
         }}>下載成績卡</button>
+        {details && <button onClick={() => download(new Blob(['\uFEFF', reportExplanationText(report)], {type:'text/plain;charset=utf-8'}), 'My-Pharmacy-詳細解析.txt')}>下載完整詳解</button>}
         {onRestart && <button onClick={onRestart}>再來一次</button>}
         <button onClick={close}>關閉</button>
       </div>

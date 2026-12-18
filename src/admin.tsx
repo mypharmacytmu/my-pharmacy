@@ -13,6 +13,7 @@ import { upsert, type Medicine } from './model';
 import {
   checkHistory,
   loadIndex,
+  loadBundledPack,
   manifestPath,
   normalizeCode,
   uniqueForPublication,
@@ -33,9 +34,11 @@ import { setPublicationActive } from './google/publication';
 import { publicSheetsRepository } from './google/published';
 import { readBank } from './case-bank/storage';
 import type { MedicineReference } from './simulation/model';
+import { bundled2026Codes, mergeBundledTeachingDraft } from './bundled-teaching-draft';
 
 const CaseBankAdmin = lazy(() => import('./case-bank/admin'));
-const sections = [['overview', '總覽'], ['catalog', '藥品與字典'], ['cases', '案例題庫'], ['slots', '組卷格位'], ['assessments', '教師評量'], ['teaching', '藥品教案']] as const;
+const OtcReviewAdmin = lazy(() => import('./case-bank/otc-review-admin'));
+const sections = [['overview', '總覽'], ['catalog', '藥品與字典'], ['cases', '案例題庫'], ['slots', '組卷格位'], ['assessments', '教師評量'], ['teaching', '藥品教案'], ['otc-review', '疾病主題案例庫']] as const;
 const legacySections: ReadonlyMap<string, (typeof sections)[number][0]> = new Map([['#medicine', 'teaching'], ['#import', 'cases'], ['#release', 'assessments'],
   ['#dictionary', 'catalog'], ['#publish', 'cases']] as const);
 const activeSection = () => sections.find(([key]) => location.hash === '#' + key)?.[0] ?? legacySections.get(location.hash) ?? 'overview';
@@ -166,6 +169,7 @@ function Admin() {
   }, []);
   const [draft, setDraft] = useState<Draft>();
   const [theme, setTheme] = useState(emptyTheme);
+  const [bundleCode, setBundleCode] = useState<string>(bundled2026Codes[0]);
   const [editing, setEditing] = useState<Medicine | 'new'>();
   const [index, setIndex] = useState<CodeIndex>();
   const [busy, setBusy] = useState(false);
@@ -218,10 +222,10 @@ function Admin() {
             {sections.slice(1).map(([key, name], index) => <a key={key} className="dashboard-card" href={'#' + key}>
               <strong>{index + 1}. {name}</strong><span>{key === 'catalog' ? '維護共用藥品 ID、適應症、分類與圖片' :
                 key === 'cases' ? '新增、編輯或以 Excel 匯入案例' : key === 'slots' ? '依組卷編號設定 C-05 藥架格位' :
-                key === 'assessments' ? '選題、檢查可作答性並發布代碼' : '以共用藥品建立獨立教材與 QR code'}</span>
+                key === 'assessments' ? '選題、檢查可作答性並發布代碼' : key === 'otc-review' ? '依疾病主題查看待核准案例、產品判定與評分試算' : '以共用藥品建立獨立教材與 QR code'}</span>
             </a>)}</div>
           <p><a href={`${import.meta.env.BASE_URL}CASE_BANK_GUIDE.html`}>開啟題庫操作手冊</a> · <a href={`${import.meta.env.BASE_URL}ADMIN_GUIDE.html`}>開啟藥品教案手冊</a></p>
-        </section> : section !== 'teaching' ? <Suspense fallback={<p role="status">正在載入題庫功能…</p>}>
+        </section> : section === 'otc-review' ? <Suspense fallback={<p role="status">正在載入疾病主題案例庫…</p>}><OtcReviewAdmin /></Suspense> : section !== 'teaching' ? <Suspense fallback={<p role="status">正在載入題庫功能…</p>}>
           <CaseBankAdmin tab={section as BankTab} />
         </Suspense> : <>
         <h1>藥品教案</h1>
@@ -247,6 +251,26 @@ function Admin() {
         </details>}
         {draft && (
           <fieldset disabled={busy}>
+            {googleSession() && <section className="panel">
+              <h2>匯入 2026 教材草稿</h2>
+              <p>從版本庫匯入教材和圖片至私人教案草稿；不會發布或改動既有公開代碼。相同商品識別沿用既有草稿內容，請核對分類及圖片後再發布。</p>
+              <label>2026 教材代碼<select value={bundleCode} onChange={e => setBundleCode(e.target.value)}>
+                {bundled2026Codes.map(code => <option key={code}>{code}</option>)}
+              </select></label>
+              <button onClick={() => {
+                if (!confirm('確認匯入 '+bundleCode+' 到團隊私人 Google 教案草稿？此操作不會發布教材。')) return;
+                void run(async () => {
+                  const store = new GooglePublicationStore();
+                  if (await store.findIndex('teaching', bundleCode) || await store.findIndex('assessment', bundleCode))
+                    throw new Error('此代碼已經發布或停用，請勿重複匯入。');
+                  const pack = await loadBundledPack(bundleCode, new AbortController().signal);
+                  const result = mergeBundledTeachingDraft(draft, pack, bundleCode);
+                  await persist(result.draft);
+                  setTheme(result.theme);
+                  setFeedback(`教材草稿已匯入：新增 ${result.added} 項、沿用既有 ${result.reused} 項。請核對後再發布。`);
+                });
+              }}>匯入所選教材草稿</button>
+            </section>}
             <section className="panel">
               <h2>教材藥品</h2>
               <p>教案藥品沿用共用藥品 ID；需要新增或修改主資料時，請先到<a href="#catalog">藥品與字典</a>。</p>
@@ -363,7 +387,7 @@ function Admin() {
                           })
                         }
                       />
-                      {m.genericName} · {m.strength}
+                      {m.genericName} · {m.strength}{m.brand ? ' · ' + m.brand : ''}
                     </label>
                   </li>
                 ))}
@@ -375,7 +399,7 @@ function Admin() {
                   .filter((m) => m !== undefined)
                   .map((m) => (
                     <li key={m.id}>
-                      {m.genericName} · {m.strength}
+                      {m.genericName} · {m.strength}{m.brand ? ' · ' + m.brand : ''}
                     </li>
                   ))}
               </ol>

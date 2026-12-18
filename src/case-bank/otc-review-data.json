@@ -1,0 +1,1590 @@
+[
+  {
+    "id": "AR-D01",
+    "code": "AR2026",
+    "theme": "Allergic Rhinitis / 過敏性鼻炎",
+    "title": "駕車族的季節性鼻過敏",
+    "prompt": "28 歲成人接觸花粉後兩天打噴嚏、鼻癢、清鼻水，無發燒、鼻塞不明顯；每天開車通勤，無已知藥物過敏、未使用其他藥、無重大共病或懷孕。欲選一項藥品。",
+    "assessment": "辨識間歇性鼻過敏；詢問症狀、誘因及駕駛需求。",
+    "safety": "避免具明顯鎮靜風險的第一代抗組織胺；確認用藥後個人反應及是否適合駕駛。",
+    "counsel": "說明依仿單使用，若症狀持續或影響睡眠、出現喘或其他異常應就醫。",
+    "sources": [
+      [
+        "Rhinitis practice parameter 2020",
+        "https://pubmed.ncbi.nlm.nih.gov/32707227/"
+      ]
+    ],
+    "products": [
+      {
+        "id": "AR2026:1",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "敏的抗過敏膠囊",
+        "genericName": "Glycyrrhizin / Orotic acid / Chlorpheniramine maleate / Pyridoxine hydrochloride",
+        "strength": "50 mg / 35 mg / 5 mg / 2 mg",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "第一代抗組織胺成分可能影響駕駛警覺性，本題避免。"
+      },
+      {
+        "id": "AR2026:2",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "理冒敏寧",
+        "genericName": "Cetirizine hydrochloride",
+        "strength": "10 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "alternative",
+        "reason": "Cetirizine 可能造成嗜睡；要評估駕駛時安全。"
+      },
+      {
+        "id": "AR2026:3",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "強力施美藥膏",
+        "genericName": "Chlorpheniramine maleate / Lidocaine HCl / Methyl salicylate / DL-Menthol / DL-Camphor",
+        "strength": "10 mg / 30 mg / 10 mg / 10 mg / 5 mg",
+        "dosageFormId": "cream",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "皮膚外用劑型不處理鼻部過敏。"
+      },
+      {
+        "id": "AR2026:4",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "柏那",
+        "genericName": "Diphenhydramine hydrochloride",
+        "strength": "10 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "第一代抗組織胺成分可能影響駕駛警覺性，本題避免。"
+      },
+      {
+        "id": "AR2026:5",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "納寧錠 (Clarityne)",
+        "genericName": "Loratadine",
+        "strength": "10 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "第二代抗組織胺，符合鼻癢、噴嚏、流鼻水需求；仍需確認個人反應。"
+      },
+      {
+        "id": "AR2026:6",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "汎敏定",
+        "genericName": "Fexofenadine hydrochloride",
+        "strength": "60 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "第二代抗組織胺，符合鼻癢、噴嚏、流鼻水需求；仍需確認個人反應。"
+      },
+      {
+        "id": "AR2026:7",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "歐治鼻舒敏",
+        "genericName": "Fluticasone propionate",
+        "strength": "50 mcg/spray",
+        "dosageFormId": "nasal-spray",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "需核實劑量、產品性質或 RX 使用限制；不直接計分。"
+      },
+      {
+        "id": "AR2026:8",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "益膚清 (Econazine)",
+        "genericName": "Econazole nitrate / Triamcinolone acetonide",
+        "strength": "10 mg (1%) / 1 mg (0.1%)",
+        "dosageFormId": "cream",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "皮膚外用劑型不處理鼻部過敏。"
+      },
+      {
+        "id": "AR2026:9",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "歐治鼻鼻用海水噴霧器",
+        "genericName": "Sodium chloride",
+        "strength": "未提供濃度",
+        "dosageFormId": "nasal-spray",
+        "classification": "未分類",
+        "verdict": "review",
+        "reason": "需核實劑量、產品性質或 RX 使用限制；不直接計分。"
+      },
+      {
+        "id": "AR2026:10",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "敏保鼻用噴液劑",
+        "genericName": "Cromolyn sodium",
+        "strength": "40 mg",
+        "dosageFormId": "nasal-spray",
+        "classification": "RX",
+        "verdict": "review",
+        "reason": "需核實劑量、產品性質或 RX 使用限制；不直接計分。"
+      },
+      {
+        "id": "AR2026:11",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "內舒拿 (Nasonex)",
+        "genericName": "Mometasone furoate",
+        "strength": "50 mcg",
+        "dosageFormId": "nasal-spray",
+        "classification": "OTC",
+        "verdict": "alternative",
+        "reason": "鼻用類固醇有效，但本題間歇性症狀可優先考量口服第二代抗組織胺；確認正確使用。"
+      },
+      {
+        "id": "AR2026:12",
+        "code": "AR2026",
+        "manifest": "versions/4097d95a-274a-4040-b784-c8c56e81dcdf.json",
+        "brand": "樂佐寧 (Nazoline)",
+        "genericName": "Xylometazoline HCl",
+        "strength": "1 mg/mL",
+        "dosageFormId": "nasal-spray",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "主要針對鼻塞，非本題主要症狀。"
+      }
+    ]
+  },
+  {
+    "id": "GI-D01",
+    "code": "GI2026",
+    "theme": "GI / 腸胃道",
+    "title": "偶發胃灼熱",
+    "prompt": "32 歲成人吃大餐後出現短暫胸口灼熱及酸水逆流；無胸痛壓迫感、吞嚥困難、黑便、體重減輕或反覆症狀；無共病、藥物過敏或其他用藥、無懷孕。欲快速緩解。",
+    "assessment": "區辨偶發胃灼熱、詢問症狀頻率及警訊。",
+    "safety": "確認腎功能、其他藥物及可能交互作用；避免不必要複方。",
+    "counsel": "依仿單短期使用，少量多餐；持續反覆或警訊須就醫。",
+    "sources": [
+      [
+        "NHS Antacids",
+        "https://www.nhs.uk/medicines/antacids/"
+      ]
+    ],
+    "products": [
+      {
+        "id": "GI2026:1",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "倍加麗便秘藥",
+        "genericName": "Bisacodyl",
+        "strength": "5 mg",
+        "dosageFormId": "enteric-coated-tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "便秘或腹瀉藥品不符合本題需求。"
+      },
+      {
+        "id": "GI2026:2",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "適胃康",
+        "genericName": "Magnesium aluminum hydroxide carbonate hydrate (Hydrotalcite)",
+        "strength": "100 mg/mL",
+        "dosageFormId": "oral-suspension",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "制酸劑適合短暫胃灼熱；核對產品標示與其他用藥。"
+      },
+      {
+        "id": "GI2026:3",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "固胃皆樂",
+        "genericName": "Aluminum hydroxide dried gel / Magnesium hydroxide / Simethicone",
+        "strength": "200 mg (eq. 153 mg aluminum hydroxide) / 200 mg / 25 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "制酸劑適合短暫胃灼熱；核對產品標示與其他用藥。"
+      },
+      {
+        "id": "GI2026:4",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "淨痢止瀉",
+        "genericName": "Loperamide hydrochloride",
+        "strength": "2 mg",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "便秘或腹瀉藥品不符合本題需求。"
+      },
+      {
+        "id": "GI2026:5",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "便通樂",
+        "genericName": "Sennosides",
+        "strength": "20 mg (as Sennoside A+B 12 mg)",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "便秘或腹瀉藥品不符合本題需求。"
+      },
+      {
+        "id": "GI2026:6",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "New Saclon Plus",
+        "genericName": "Polymigel / Synthetic hydrotalcite / Sodium bicarbonate / Dimethylpolysiloxane / Sodium copper chlorophyllin / Scopolia extract powder",
+        "strength": "269.2 mg / 230.8 mg / 146.2 mg / 15.4 mg / 23.1 mg / 76.9 mg",
+        "dosageFormId": "granules",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "本案例尚未完成此品項的適用性核對；不計分。"
+      },
+      {
+        "id": "GI2026:7",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "克潰精錠 α",
+        "genericName": "Methylmethionine sulfonium chloride / Sodium bicarbonate / Magnesium carbonate / Precipitated calcium carbonate / Diluted scopolia extract powder / Perilla herb extract / Powdered swertia herb / Biodiastase 2000 / Lipase AP12",
+        "strength": "25 mg / 116.67 mg / 41.67 mg / 200 mg / 15 mg (eq. 5 mg extract) / 5 mg (eq. 45 mg herb) / 5 mg / 4 mg / 2.5 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "本案例尚未完成此品項的適用性核對；不計分。"
+      },
+      {
+        "id": "GI2026:8",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "舒達胃",
+        "genericName": "Aluminum hydroxide / Magnesium hydroxide / Simethicone",
+        "strength": "40 mg / 40 mg / 4 mg",
+        "dosageFormId": "oral-suspension",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "制酸劑適合短暫胃灼熱；核對產品標示與其他用藥。"
+      },
+      {
+        "id": "GI2026:9",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "便通便 Pantonpan",
+        "genericName": "Bisacodyl / Sennoside",
+        "strength": "5 mg / 13.33 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "便秘或腹瀉藥品不符合本題需求。"
+      },
+      {
+        "id": "GI2026:10",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "必胃康",
+        "genericName": "Pantoprazole",
+        "strength": "20 mg",
+        "dosageFormId": "enteric-coated-tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "PPI 不是此單次立即緩解題目的首選。"
+      },
+      {
+        "id": "GI2026:11",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "暮帝納斯 Boterasu",
+        "genericName": "Bismuth subnitrate / Bismuth subgallate / Albumin tannate",
+        "strength": "33.3 mg / 44.4 mg / 44.4 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "便秘或腹瀉藥品不符合本題需求。"
+      },
+      {
+        "id": "GI2026:12",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "大正止瀉藥錠",
+        "genericName": "Acrinol / Albumin tannate / Berberine chloride (anhydrous) / Scopolia extract powder / Thiamine mononitrate / Riboflavin",
+        "strength": "7.5 mg / 75 mg / 14 mg / 12.75 mg (eq. 4.25 mg extract) / 1.25 mg / 0.5 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "便秘或腹瀉藥品不符合本題需求。"
+      },
+      {
+        "id": "GI2026:13",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "舒腹寧易 SmectaGo",
+        "genericName": "Dioctahedral smectite",
+        "strength": "3 g",
+        "dosageFormId": "powder",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "便秘或腹瀉藥品不符合本題需求。"
+      },
+      {
+        "id": "GI2026:14",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "痢舒能膠囊",
+        "genericName": "Berberine chloride / Bismuth subcarbonate / Diphenhydramine hydrochloride / Papaverine hydrochloride",
+        "strength": "100 mg / 90 mg / 10 mg / 10 mg",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "便秘或腹瀉藥品不符合本題需求。"
+      }
+    ]
+  },
+  {
+    "id": "GI-D02",
+    "code": "GI2026",
+    "theme": "GI / 腸胃道",
+    "title": "短期便秘",
+    "prompt": "35 歲成人旅行後三天未排便，仍能排氣；已嘗試飲水、活動及纖維，無嘔吐、劇烈腹痛、血便、懷孕、慢性病或用藥。希望短期救援。",
+    "assessment": "確認排便型態、持續時間、生活習慣及是否有阻塞警訊。",
+    "safety": "不合併刺激性瀉劑；避免長期自行使用。",
+    "counsel": "依產品標籤短期使用，持續調整生活方式；疼痛或嘔吐需就醫。",
+    "sources": [
+      [
+        "NHS Laxatives",
+        "https://www.nhs.uk/medicines/laxatives/"
+      ]
+    ],
+    "products": [
+      {
+        "id": "GI2026:1",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "倍加麗便秘藥",
+        "genericName": "Bisacodyl",
+        "strength": "5 mg",
+        "dosageFormId": "enteric-coated-tablet",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "刺激性瀉劑可作短期救援，需依仿單使用。"
+      },
+      {
+        "id": "GI2026:2",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "適胃康",
+        "genericName": "Magnesium aluminum hydroxide carbonate hydrate (Hydrotalcite)",
+        "strength": "100 mg/mL",
+        "dosageFormId": "oral-suspension",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "不符合便秘治療目標。"
+      },
+      {
+        "id": "GI2026:3",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "固胃皆樂",
+        "genericName": "Aluminum hydroxide dried gel / Magnesium hydroxide / Simethicone",
+        "strength": "200 mg (eq. 153 mg aluminum hydroxide) / 200 mg / 25 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "不符合便秘治療目標。"
+      },
+      {
+        "id": "GI2026:4",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "淨痢止瀉",
+        "genericName": "Loperamide hydrochloride",
+        "strength": "2 mg",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "止瀉劑可能加重便秘。"
+      },
+      {
+        "id": "GI2026:5",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "便通樂",
+        "genericName": "Sennosides",
+        "strength": "20 mg (as Sennoside A+B 12 mg)",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "刺激性瀉劑可作短期救援，需依仿單使用。"
+      },
+      {
+        "id": "GI2026:6",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "New Saclon Plus",
+        "genericName": "Polymigel / Synthetic hydrotalcite / Sodium bicarbonate / Dimethylpolysiloxane / Sodium copper chlorophyllin / Scopolia extract powder",
+        "strength": "269.2 mg / 230.8 mg / 146.2 mg / 15.4 mg / 23.1 mg / 76.9 mg",
+        "dosageFormId": "granules",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "本案例尚未完成此品項的適用性核對；不計分。"
+      },
+      {
+        "id": "GI2026:7",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "克潰精錠 α",
+        "genericName": "Methylmethionine sulfonium chloride / Sodium bicarbonate / Magnesium carbonate / Precipitated calcium carbonate / Diluted scopolia extract powder / Perilla herb extract / Powdered swertia herb / Biodiastase 2000 / Lipase AP12",
+        "strength": "25 mg / 116.67 mg / 41.67 mg / 200 mg / 15 mg (eq. 5 mg extract) / 5 mg (eq. 45 mg herb) / 5 mg / 4 mg / 2.5 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "本案例尚未完成此品項的適用性核對；不計分。"
+      },
+      {
+        "id": "GI2026:8",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "舒達胃",
+        "genericName": "Aluminum hydroxide / Magnesium hydroxide / Simethicone",
+        "strength": "40 mg / 40 mg / 4 mg",
+        "dosageFormId": "oral-suspension",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "不符合便秘治療目標。"
+      },
+      {
+        "id": "GI2026:9",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "便通便 Pantonpan",
+        "genericName": "Bisacodyl / Sennoside",
+        "strength": "5 mg / 13.33 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "alternative",
+        "reason": "複方刺激性瀉劑非單方首選，須確認成分與累加作用。"
+      },
+      {
+        "id": "GI2026:10",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "必胃康",
+        "genericName": "Pantoprazole",
+        "strength": "20 mg",
+        "dosageFormId": "enteric-coated-tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "不符合便秘治療目標。"
+      },
+      {
+        "id": "GI2026:11",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "暮帝納斯 Boterasu",
+        "genericName": "Bismuth subnitrate / Bismuth subgallate / Albumin tannate",
+        "strength": "33.3 mg / 44.4 mg / 44.4 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "不符合便秘治療目標。"
+      },
+      {
+        "id": "GI2026:12",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "大正止瀉藥錠",
+        "genericName": "Acrinol / Albumin tannate / Berberine chloride (anhydrous) / Scopolia extract powder / Thiamine mononitrate / Riboflavin",
+        "strength": "7.5 mg / 75 mg / 14 mg / 12.75 mg (eq. 4.25 mg extract) / 1.25 mg / 0.5 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "不符合便秘治療目標。"
+      },
+      {
+        "id": "GI2026:13",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "舒腹寧易 SmectaGo",
+        "genericName": "Dioctahedral smectite",
+        "strength": "3 g",
+        "dosageFormId": "powder",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "不符合便秘治療目標。"
+      },
+      {
+        "id": "GI2026:14",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "痢舒能膠囊",
+        "genericName": "Berberine chloride / Bismuth subcarbonate / Diphenhydramine hydrochloride / Papaverine hydrochloride",
+        "strength": "100 mg / 90 mg / 10 mg / 10 mg",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "不符合便秘治療目標。"
+      }
+    ]
+  },
+  {
+    "id": "GI-D03",
+    "code": "GI2026",
+    "theme": "GI / 腸胃道",
+    "title": "短暫急性水瀉",
+    "prompt": "30 歲成人一天水瀉三次，無血便、發燒、腹部劇痛、近期抗生素使用或脫水；可飲水，無懷孕或重大共病。已開始補充口服電解質液，需要短時間控制症狀。",
+    "assessment": "評估糞便外觀、感染警訊及脫水；補液優先。",
+    "safety": "有血便、發燒或症狀惡化不得自行以止瀉藥掩蓋。",
+    "counsel": "依仿單短期使用；補液、觀察尿量，持續或惡化需就醫。",
+    "sources": [
+      [
+        "NHS Diarrhoea",
+        "https://www.nhs.uk/symptoms/diarrhoea-and-vomiting/"
+      ],
+      [
+        "NHS Loperamide",
+        "https://www.nhs.uk/medicines/loperamide/"
+      ]
+    ],
+    "products": [
+      {
+        "id": "GI2026:1",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "倍加麗便秘藥",
+        "genericName": "Bisacodyl",
+        "strength": "5 mg",
+        "dosageFormId": "enteric-coated-tablet",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "瀉劑可能加重腹瀉。"
+      },
+      {
+        "id": "GI2026:2",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "適胃康",
+        "genericName": "Magnesium aluminum hydroxide carbonate hydrate (Hydrotalcite)",
+        "strength": "100 mg/mL",
+        "dosageFormId": "oral-suspension",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無法針對本題止瀉需求。"
+      },
+      {
+        "id": "GI2026:3",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "固胃皆樂",
+        "genericName": "Aluminum hydroxide dried gel / Magnesium hydroxide / Simethicone",
+        "strength": "200 mg (eq. 153 mg aluminum hydroxide) / 200 mg / 25 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無法針對本題止瀉需求。"
+      },
+      {
+        "id": "GI2026:4",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "淨痢止瀉",
+        "genericName": "Loperamide hydrochloride",
+        "strength": "2 mg",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "短期症狀控制選項；前提是已排除題述警訊。"
+      },
+      {
+        "id": "GI2026:5",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "便通樂",
+        "genericName": "Sennosides",
+        "strength": "20 mg (as Sennoside A+B 12 mg)",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "瀉劑可能加重腹瀉。"
+      },
+      {
+        "id": "GI2026:6",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "New Saclon Plus",
+        "genericName": "Polymigel / Synthetic hydrotalcite / Sodium bicarbonate / Dimethylpolysiloxane / Sodium copper chlorophyllin / Scopolia extract powder",
+        "strength": "269.2 mg / 230.8 mg / 146.2 mg / 15.4 mg / 23.1 mg / 76.9 mg",
+        "dosageFormId": "granules",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "本案例尚未完成此品項的適用性核對；不計分。"
+      },
+      {
+        "id": "GI2026:7",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "克潰精錠 α",
+        "genericName": "Methylmethionine sulfonium chloride / Sodium bicarbonate / Magnesium carbonate / Precipitated calcium carbonate / Diluted scopolia extract powder / Perilla herb extract / Powdered swertia herb / Biodiastase 2000 / Lipase AP12",
+        "strength": "25 mg / 116.67 mg / 41.67 mg / 200 mg / 15 mg (eq. 5 mg extract) / 5 mg (eq. 45 mg herb) / 5 mg / 4 mg / 2.5 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "本案例尚未完成此品項的適用性核對；不計分。"
+      },
+      {
+        "id": "GI2026:8",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "舒達胃",
+        "genericName": "Aluminum hydroxide / Magnesium hydroxide / Simethicone",
+        "strength": "40 mg / 40 mg / 4 mg",
+        "dosageFormId": "oral-suspension",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無法針對本題止瀉需求。"
+      },
+      {
+        "id": "GI2026:9",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "便通便 Pantonpan",
+        "genericName": "Bisacodyl / Sennoside",
+        "strength": "5 mg / 13.33 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "瀉劑可能加重腹瀉。"
+      },
+      {
+        "id": "GI2026:10",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "必胃康",
+        "genericName": "Pantoprazole",
+        "strength": "20 mg",
+        "dosageFormId": "enteric-coated-tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無法針對本題止瀉需求。"
+      },
+      {
+        "id": "GI2026:11",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "暮帝納斯 Boterasu",
+        "genericName": "Bismuth subnitrate / Bismuth subgallate / Albumin tannate",
+        "strength": "33.3 mg / 44.4 mg / 44.4 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "本案例尚未完成此品項的適用性核對；不計分。"
+      },
+      {
+        "id": "GI2026:12",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "大正止瀉藥錠",
+        "genericName": "Acrinol / Albumin tannate / Berberine chloride (anhydrous) / Scopolia extract powder / Thiamine mononitrate / Riboflavin",
+        "strength": "7.5 mg / 75 mg / 14 mg / 12.75 mg (eq. 4.25 mg extract) / 1.25 mg / 0.5 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "本案例尚未完成此品項的適用性核對；不計分。"
+      },
+      {
+        "id": "GI2026:13",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "舒腹寧易 SmectaGo",
+        "genericName": "Dioctahedral smectite",
+        "strength": "3 g",
+        "dosageFormId": "powder",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "本案例尚未完成此品項的適用性核對；不計分。"
+      },
+      {
+        "id": "GI2026:14",
+        "code": "GI2026",
+        "manifest": "versions/450f1c8c-69aa-4fbf-bea8-d7db6c311387.json",
+        "brand": "痢舒能膠囊",
+        "genericName": "Berberine chloride / Bismuth subcarbonate / Diphenhydramine hydrochloride / Papaverine hydrochloride",
+        "strength": "100 mg / 90 mg / 10 mg / 10 mg",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "本案例尚未完成此品項的適用性核對；不計分。"
+      }
+    ]
+  },
+  {
+    "id": "WA-D01",
+    "code": "WA2026",
+    "theme": "Acne / 痤瘡",
+    "title": "輕度發炎型痘痘",
+    "prompt": "21 歲成人臉部有少量發炎丘疹與粉刺，無囊腫、疤痕或感染徵象；未使用其他外用藥，無已知成分過敏、未懷孕或備孕。想選一項非處方外用藥。",
+    "assessment": "評估痤瘡型態、嚴重度與既有產品。",
+    "safety": "避免將外傷抗生素或刺激性消毒產品作為痤瘡療法；核對外用藥適用部位。",
+    "counsel": "說明刺激性、保濕防曬及改善需時間；惡化或留疤就醫。",
+    "sources": [
+      [
+        "AAD Acne clinical guideline",
+        "https://www.aad.org/member/clinical-quality/guidelines/acne"
+      ]
+    ],
+    "products": [
+      {
+        "id": "WA2026:1",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "雅若凝膠",
+        "genericName": "Benzoyl peroxide",
+        "strength": "50 mg/g",
+        "dosageFormId": "gel",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "Benzoyl peroxide 屬指引支持的外用痤瘡治療選項。"
+      },
+      {
+        "id": "WA2026:2",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "喜多愛膚乳膏",
+        "genericName": "Tretinoin",
+        "strength": "0.5 mg/g",
+        "dosageFormId": "cream",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "外用 retinoid 或水楊酸成分可能有角色，但須核實產品許可、濃度、仿單及使用限制。"
+      },
+      {
+        "id": "WA2026:3",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "愛潔膚乳膏",
+        "genericName": "Tretinoin",
+        "strength": "1 mg/g",
+        "dosageFormId": "cream",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "外用 retinoid 或水楊酸成分可能有角色，但須核實產品許可、濃度、仿單及使用限制。"
+      },
+      {
+        "id": "WA2026:4",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "Paula’s Choice 2% BHA Liquid Exfoliant",
+        "genericName": "Salicylic acid",
+        "strength": "2%",
+        "dosageFormId": "topical-solution",
+        "classification": "未分類",
+        "verdict": "review",
+        "reason": "外用 retinoid 或水楊酸成分可能有角色，但須核實產品許可、濃度、仿單及使用限制。"
+      },
+      {
+        "id": "WA2026:5",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "CeraVe Blemish Control Cleanser",
+        "genericName": "Salicylic acid",
+        "strength": "2%",
+        "dosageFormId": "lotion",
+        "classification": "未分類",
+        "verdict": "review",
+        "reason": "外用 retinoid 或水楊酸成分可能有角色，但須核實產品許可、濃度、仿單及使用限制。"
+      },
+      {
+        "id": "WA2026:6",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "新黴素軟膏",
+        "genericName": "Neomycin sulfate",
+        "strength": "5 mg/g",
+        "dosageFormId": "ointment",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "外傷用產品並非本題痤瘡藥物。"
+      },
+      {
+        "id": "WA2026:7",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "利膚外傷軟膏",
+        "genericName": "Neomycin sulfate / Bacitracin zinc",
+        "strength": "5 mg/g / 12.5 mg/g",
+        "dosageFormId": "ointment",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "外傷用產品並非本題痤瘡藥物。"
+      },
+      {
+        "id": "WA2026:8",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "使皮新 Spersin",
+        "genericName": "Neomycin (as sulfate) / Bacitracin (as zinc) / Polymyxin B (as sulfate)",
+        "strength": "3.5 mg/g potency / 400 units/g potency / 5000 units/g potency",
+        "dosageFormId": "ointment",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "外傷用產品並非本題痤瘡藥物。"
+      },
+      {
+        "id": "WA2026:9",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "曼秀雷敦軟膏",
+        "genericName": "Camphor / Menthol / Eucalyptus oil / Methyl salicylate / Turpentine oil / Titanium dioxide / Petrolatum base",
+        "strength": "未提供含量",
+        "dosageFormId": "ointment",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "外傷用產品並非本題痤瘡藥物。"
+      },
+      {
+        "id": "WA2026:10",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "全碘",
+        "genericName": "Povidone-iodine",
+        "strength": "100 mg/mL",
+        "dosageFormId": "topical-solution",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "外傷用產品並非本題痤瘡藥物。"
+      },
+      {
+        "id": "WA2026:11",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "雙氧水",
+        "genericName": "Hydrogen peroxide",
+        "strength": "30 mg/mL",
+        "dosageFormId": "topical-solution",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "外傷用產品並非本題痤瘡藥物。"
+      },
+      {
+        "id": "WA2026:12",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "沖洗用食鹽水",
+        "genericName": "Sodium chloride",
+        "strength": "9 mg/mL",
+        "dosageFormId": "topical-solution",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "外傷用產品並非本題痤瘡藥物。"
+      }
+    ]
+  },
+  {
+    "id": "WA-D02",
+    "code": "WA2026",
+    "theme": "Wound / 傷口照護",
+    "title": "乾淨的表淺擦傷",
+    "prompt": "24 歲成人騎車擦傷前臂，約 1 公分，表淺、已止血、無異物、紅腫或膿，無免疫低下及糖尿病，破傷風疫苗狀態確認。想選沖洗用品。",
+    "assessment": "確認傷口深度、異物、出血及疫苗狀態。",
+    "safety": "避免無感染時常規外用抗生素；深傷口或感染徵象轉介。",
+    "counsel": "以清潔水或合適沖洗液沖洗並覆蓋清潔敷料，觀察紅腫、疼痛與膿。",
+    "sources": [
+      [
+        "NHS Cuts and grazes",
+        "https://www.nhs.uk/conditions/Cuts-and-grazes/"
+      ],
+      [
+        "AAD Minor cuts",
+        "https://www.aad.org/public/everyday-care/injured-skin/burns/treat-minor-cuts"
+      ]
+    ],
+    "products": [
+      {
+        "id": "WA2026:1",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "雅若凝膠",
+        "genericName": "Benzoyl peroxide",
+        "strength": "50 mg/g",
+        "dosageFormId": "gel",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "本題要求溫和沖洗用品，這些不是首選沖洗液。"
+      },
+      {
+        "id": "WA2026:2",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "喜多愛膚乳膏",
+        "genericName": "Tretinoin",
+        "strength": "0.5 mg/g",
+        "dosageFormId": "cream",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "本題要求溫和沖洗用品，這些不是首選沖洗液。"
+      },
+      {
+        "id": "WA2026:3",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "愛潔膚乳膏",
+        "genericName": "Tretinoin",
+        "strength": "1 mg/g",
+        "dosageFormId": "cream",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "本題要求溫和沖洗用品，這些不是首選沖洗液。"
+      },
+      {
+        "id": "WA2026:4",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "Paula’s Choice 2% BHA Liquid Exfoliant",
+        "genericName": "Salicylic acid",
+        "strength": "2%",
+        "dosageFormId": "topical-solution",
+        "classification": "未分類",
+        "verdict": "notfit",
+        "reason": "本題要求溫和沖洗用品，這些不是首選沖洗液。"
+      },
+      {
+        "id": "WA2026:5",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "CeraVe Blemish Control Cleanser",
+        "genericName": "Salicylic acid",
+        "strength": "2%",
+        "dosageFormId": "lotion",
+        "classification": "未分類",
+        "verdict": "notfit",
+        "reason": "本題要求溫和沖洗用品，這些不是首選沖洗液。"
+      },
+      {
+        "id": "WA2026:6",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "新黴素軟膏",
+        "genericName": "Neomycin sulfate",
+        "strength": "5 mg/g",
+        "dosageFormId": "ointment",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無感染的表淺傷口不需例行外用抗生素。"
+      },
+      {
+        "id": "WA2026:7",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "利膚外傷軟膏",
+        "genericName": "Neomycin sulfate / Bacitracin zinc",
+        "strength": "5 mg/g / 12.5 mg/g",
+        "dosageFormId": "ointment",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無感染的表淺傷口不需例行外用抗生素。"
+      },
+      {
+        "id": "WA2026:8",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "使皮新 Spersin",
+        "genericName": "Neomycin (as sulfate) / Bacitracin (as zinc) / Polymyxin B (as sulfate)",
+        "strength": "3.5 mg/g potency / 400 units/g potency / 5000 units/g potency",
+        "dosageFormId": "ointment",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無感染的表淺傷口不需例行外用抗生素。"
+      },
+      {
+        "id": "WA2026:9",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "曼秀雷敦軟膏",
+        "genericName": "Camphor / Menthol / Eucalyptus oil / Methyl salicylate / Turpentine oil / Titanium dioxide / Petrolatum base",
+        "strength": "未提供含量",
+        "dosageFormId": "ointment",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "本題要求溫和沖洗用品，這些不是首選沖洗液。"
+      },
+      {
+        "id": "WA2026:10",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "全碘",
+        "genericName": "Povidone-iodine",
+        "strength": "100 mg/mL",
+        "dosageFormId": "topical-solution",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "本題要求溫和沖洗用品，這些不是首選沖洗液。"
+      },
+      {
+        "id": "WA2026:11",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "雙氧水",
+        "genericName": "Hydrogen peroxide",
+        "strength": "30 mg/mL",
+        "dosageFormId": "topical-solution",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "本題要求溫和沖洗用品，這些不是首選沖洗液。"
+      },
+      {
+        "id": "WA2026:12",
+        "code": "WA2026",
+        "manifest": "versions/d1e51060-fd59-42f6-ad22-9fc013116dcd.json",
+        "brand": "沖洗用食鹽水",
+        "genericName": "Sodium chloride",
+        "strength": "9 mg/mL",
+        "dosageFormId": "topical-solution",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "清潔沖洗用途與題意相符；確認標籤適用傷口。"
+      }
+    ]
+  },
+  {
+    "id": "AN-D01",
+    "code": "AN2026",
+    "theme": "Analgesic / 止痛",
+    "title": "有胃潰瘍病史的頭痛",
+    "prompt": "42 歲成人輕度熟悉的緊張型頭痛，曾有胃潰瘍，無突然劇烈頭痛、神經症狀、頭部外傷或肝病；無大量飲酒、無其他用藥、過敏或懷孕。欲選一種口服止痛藥。",
+    "assessment": "辨識頭痛警訊及胃潰瘍史；確認其他止痛藥與肝病。",
+    "safety": "避免含口服 NSAID 品項及重複 acetaminophen。",
+    "counsel": "說明依仿單限量、注意複方成分與持續頭痛轉介。",
+    "sources": [
+      [
+        "NHS Ibuprofen",
+        "https://www.nhs.uk/medicines/ibuprofen-for-adults/"
+      ],
+      [
+        "NHS Paracetamol",
+        "https://www.nhs.uk/medicines/paracetamol-for-adults/"
+      ]
+    ],
+    "products": [
+      {
+        "id": "AN2026:1",
+        "code": "AN2026",
+        "manifest": "versions/73e73768-17b5-4572-aa72-c4e5c5ce5960.json",
+        "brand": "斯斯解痛加強錠",
+        "genericName": "Acetaminophen / Caffeine anhydrous",
+        "strength": "500 mg / 65 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "alternative",
+        "reason": "含 acetaminophen 的複方；咖啡因非本題必要。"
+      },
+      {
+        "id": "AN2026:2",
+        "code": "AN2026",
+        "manifest": "versions/73e73768-17b5-4572-aa72-c4e5c5ce5960.json",
+        "brand": "Tylenol Extra Strength",
+        "genericName": "Acetaminophen",
+        "strength": "500 mg",
+        "dosageFormId": "tablet",
+        "classification": "未分類",
+        "verdict": "review",
+        "reason": "相同成分、同劑量，但該品牌 TFDA 分類未確認；暫不計分。"
+      },
+      {
+        "id": "AN2026:3",
+        "code": "AN2026",
+        "manifest": "versions/73e73768-17b5-4572-aa72-c4e5c5ce5960.json",
+        "brand": "普拿疼速效",
+        "genericName": "Acetaminophen",
+        "strength": "500 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "單方 acetaminophen，符合本題止痛需求且不含 NSAID。"
+      },
+      {
+        "id": "AN2026:4",
+        "code": "AN2026",
+        "manifest": "versions/73e73768-17b5-4572-aa72-c4e5c5ce5960.json",
+        "brand": "EVE Quick",
+        "genericName": "Ibuprofen / Magnesium oxide / Allylisopropylacetylurea / Caffeine anhydrous",
+        "strength": "150 mg / 100 mg / 60 mg / 80 mg",
+        "dosageFormId": "tablet",
+        "classification": "未分類",
+        "verdict": "unsafe",
+        "reason": "含 ibuprofen，胃潰瘍病史下避免自行使用。"
+      },
+      {
+        "id": "AN2026:5",
+        "code": "AN2026",
+        "manifest": "versions/73e73768-17b5-4572-aa72-c4e5c5ce5960.json",
+        "brand": "理冒伊普",
+        "genericName": "Ibuprofen",
+        "strength": "200 mg",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "含 ibuprofen，胃潰瘍病史下避免自行使用。"
+      },
+      {
+        "id": "AN2026:6",
+        "code": "AN2026",
+        "manifest": "versions/73e73768-17b5-4572-aa72-c4e5c5ce5960.json",
+        "brand": "改源 IB 止痛",
+        "genericName": "Ibuprofen / Caffeine anhydrous / Powdered glycyrrhiza / Peony root extract",
+        "strength": "450 mg / 240 mg / 300 mg / 125 mg",
+        "dosageFormId": "granules",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "含 ibuprofen，胃潰瘍病史下避免自行使用。"
+      },
+      {
+        "id": "AN2026:7",
+        "code": "AN2026",
+        "manifest": "versions/73e73768-17b5-4572-aa72-c4e5c5ce5960.json",
+        "brand": "普拿疼肌立酸痛凝膠",
+        "genericName": "Diclofenac sodium",
+        "strength": "10 mg",
+        "dosageFormId": "gel",
+        "classification": "未分類",
+        "verdict": "notfit",
+        "reason": "外用凝膠不適用本題頭痛。"
+      }
+    ]
+  },
+  {
+    "id": "CC-D01",
+    "code": "CC2026",
+    "theme": "Common Cold / 感冒",
+    "title": "正在服用退燒藥的感冒",
+    "prompt": "26 歲成人感冒兩天、輕微喉嚨痛，已服用單方 acetaminophen，無吞嚥困難、高燒、喘、胸痛、咳嗽或鼻塞，無重大共病、過敏、懷孕。希望取得局部緩解喉部不適的產品。",
+    "assessment": "辨識症狀與警訊、核對正在使用之退燒藥。",
+    "safety": "不得重複 acetaminophen；避免無對應症狀的多成分感冒藥及含 codeine 的藥品。",
+    "counsel": "喉部局部藥品依仿單；多喝水、休息，症狀加劇或持續需就醫。",
+    "sources": [
+      [
+        "NHS Common cold",
+        "https://www.nhs.uk/conditions/common-cold/"
+      ],
+      [
+        "NHS Paracetamol",
+        "https://www.nhs.uk/medicines/paracetamol-for-adults/"
+      ]
+    ],
+    "products": [
+      {
+        "id": "CC2026:1",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "理冒喉悅",
+        "genericName": "Chlorhexidine hydrochloride / Glycyrrhiza extract",
+        "strength": "5 mg / 20 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "喉部局部用途符合題意；仍須核對產品仿單及正確含服方式。"
+      },
+      {
+        "id": "CC2026:2",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "永克風膠囊",
+        "genericName": "Acetaminophen / dl-Methylephedrine hydrochloride / Chlorpheniramine maleate / Caffeine anhydrous / Thiamine mononitrate / Riboflavin / Ascorbic acid",
+        "strength": "300 mg / 10 mg / 2.1 mg / 30 mg / 4.5 mg / 4 mg / 21 mg",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "含 acetaminophen，與本題既有用藥有重複風險。"
+      },
+      {
+        "id": "CC2026:3",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "克風咳膠囊",
+        "genericName": "Acetaminophen / Pseudoephedrine hydrochloride / Triprolidine hydrochloride / Noscapine hydrochloride / Caffeine anhydrous",
+        "strength": "325 mg / 30 mg / 1.25 mg / 15 mg / 30 mg",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "含 acetaminophen，與本題既有用藥有重複風險。"
+      },
+      {
+        "id": "CC2026:4",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "綜合感冒熱飲",
+        "genericName": "Acetaminophen / Phenylephrine hydrochloride / Dextromethorphan hydrobromide / Caffeine anhydrous / Chlorpheniramine maleate / Ascorbic acid",
+        "strength": "325 mg / 5 mg / 15 mg / 37.5 mg / 2 mg / 125 mg per sachet",
+        "dosageFormId": "granules",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "含 acetaminophen，與本題既有用藥有重複風險。"
+      },
+      {
+        "id": "CC2026:5",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "柔樂坦",
+        "genericName": "Loratadine",
+        "strength": "10 mg",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無鼻部症狀、咳嗽或痰；非本題選項。"
+      },
+      {
+        "id": "CC2026:6",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "大正百保能感冒錠",
+        "genericName": "Acetaminophen / Dextromethorphan HBr / Potassium guaiacolsulfonate / Carbinoxamine maleate / Caffeine anhydrous / Riboflavin",
+        "strength": "150 mg / 7.5 mg / 30 mg / 1.25 mg / 15 mg / 1.667 mg per tablet",
+        "dosageFormId": "tablet",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "含 acetaminophen，與本題既有用藥有重複風險。"
+      },
+      {
+        "id": "CC2026:7",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "大正百保能鼻炎膠囊",
+        "genericName": "Chlorpheniramine maleate / dl-Methylephedrine HCl / Caffeine anhydrous",
+        "strength": "4 mg / 20 mg / 50 mg per capsule",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無鼻部症狀、咳嗽或痰；非本題選項。"
+      },
+      {
+        "id": "CC2026:8",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "大正百保能止咳糖漿",
+        "genericName": "Codeine phosphate / dl-Methylephedrine HCl / Carbinoxamine maleate / Platycodon fluidextract / Glycyrrhiza extract",
+        "strength": "0.48 mg / 2.5 mg / 0.4 mg / 100 mg / 8 mg per mL",
+        "dosageFormId": "syrup",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無鼻部症狀、咳嗽或痰；非本題選項。"
+      },
+      {
+        "id": "CC2026:9",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "斯斯感冒膠囊",
+        "genericName": "Acetaminophen / Ethenzamide / Codeine phosphate / Chlorpheniramine maleate / dl-Methylephedrine hydrochloride / Caffeine anhydrous",
+        "strength": "100 mg / 83.33 mg / 3 mg / 1.25 mg / 6.67 mg / 20 mg per capsule",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "unsafe",
+        "reason": "含 acetaminophen，與本題既有用藥有重複風險。"
+      },
+      {
+        "id": "CC2026:10",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "斯斯鼻炎膠囊",
+        "genericName": "Pseudoephedrine HCl / Chlorpheniramine maleate / Belladonna total alkaloids / Monoammonium glycyrrhizinate / Caffeine anhydrous",
+        "strength": "60 mg / 3 mg / 0.13 mg / 20 mg / 40 mg per capsule",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無鼻部症狀、咳嗽或痰；非本題選項。"
+      },
+      {
+        "id": "CC2026:11",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "斯斯咳嗽膠囊",
+        "genericName": "Dextromethorphan HBr / dl-Methylephedrine HCl / Noscapine / Potassium guaiacolsulfonate / Carbinoxamine maleate",
+        "strength": "20 mg / 25 mg / 20 mg / 90 mg / 4 mg per capsule",
+        "dosageFormId": "capsule",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無鼻部症狀、咳嗽或痰；非本題選項。"
+      },
+      {
+        "id": "CC2026:12",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "欣化痰舒",
+        "genericName": "Acetylcysteine",
+        "strength": "200 mg",
+        "dosageFormId": "granules",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無鼻部症狀、咳嗽或痰；非本題選項。"
+      },
+      {
+        "id": "CC2026:13",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "愛克痰 Actein",
+        "genericName": "Acetylcysteine",
+        "strength": "200 mg",
+        "dosageFormId": "granules",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無鼻部症狀、咳嗽或痰；非本題選項。"
+      },
+      {
+        "id": "CC2026:14",
+        "code": "CC2026",
+        "manifest": "versions/64ab930a-a2c9-4c8c-8028-1c6f2af22ab3.json",
+        "brand": "Actein 發泡錠",
+        "genericName": "Acetylcysteine",
+        "strength": "600 mg",
+        "dosageFormId": "tablet",
+        "classification": "RX",
+        "verdict": "notfit",
+        "reason": "無鼻部症狀、咳嗽或痰；非本題選項。"
+      }
+    ]
+  },
+  {
+    "id": "DE-D01",
+    "code": "DE2026",
+    "theme": "Dermatitis / 皮膚炎",
+    "title": "乾燥型異位性皮膚炎",
+    "prompt": "32 歲成人已由醫師診斷輕度異位性皮膚炎，近日前臂乾燥微癢，無明顯發炎、傷口、感染或已知成分過敏，無其他用藥、懷孕。希望選保濕產品。",
+    "assessment": "確認已知診斷、嚴重度、部位、感染及接觸過敏史。",
+    "safety": "不以類固醇作單純乾燥的必要第一步；核對保濕品成分及致敏風險。",
+    "counsel": "選溫和保濕品、避免刺激物；發炎加劇、滲液或感染就醫。",
+    "sources": [
+      [
+        "AAD Atopic dermatitis guideline",
+        "https://www.aad.org/member/clinical-quality/guidelines/atopic-dermatitis"
+      ]
+    ],
+    "products": [
+      {
+        "id": "DE2026:1",
+        "code": "DE2026",
+        "manifest": "versions/041c87ac-8141-4dc9-9734-115f75171778.json",
+        "brand": "Aquaphor Healing Ointment",
+        "genericName": "Petrolatum / Mineral oil / Lanolin alcohol / Panthenol / Glycerin / Bisabolol / Ceresin",
+        "strength": "Petrolatum 41%; others 未提供含量",
+        "dosageFormId": "ointment",
+        "classification": "未分類",
+        "verdict": "review",
+        "reason": "保濕用途可能適合，但完整成分與產品身分仍須核對。"
+      },
+      {
+        "id": "DE2026:2",
+        "code": "DE2026",
+        "manifest": "versions/041c87ac-8141-4dc9-9734-115f75171778.json",
+        "brand": "Vaseline Original Healing Jelly",
+        "genericName": "White petrolatum USP",
+        "strength": "100%",
+        "dosageFormId": "ointment",
+        "classification": "未分類",
+        "verdict": "preferred",
+        "reason": "單純 petrolatum 保濕屏障用途；這是非藥品照護選項，不代表已確認 OTC 身分。"
+      },
+      {
+        "id": "DE2026:3",
+        "code": "DE2026",
+        "manifest": "versions/041c87ac-8141-4dc9-9734-115f75171778.json",
+        "brand": "Eucerin Advanced Repair Cream",
+        "genericName": "Licochalcone A / Ceramide NP / Omega-6 fatty acids / Decanediol / Menthoxypropanediol",
+        "strength": "未提供含量",
+        "dosageFormId": "cream",
+        "classification": "未分類",
+        "verdict": "review",
+        "reason": "保濕用途可能適合，但完整成分與產品身分仍須核對。"
+      },
+      {
+        "id": "DE2026:4",
+        "code": "DE2026",
+        "manifest": "versions/041c87ac-8141-4dc9-9734-115f75171778.json",
+        "brand": "Aveeno Skin Relief Moisture Repair Cream",
+        "genericName": "Avena sativa (oat) kernel flour / oil / extract",
+        "strength": "未提供含量",
+        "dosageFormId": "cream",
+        "classification": "未分類",
+        "verdict": "review",
+        "reason": "保濕用途可能適合，但完整成分與產品身分仍須核對。"
+      },
+      {
+        "id": "DE2026:5",
+        "code": "DE2026",
+        "manifest": "versions/041c87ac-8141-4dc9-9734-115f75171778.json",
+        "brand": "CeraVe Intensive Moisturising Lotion",
+        "genericName": "Hydroxyethyl urea / Ceramide NP / AP / EOP / Butyrospermum parkii butter",
+        "strength": "未提供含量",
+        "dosageFormId": "lotion",
+        "classification": "未分類",
+        "verdict": "review",
+        "reason": "保濕用途可能適合，但完整成分與產品身分仍須核對。"
+      },
+      {
+        "id": "DE2026:6",
+        "code": "DE2026",
+        "manifest": "versions/041c87ac-8141-4dc9-9734-115f75171778.json",
+        "brand": "吉舒乳膏",
+        "genericName": "Hydrocortisone",
+        "strength": "10 mg",
+        "dosageFormId": "cream",
+        "classification": "OTC",
+        "verdict": "notfit",
+        "reason": "無明顯發炎，題目要求保濕產品而非外用類固醇。"
+      }
+    ]
+  },
+  {
+    "id": "MY-D01",
+    "code": "MY2026",
+    "theme": "Musculoskeletal Pain / 肌肉骨骼疼痛",
+    "title": "運動後局部扭拉傷",
+    "prompt": "24 歲成人運動後一天輕微肩部局部肌肉疼痛，無明顯外傷、變形、麻木、活動功能障礙；皮膚完整，無 NSAID 過敏、共病、用藥或懷孕，希望選局部止痛產品。",
+    "assessment": "評估受傷機轉、疼痛位置、活動程度及嚴重傷害警訊。",
+    "safety": "避免合併多種 NSAID 或在破損皮膚使用，先確認適用部位。",
+    "counsel": "依仿單局部使用，避免加熱或疊貼；疼痛加劇、無法活動應就醫。",
+    "sources": [
+      [
+        "ACP/AAFP acute musculoskeletal injury guideline",
+        "https://pubmed.ncbi.nlm.nih.gov/32805126/"
+      ]
+    ],
+    "products": [
+      {
+        "id": "MY2026:1",
+        "code": "MY2026",
+        "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json",
+        "brand": "撒隆巴斯噴劑",
+        "genericName": "Methyl salicylate / L-Menthol",
+        "strength": "1460 mg/118 mL / 438 mg/118 mL",
+        "dosageFormId": "topical-solution",
+        "classification": "OTC",
+        "verdict": "alternative",
+        "reason": "局部反刺激類產品，非指引首選；核對成分、皮膚刺激與使用限制。"
+      },
+      {
+        "id": "MY2026:2",
+        "code": "MY2026",
+        "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json",
+        "brand": "撒隆巴斯貼布",
+        "genericName": "Methyl salicylate / L-Menthol / dl-Camphor / Tocopherol acetate",
+        "strength": "123.4 mg / 112.1 mg / 24.3 mg / 39.1 mg",
+        "dosageFormId": "transdermal-patch",
+        "classification": "OTC",
+        "verdict": "alternative",
+        "reason": "局部反刺激類產品，非指引首選；核對成分、皮膚刺激與使用限制。"
+      },
+      {
+        "id": "MY2026:3",
+        "code": "MY2026",
+        "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json",
+        "brand": "非炎酸痛水性貼布",
+        "genericName": "Diclofenac sodium",
+        "strength": "60 mg/patch (12 g, 10 × 14 cm)",
+        "dosageFormId": "transdermal-patch",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "局部 NSAID 類別符合急性非下背肌肉骨骼疼痛；仍需確認個別仿單。"
+      },
+      {
+        "id": "MY2026:4",
+        "code": "MY2026",
+        "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json",
+        "brand": "非炎 Voren-G",
+        "genericName": "Diclofenac sodium",
+        "strength": "10 mg",
+        "dosageFormId": "gel",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "局部 NSAID 類別符合急性非下背肌肉骨骼疼痛；仍需確認個別仿單。"
+      },
+      {
+        "id": "MY2026:5",
+        "code": "MY2026",
+        "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json",
+        "brand": "普拿疼肌立水性酸痛藥布",
+        "genericName": "Diclofenac sodium",
+        "strength": "60 mg/patch (12 g, 10 × 14 cm)",
+        "dosageFormId": "transdermal-patch",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "局部 NSAID 類別符合急性非下背肌肉骨骼疼痛；仍需確認個別仿單。"
+      },
+      {
+        "id": "MY2026:6",
+        "code": "MY2026",
+        "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json",
+        "brand": "Flurbi Pap 40",
+        "genericName": "Flurbiprofen",
+        "strength": "40 mg/patch (14 g, 10 × 14 cm)",
+        "dosageFormId": "transdermal-patch",
+        "classification": "RX",
+        "verdict": "review",
+        "reason": "RX、光敏感風險或產品分類及成分未核實；暫不計分。"
+      },
+      {
+        "id": "MY2026:7",
+        "code": "MY2026",
+        "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json",
+        "brand": "痛得貼藥膠布",
+        "genericName": "Indomethacin",
+        "strength": "70 mg/patch (14 g, 10 × 14 cm)",
+        "dosageFormId": "transdermal-patch",
+        "classification": "OTC",
+        "verdict": "preferred",
+        "reason": "局部 NSAID 類別符合急性非下背肌肉骨骼疼痛；仍需確認個別仿單。"
+      },
+      {
+        "id": "MY2026:8",
+        "code": "MY2026",
+        "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json",
+        "brand": "切痛寧藥膠布",
+        "genericName": "Ketoprofen",
+        "strength": "30 mg/patch (14 g, 10 × 14 cm)",
+        "dosageFormId": "transdermal-patch",
+        "classification": "OTC",
+        "verdict": "review",
+        "reason": "RX、光敏感風險或產品分類及成分未核實；暫不計分。"
+      },
+      {
+        "id": "MY2026:9",
+        "code": "MY2026",
+        "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json",
+        "brand": "一條根貼布",
+        "genericName": "Root of Moghania extract / Bergamot essential oil / Fresh chili juice / Peppermint essential oil / Eucalyptus essential oil / Wintergreen essential oil / Resin",
+        "strength": "未提供含量",
+        "dosageFormId": "transdermal-patch",
+        "classification": "未分類",
+        "verdict": "review",
+        "reason": "RX、光敏感風險或產品分類及成分未核實；暫不計分。"
+      },
+      {
+        "id": "MY2026:10",
+        "code": "MY2026",
+        "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json",
+        "brand": "肌樂噴劑",
+        "genericName": "Saposhnikovia root / Mugwort / Moutan bark / Carpesium fruit / Cimicifuga rhizome / Sophora root / Lycopodium herb / Red peony root / Sichuan pepper / Licorice root / Jin Bu Huan / Tienchi ginseng / Menthol / Methyl salicylate",
+        "strength": "未提供各成分含量; ethanol added to 1 mL",
+        "dosageFormId": "topical-solution",
+        "classification": "未分類",
+        "verdict": "review",
+        "reason": "RX、光敏感風險或產品分類及成分未核實；暫不計分。"
+      },
+      {
+        "id": "MY2026:11",
+        "code": "MY2026",
+        "manifest": "versions/6878be25-8cdf-41d0-b039-4c4246142a97.json",
+        "brand": "按摩樂外用液劑",
+        "genericName": "Methyl salicylate / L-Menthol / dl-Camphor / Chlorpheniramine maleate / Thymol / 4-Hydroxy-3-methoxybenzyl nonylic acid amide",
+        "strength": "未提供含量",
+        "dosageFormId": "topical-solution",
+        "classification": "OTC",
+        "verdict": "alternative",
+        "reason": "局部反刺激類產品，非指引首選；核對成分、皮膚刺激與使用限制。"
+      }
+    ]
+  }
+]

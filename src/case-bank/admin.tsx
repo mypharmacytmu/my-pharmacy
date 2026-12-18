@@ -323,7 +323,7 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
       <label>病人稱呼<input name="patient" defaultValue={revision?.dialogue?.name} /></label>
       <label>病人對話<textarea name="speech" defaultValue={revision?.dialogue?.speech} /></label>
       <label>題目／處方內容<textarea name="prompt" required defaultValue={question?.prompt} /></label>
-      <label>教師解析<textarea name="explanation" required defaultValue={question?.explanation} /></label>
+      <label>教師解析<textarea name="explanation" required defaultValue={question?.explanation} /><small>建議包含選藥理由、安全性、衛教及依據。文獻另起一行：參考文獻：文獻名稱 | https://網址（學生詳解自動顯示連結）。</small></label>
       {kind === 'RX' ? <label>RX 正確藥品 ID（半形分號分隔）<input name="rx" required list="bank-medicines"
         defaultValue={question?.kind === 'prescription' ? prescriptionAnswerIds(question).join(';') : ''} /></label> : <>
         <label>OTC 需求 ID（半形分號分隔）<input name="needs" required list="bank-indications" defaultValue={otc?.requiredIndicationIds.join(';')} /></label>

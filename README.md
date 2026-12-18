@@ -77,3 +77,7 @@ Google Sheets／Drive 原型的設定、遷移、備份、配額與交接請見 
 - [架構與場景參數](docs/ARCHITECTURE.md)
 - [實作決策與陳列數量](docs/DECISIONS.md)
 - [測試結果](docs/TEST_REPORT.md)
+
+## OTC 2026 教材與案例草稿
+
+2026 教材的來源、TFDA 核對表、七組進貨代碼與正式 Google Sheets 匯入流程請見 [整合與發布注意事項](docs/teaching-2026/TMU-v25-integration.md)。疾病主題案例庫為教師審查草稿，不直接發布為學生評量。
