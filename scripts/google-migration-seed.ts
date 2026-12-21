@@ -42,15 +42,17 @@ for (const [code, entry] of Object.entries(simulation.codes)) {
     const { id, kind, title, prompt, explanation, targetSeconds, allowPersonalPractice, ...answer } = question;
     rows.assessment_cases.push([version, position, id, revisions.get(id)?.revisionId ?? '', kind, title, prompt, explanation, targetSeconds, allowPersonalPractice, JSON.stringify(answer)]);
   });
+  let dialogue: ReturnType<typeof validateDialogue> | undefined;
+  try {
+    const candidate = validateDialogue(read(`simulation/dialogue/teacher/${version}.json`));
+    if (candidate.teacherVersion === version) dialogue = candidate;
+  } catch { /* a legacy version may intentionally use the fallback dialogue */ }
   publication.edition.pharmacy.medicines.forEach((medicine) => rows.assessment_medicines.push([version, medicine.id, medicine.genericName,
-    medicine.strength, medicine.dosageFormId, medicine.drugClassId ?? '', JSON.stringify(medicine.indicationIds ?? []), medicine.pregnancyStatus ?? '', '', '']));
+    medicine.strength, medicine.dosageFormId, medicine.drugClassId ?? '', JSON.stringify(medicine.indicationIds ?? []), medicine.pregnancyStatus ?? '', dialogue?.teacherBrands[medicine.id] ?? '', '']));
   publication.edition.pharmacy.racks.forEach((rack) => rack.placements.forEach((slot) => rows.assessment_slots.push([version, rack.rackId, slot.slotIndex, slot.medicineId, slot.selectable])));
   publication.edition.taxonomy.indications.forEach((term) => rows.assessment_taxonomy.push([version, 'indication', term.id, term.label]));
   publication.edition.taxonomy.drugClasses.forEach((term) => rows.assessment_taxonomy.push([version, 'drug_class', term.id, term.label]));
-  try {
-    const dialogue = validateDialogue(read(`simulation/dialogue/teacher/${version}.json`));
-    Object.entries(dialogue.cases).forEach(([caseId, item]) => rows.assessment_dialogues.push([version, caseId, item.name, item.speech]));
-  } catch { /* a legacy version may intentionally use the fallback dialogue */ }
+  if (dialogue) Object.entries(dialogue.cases).forEach(([caseId, item]) => rows.assessment_dialogues.push([version, caseId, item.name, item.speech]));
 }
 
 const archive: Record<string, unknown> = {};

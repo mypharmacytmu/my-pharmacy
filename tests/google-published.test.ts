@@ -1,5 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { PublicSheetsRepository, sheetsTeacherReader } from '../src/google/published';
+import * as published from '../src/google/published';
+import { loadPatientDialogue } from '../src/operation/data';
 import type { GoogleCloudConfig } from '../src/google/config';
 
 const config: GoogleCloudConfig = { schemaVersion: 1, environment: 'production', oauthClientId: 'fixture.apps.googleusercontent.com', apiKey: 'abcdefghijk',
@@ -16,6 +18,7 @@ test('one batchGet reconstructs and caches a complete published assessment', asy
     range('assessment_medicines', ['version_id', 'medicine_id', 'generic_name', 'strength', 'dosage_form_id', 'drug_class_id', 'indication_ids_json', 'pregnancy_status', 'brand_name', 'image_url'], [
       ['v1', 'MED1', 'Drug', '1 mg', 'tablet', 'CLASS', '[]', 'allowed', 'Brand', 'https://lh3.googleusercontent.com/d/file123'],
       ['v1', 'MED2', 'Legacy drug', '2 mg', 'tablet', '', '[]', '', '', ''],
+      ['v2', 'MED1', 'Drug', '1 mg', 'tablet', 'CLASS', '[]', 'allowed', 'Other brand', ''],
     ]),
     range('assessment_slots', ['version_id', 'rack_id', 'slot_index', 'medicine_id', 'selectable'], [['v1', 'RX-01', 0, 'MED1', true]]),
     range('assessment_taxonomy', ['version_id', 'kind', 'term_id', 'label'], [['v1', 'drug_class', 'CLASS', 'Class']]),
@@ -29,6 +32,16 @@ test('one batchGet reconstructs and caches a complete published assessment', asy
   expect(publication.edition.pharmacy.medicines[0]).toMatchObject({ id: 'MED1', image: 'https://lh3.googleusercontent.com/d/file123' });
   expect(publication.edition.pharmacy.medicines[1]).not.toHaveProperty('image');
   expect(await repository.dialogue('v1')).toEqual({ RX1: { name: '王先生', speech: '您好' } });
+  expect(await repository.teacherBrands('v1')).toEqual({ MED1: 'Brand' });
+  expect(await repository.teacherBrands('v2')).toEqual({ MED1: 'Other brand' });
+  expect(await repository.teacherBrands('missing')).toEqual({});
+  const mock = vi.spyOn(published, 'publicSheetsRepository').mockResolvedValue(repository);
+  try {
+    expect(await loadPatientDialogue('teacher', 'v1', new AbortController().signal)).toMatchObject({
+      teacherVersion: 'v1', teacherBrands: { MED1: 'Brand' }, cases: { RX1: { name: '王先生', speech: '您好' } },
+    });
+    expect(await loadPatientDialogue('personal-assessment', 'v1', new AbortController().signal)).toMatchObject({ teacherBrands: {} });
+  } finally { mock.mockRestore(); }
   expect(batchGet).toHaveBeenCalledTimes(1);
   expect(batchGet.mock.calls[0][0]).toHaveLength(9);
 });

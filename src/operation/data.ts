@@ -154,7 +154,7 @@ export async function loadPatientDialogue(
       const repository = await publicSheetsRepository(signal);
       if (repository) return mode !== 'personal' ? {
         schemaVersion: 1 as const, personalSourceVersion: '', teacherVersion: version,
-        cases: await repository.dialogue(version, signal), teacherBrands: {},
+        cases: await repository.dialogue(version, signal), teacherBrands: mode === 'teacher' ? await repository.teacherBrands(version, signal) : {},
       } : {
         schemaVersion: 1 as const, personalSourceVersion: version, teacherVersion: '',
         cases: await repository.personalPracticeDialogue(version, signal), teacherBrands: {},

@@ -85,6 +85,13 @@ async function expectResults(page: Page, emptyPharmacyWarning = false) {
 test('teacher fixed order uses the five imported placements and rejects edit operations', async ({ page }) => {
   const edition = await openDemo(page);
   expect(edition.pharmacy.racks.flatMap(({ placements }) => placements)).toHaveLength(5);
+  const otcId = edition.pharmacy.racks.find(rack => rack.rackId === 'OTC-02')!.placements.find(slot => slot.slotIndex === 0)!.medicineId;
+  const rxId = edition.pharmacy.racks.find(rack => rack.rackId === 'RX-01')!.placements.find(slot => slot.slotIndex === 0)!.medicineId;
+  // Published legacy sidecar uses the same display-only presentation as the Google reader.
+  await page.route('**/simulation/dialogue/teacher/demo-teacher-v1.json', route => route.fulfill({ json: {
+    schemaVersion: 1, personalSourceVersion: '', teacherVersion: edition.version, cases: {},
+    teacherBrands: { [otcId]: 'OTCBrand', [rxId]: 'RXBrand' },
+  } }));
   await page.getByRole('button', { name: '教師指定藥局', exact: true }).click();
   await page.getByLabel('教師代碼').fill('demo31');
   await expect(page.locator('.operation-entry').getByRole('note')).toHaveCount(0);
@@ -118,6 +125,9 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   await expect(page.getByText(edition.cases[0].prompt, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /藥局沒有賣|我要進貨/ })).toHaveCount(0);
   await pick(page, 'OTC-02', 0);
+  await expect(page.getByRole('region', { name: '藥架目錄' }).getByRole('button', { name: /第 1 格/ })).toContainText('OTCBrand');
+  await expect(page.getByRole('list', { name: '已選品項' })).toContainText('OTCBrand');
+  await expect.poll(() => page.evaluate(() => (window as unknown as {demoPngLines: string[]}).demoPngLines.join(''))).toContain('OTCBrand');
   await page.getByRole('list', { name: '已選品項' }).scrollIntoViewIfNeeded();
   await capture(page, 'otc-basket');
   await submit(page);
@@ -129,11 +139,17 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   await expect(page.locator('.prescription-sheet')).toContainText(edition.cases[1].prompt);
   await capture(page, 'prescription');
   await pick(page, 'RX-01', 0);
+  await expect(page.getByRole('list', { name: '已選品項' })).toContainText('RXBrand');
   await page.getByRole('list', { name: '已選品項' }).scrollIntoViewIfNeeded();
   await capture(page, 'rx-bag');
   await submit(page);
   await expect(page.getByText('處方三欄完全符合。')).toHaveCount(0);
   await expectResults(page);
+  await expect(page.getByRole('dialog').getByText(/^作答：OTCBrand/)).toBeVisible();
+  await expect(page.getByRole('dialog').getByText(/^作答：RXBrand/)).toBeVisible();
+  await expect(page.getByRole('dialog').getByText(/^正確處方：RXBrand/)).toBeVisible();
+  const drawnBrands = await page.evaluate(() => (window as unknown as { demoPngLines: string[] }).demoPngLines);
+  expect(drawnBrands.some(line => line.startsWith('選用商品：') && line.includes('OTCBrand') && line.includes('RXBrand'))).toBe(true);
   await page.getByRole('dialog').getByRole('button', { name: '再來一次' }).click();
   await expect(page.getByLabel('教師代碼')).toHaveValue('');
   await expect(page.getByRole('dialog')).toHaveCount(0);

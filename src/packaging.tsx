@@ -164,7 +164,7 @@ function paintText(
 }
 function paintColor(
   label: Label,
-  text: { genericName: string; strength: string },
+  text: { genericName: string; strength: string; brand?: string },
   color: string,
 ) {
   const { width, height } = label.canvas;
@@ -177,13 +177,12 @@ function paintColor(
   ctx.fillStyle = '#172a32';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  paintText(
-    ctx,
-    text.genericName,
-    height * 0.23,
-    height * 0.65,
-    Math.min(width * 0.2, height * 0.24),
-  );
+  if (text.brand) {
+    paintText(ctx, text.brand, height * 0.20, height * 0.43, Math.min(width * 0.2, height * 0.20));
+    paintText(ctx, text.genericName, height * 0.45, height * 0.66, Math.min(width * 0.15, height * 0.15));
+  } else {
+    paintText(ctx, text.genericName, height * 0.23, height * 0.65, Math.min(width * 0.2, height * 0.24));
+  }
   ctx.fillStyle = color;
   paintText(
     ctx,
@@ -194,11 +193,26 @@ function paintColor(
   );
   label.texture.needsUpdate = true;
 }
-function paintPhoto(label: Label, img: HTMLImageElement, crop: Crop) {
+function paintPhoto(label: Label, img: HTMLImageElement, crop: Crop, brand?: string) {
   const ctx = label.canvas.getContext('2d')!;
+  const { width, height } = label.canvas;
   ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, label.canvas.width, label.canvas.height);
-  paintImage(ctx, img, crop);
+  ctx.fillRect(0, 0, width, height);
+  if (brand) {
+    // Reserve a caption strip rather than cover or distort the original package photo.
+    ctx.save();
+    ctx.translate(width * 0.10, 0);
+    ctx.scale(0.8, 0.8);
+    ctx.beginPath();
+    ctx.rect(0, 0, width, height);
+    ctx.clip();
+    paintImage(ctx, img, crop);
+    ctx.restore();
+    ctx.fillStyle = '#173c30';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    paintText(ctx, brand, height * 0.81, height * 0.99, Math.min(width * 0.15, height * 0.14));
+  } else paintImage(ctx, img, crop);
   label.texture.needsUpdate = true;
 }
 
@@ -218,6 +232,7 @@ function useLabel(
     gl.capabilities.getMaxAnisotropy(),
   );
   const { genericName, strength, image } = medicine;
+  const brand = medicine.brand?.trim();
   const { mode, x, y, zoom } = medicine.crop ?? legacyCrop;
   const color = palettes[paletteFor(medicine)][1];
   const [label, setLabel] = useState<Label>();
@@ -255,10 +270,10 @@ function useLabel(
     if (!preview || !label) return;
     // One canvas per preview; merge pointer updates into the next frame.
     const frame = requestAnimationFrame(() => {
-      if (!image) paintColor(label, { genericName, strength }, color);
+      if (!image) paintColor(label, { genericName, strength, brand }, color);
       else if (photo?.src === image)
-        paintPhoto(label, photo.img, { mode, x, y, zoom });
-      else paintColor(label, { genericName, strength }, color);
+        paintPhoto(label, photo.img, { mode, x, y, zoom }, brand);
+      else paintColor(label, { genericName, strength, brand }, color);
       invalidate();
     });
     return () => cancelAnimationFrame(frame);
@@ -268,6 +283,7 @@ function useLabel(
     photo,
     image,
     genericName,
+    brand,
     strength,
     color,
     mode,
@@ -283,14 +299,15 @@ function useLabel(
       template,
       resolution,
       anisotropy,
-      image ? [image, mode, x, y, zoom] : [genericName, strength, color],
+      [genericName, strength, brand, color],
+      image ? [image, mode, x, y, zoom] : null,
     ]);
     const resource = retain(
       labels,
       key,
       () => {
         const next = makeLabel(template, resolution, anisotropy);
-        if (!image) paintColor(next, { genericName, strength }, color);
+        if (!image) paintColor(next, { genericName, strength, brand }, color);
         else {
           const source = retain(
             decoded,
@@ -301,13 +318,13 @@ function useLabel(
           next.ready = source.value
             .then((img) => {
               if (next.canvas.width > 1)
-                paintPhoto(next, img, { mode, x, y, zoom });
+                paintPhoto(next, img, { mode, x, y, zoom }, brand);
             })
             .catch(() => {})
             .finally(source.release);
           // Show the generic medicine label while loading and keep it if the
           // public image is unavailable. A broken image must not blank a shelf.
-          paintColor(next, { genericName, strength }, color);
+          paintColor(next, { genericName, strength, brand }, color);
         }
         return next;
       },
@@ -329,6 +346,7 @@ function useLabel(
     anisotropy,
     image,
     genericName,
+    brand,
     strength,
     color,
     mode,

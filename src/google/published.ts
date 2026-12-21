@@ -205,6 +205,14 @@ export class PublicSheetsRepository {
     return Object.fromEntries(rows.map((row) => [text(row, 'case_id'), { name: text(row, 'patient_name'), speech: text(row, 'speech') } satisfies PatientDialogue]));
   }
 
+  /** Display-only names from the same immutable assessment version; never part of scoring identity. */
+  async teacherBrands(version: string, signal?: AbortSignal): Promise<Record<string, string>> {
+    const rows = (await this.readAll(signal)).get('assessment_medicines') ?? [];
+    return Object.fromEntries(rows.filter((row) => text(row, 'version_id') === version &&
+      text(row, 'medicine_id') && text(row, 'brand_name').trim())
+      .map((row) => [text(row, 'medicine_id'), text(row, 'brand_name').trim()]));
+  }
+
   async personalPractice(signal?: AbortSignal) {
     const tables = recordsByRange(await this.client.batchGet(personalPracticeRanges, signal));
     const index = tables.get('personal_practice_index')?.at(-1);
