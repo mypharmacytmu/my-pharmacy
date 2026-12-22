@@ -11,6 +11,7 @@ import {
   operationTransition, questionClock, selectableSlot, type OperationEvent, type OperationRun,
 } from './run';
 import { formatScore, operationReport, OperationResults } from './report';
+import { medicineDisplayName } from './medicine-display';
 
 const blockedMessages = {
   empty_answer: '請先選取藥品，或使用適用的無法供應選項。',
@@ -76,7 +77,7 @@ export function Operation({ initial, onExit, onRestart }: {
     }}>再來一次</button>}
     {question
       ? <Question key={question.id} run={{ ...run, scene: displayScene }} question={question} dialogue={dialogues && Object.hasOwn(dialogues, question.id) ? dialogues[question.id] : fallbackDialogue} dispatch={dispatch} />
-      : <OperationResults report={operationReport(run)} onRestart={onRestart} />}
+      : <OperationResults report={operationReport(run, presentation?.teacherBrands)} onRestart={onRestart} />}
   </section>;
 }
 
@@ -248,9 +249,9 @@ function Question({ run, question, dialogue, dispatch }: {
               const selectable = Boolean(selectableSlot(snapshot, rack.id, index));
               return <li key={slot}>
                 <button aria-pressed={highlightedSlot === index} onClick={() => setHighlightedSlot(index)}>
-                  <strong>{item.genericName}</strong>
+                  <strong>{item.brand || item.genericName}</strong>
+                  {item.brand && <span>{item.genericName}</span>}
                   <span>{item.strength} · {formLabel(item.dosageFormId)}</span>
-                  {item.brand && <span>{item.brand}</span>}
                   <span>第 {index + 1} 格{!selectable && ' · 不可選'}</span>
                 </button>
               </li>;
@@ -282,9 +283,9 @@ function Question({ run, question, dialogue, dispatch }: {
           {draft?.kind === 'unavailable' ? <p>{decline}</p> : ids.length === 0 ? <p>尚未選藥。</p> :
             <ul aria-label="已選品項">{ids.map((id) => {
               const item = run.scene.catalog.find((medicine) => medicine.id === id);
-              return <li key={id}>{item ? `${item.genericName} · ${item.strength} · ${formLabel(item.dosageFormId)}` : id}
+              return <li key={id}>{item ? `${medicineDisplayName(item, item.brand)} · ${item.strength} · ${formLabel(item.dosageFormId)}` : id}
                 <button onClick={() => change({ kind: 'medicines', medicineIds: ids.filter((itemId) => itemId !== id) })}
-                  aria-label={`移除 ${item?.genericName ?? id}`}>移除</button>
+                  aria-label={`移除 ${item ? medicineDisplayName(item, item.brand) : id}`}>移除</button>
               </li>;
             })}</ul>}
           <div className="actions">

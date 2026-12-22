@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { addDraftMedicine, operationTransition, questionClock, selectableSlot, snapshotScene } from '../src/operation/run';
-import { operationReport } from '../src/operation/report';
+import { operationReport, reportExplanationText } from '../src/operation/report';
 import { scoreAnswer } from '../src/simulation/engine';
 import { createPersonalSession } from '../src/simulation/personal-session';
 import { validateTeacherPublication } from '../src/simulation/teacher-publication';
@@ -101,6 +101,14 @@ test('Beta: identical raw scoring reaches both session reviews and result summar
       expect(operationReport(run).summary).toContain(
         `總分 ${engine.score.toFixed(1)}／100.0 · 百分制 ${engine.score.toFixed(1)}`,
       );
+      const branded = operationReport(run, { item: 'Fixture Brand' });
+      expect(branded.score).toBe(operationReport(run).score);
+      expect(branded.summary).toEqual(operationReport(run).summary);
+      if (run.mode === 'teacher') {
+        expect(branded.brandSummary).toBe('選用商品：Fixture Brand');
+        expect(branded.items[0].lines[0]).toBe('作答：Fixture Brand（Fixture） · 1 unit');
+        expect(reportExplanationText(branded)).toContain('正確處方：Fixture Brand（Fixture）');
+      } else expect(branded.brandSummary).toBeUndefined();
     }
   }
 });

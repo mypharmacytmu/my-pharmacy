@@ -2,6 +2,7 @@ import { prescriptionAnswerIds } from '../simulation/model';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { formLabel } from '../model';
 import { download } from '../download';
+import { medicineDisplayName } from './medicine-display';
 import { parseExplanation, renderExplanationText } from './explanation';
 import { availableInventory, checkSafety } from '../simulation/engine';
 import { operationAttempts, operationCases, operationSnapshot, operationTotals, type OperationRun } from './run';
@@ -18,7 +19,7 @@ const rxField = { genericName: '學名', strength: '劑量', dosageFormId: '劑�
 const correctUnavailableThreshold = 2;
 const emptyPharmacyScoreMessage = '這間藥局怎麼甚麼都沒賣?';
 
-export function operationReport(run: OperationRun) {
+export function operationReport(run: OperationRun, teacherBrands: Readonly<Record<string, string>> = {}) {
   const attempts = operationAttempts(run);
   const totals = operationTotals(run, attempts.map(({ scoring }) => scoring));
   const personal = run.mode === 'personal';
@@ -29,10 +30,16 @@ export function operationReport(run: OperationRun) {
   const taxonomy = personal ? run.taxonomy : run.session.publication.edition.taxonomy;
   const label = (id: string) => taxonomy.indications.find((item) => item.id === id)?.label ?? id;
   const display = (items: readonly string[]) => items.map(label).join('、') || '無';
-  const medicine = (id: string) => {
-    const item = stock.get(id);
-    return item ? `${item.genericName} · ${item.strength}` : id;
+  const brandFor = (id: string) => !personal && Object.hasOwn(teacherBrands, id) ? teacherBrands[id] : undefined;
+  const medicine = (id: string, withForm = false) => {
+    const item = withForm ? snapshot.medicines.find((entry) => entry.id === id) : stock.get(id);
+    return item ? `${medicineDisplayName(item, brandFor(id))} · ${item.strength}${withForm ? ' · ' + formLabel(item.dosageFormId) : ''}` : id;
   };
+  const selectedBrands = [...new Set(attempts.flatMap(({ answer }) => answer.kind === 'medicines'
+    ? answer.medicineIds.flatMap((id) => brandFor(id) ? [brandFor(id)!.trim()] : []) : []))].filter(Boolean);
+  const brandSummary = selectedBrands.length
+    ? `選用商品：${selectedBrands.slice(0, 3).join('、')}${selectedBrands.length > 3 ? ` 等 ${selectedBrands.length} 種（完整紀錄見詳解）` : ''}`
+    : undefined;
   const planned = personal ? run.session.plan.planned.otc + run.session.plan.planned.prescription : cases.length;
   const diagnostics = personal ? run.session.plan.diagnostics.length : 0;
   const correctUnavailableCount = personal ? attempts.filter(({ answer, scoring }) =>
@@ -58,7 +65,7 @@ export function operationReport(run: OperationRun) {
   const items = attempts.map(({ question, answer, scoring, feedback }, index) => {
     const detail = scoring.detail;
     const lines = [
-      `作答：${answer.kind === 'unavailable' ? '無法供應' : answer.medicineIds.map(medicine).join('、')}`,
+      `作答：${answer.kind === 'unavailable' ? '無法供應' : answer.medicineIds.map((id) => medicine(id)).join('、')}`,
       `準確率 ${formatScore(scoring.accuracy)}% · 速度分 ${formatScore(scoring.speedScore)} · 本題總分 ${formatScore(scoring.score)}`,
       `實際作答時間 ${formatScore(scoring.elapsedSeconds)} 秒`,
     ];
@@ -67,10 +74,7 @@ export function operationReport(run: OperationRun) {
       const classes = question.allergyDrugClassIds.map((id) => taxonomy.drugClasses.find((item) => item.id === id)?.label ?? id);
       lines.push(`安全條件：過敏分類 ${classes.join('、') || '未指定'} · 懷孕 ${{ yes: '是', no: '否', unknown: '未知' }[question.pregnancy]}`);
     } else {
-      const required = prescriptionAnswerIds(question).map((id) => {
-        const item = snapshot.medicines.find((entry) => entry.id === id);
-        return item ? `${item.genericName} · ${item.strength} · ${formLabel(item.dosageFormId)}` : id;
-      });
+      const required = prescriptionAnswerIds(question).map((id) => medicine(id, true));
       lines.push(`正確處方：${required.join('、')}`);
     }
     if (detail.kind === 'otc') {
@@ -83,10 +87,7 @@ export function operationReport(run: OperationRun) {
       lines.push(detail.mismatches.length ? '不符欄位：' + detail.mismatches.map((key) => rxField[key]).join('、') : '處方三欄完全符合。');
     }
     if (detail.kind === 'prescription_set') {
-      const list = (ids: readonly string[]) => ids.map((id) => {
-        const item = snapshot.medicines.find((entry) => entry.id === id);
-        return item ? `${item.genericName} · ${item.strength} · ${formLabel(item.dosageFormId)}` : id;
-      }).join('、') || '無';
+      const list = (ids: readonly string[]) => ids.map((id) => medicine(id, true)).join('、') || '無';
       lines.push(scoring.accuracy === 100 ? '處方完全正確。' : '處方未完全正確。',
         `正確選取：${list(detail.matchedMedicineIds)}`,
         `未選到的必要藥品：${list(detail.missingMedicineIds)}`,
@@ -110,7 +111,7 @@ export function operationReport(run: OperationRun) {
   const rxSummary = strictRx.length
     ? `RX 全對 ${strictRx.filter(({ scoring }) => scoring.accuracy === 100).length}／${strictRx.length} 題`
     : undefined;
-  return { summary, items, rxSummary, score: formatScore(totals.percentage), scoreMessage, count: totals.questions,
+  return { summary, items, rxSummary, brandSummary, score: formatScore(totals.percentage), scoreMessage, count: totals.questions,
     studentName: run.mode === 'teacher' ? run.session.studentName : run.studentName };
 }
 
@@ -158,8 +159,12 @@ async function exportPng(report: Report, date: string) {
   context.font = report.scoreMessage ? '700 34px sans-serif' : '700 66px sans-serif';
   context.fillText(report.scoreMessage ?? `${report.score} 分`, 42, 200, 810);
   context.font = '400 25px sans-serif';
-  context.fillText(`完成 ${report.count} 題 · ${date}`, 42, 252, 810);
-  if (report.rxSummary) context.fillText(report.rxSummary, 42, 282, 810);
+  context.fillText(`完成 ${report.count} 題 · ${date}`, 42, report.brandSummary ? 236 : 252, 810);
+  if (report.rxSummary) context.fillText(report.rxSummary, 42, report.brandSummary ? 263 : 282, 810);
+  if (report.brandSummary) {
+    context.font = '400 20px sans-serif';
+    context.fillText(report.brandSummary, 42, 291, 810);
+  }
   context.font = '400 18px sans-serif';
   context.fillText(caution, 42, 317, 810);
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
@@ -200,6 +205,7 @@ export function OperationResults({ report, onRestart }: { report: Report; onRest
           {report.scoreMessage ?? `${report.score} 分！`}
         </p>
         <p>完成 {report.count} 題</p>
+        {report.brandSummary && <p>{report.brandSummary}</p>}
         <p>本次成績依選藥準確率與作答時間計算；臨床問診及衛教尚未獨立計分。</p>
         <p>查看詳細解析可閱讀各題作答結果、教師說明及已附的參考文獻。</p>
       </>}
