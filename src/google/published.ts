@@ -141,6 +141,19 @@ export class PublicSheetsRepository {
     return validatePack({ schemaVersion: 1, title: text(header, 'title'), version, medicines }, `versions/${version}.json`);
   }
 
+  /** Only active, published teaching editions can supply display-only package photos. */
+  async teachingPhotoCandidates(signal?: AbortSignal) {
+    const tables = await this.readAll(signal);
+    const current = new Map<string, RecordRow>();
+    for (const row of tables.get('publication_index') ?? []) {
+      if (text(row, 'content_type') === 'teaching') current.set(normalizeCode(text(row, 'code')), row);
+    }
+    const versions = new Set([...current.values()].filter(row => bool(row, 'active')).map(row => text(row, 'version_id')));
+    return (tables.get('teaching_medicines') ?? []).filter(row => versions.has(text(row, 'version_id')) && text(row, 'image_url'))
+      .map(row => ({ genericName: text(row, 'generic_name'), strength: text(row, 'strength'),
+        dosageFormId: text(row, 'dosage_form_id'), brand: text(row, 'brand'), image: text(row, 'image_url') }));
+  }
+
   async simulationIndex(signal?: AbortSignal): Promise<SimulationIndex> {
     const rows = (await this.readAll(signal)).get('publication_index') ?? [];
     return { schemaVersion: 2, codes: Object.fromEntries(rows.filter((row) => text(row, 'content_type') === 'assessment').map((row) => {

@@ -12,6 +12,7 @@ import {
 } from './run';
 import { formatScore, operationReport, OperationResults } from './report';
 import { medicineDisplayName } from './medicine-display';
+import { loadTeacherPhotoCandidates, matchTeacherPhotos, type PhotoCandidate } from './teacher-photos';
 
 const blockedMessages = {
   empty_answer: '請先選取藥品，或使用適用的無法供應選項。',
@@ -30,13 +31,24 @@ export function Operation({ initial, onExit, onRestart }: {
   const [run, setRun] = useState(initial);
   const latest = useRef(run);
   const [presentation, setPresentation] = useState<DialoguePresentation>();
+  const [photoCandidates, setPhotoCandidates] = useState<PhotoCandidate[]>([]);
+  useEffect(() => {
+    if (run.mode !== 'teacher') return;
+    const request = new AbortController();
+    void loadTeacherPhotoCandidates(request.signal).then(candidates => {
+      if (!request.signal.aborted) setPhotoCandidates(candidates);
+    }).catch(() => { /* keep the assessment usable if the optional teaching photos cannot be read */ });
+    return () => request.abort();
+  }, [run.mode]);
   const displayScene = useMemo(() => {
-    if (run.mode !== 'teacher' || !presentation) return run.scene;
-    return { ...run.scene, catalog: run.scene.catalog.map((medicine) =>
-      Object.hasOwn(presentation.teacherBrands, medicine.id)
+    if (run.mode !== 'teacher') return run.scene;
+    const branded = run.scene.catalog.map(medicine =>
+      presentation && Object.hasOwn(presentation.teacherBrands, medicine.id)
         ? { ...medicine, brand: presentation.teacherBrands[medicine.id] }
-        : medicine) };
-  }, [run.mode, run.scene, presentation]);
+        : medicine);
+    return { ...run.scene, catalog: matchTeacherPhotos(branded, photoCandidates).map(medicine =>
+      medicine.image ? { ...medicine, crop: { mode: 'contain' as const, x: 0.5, y: 0.5, zoom: 1 } } : medicine) };
+  }, [run.mode, run.scene, presentation, photoCandidates]);
   const dialogues = presentation?.cases;
   const version = run.mode === 'personal' ? run.session.plan.sourceVersion : run.session.version.version;
   useEffect(() => {
@@ -249,6 +261,7 @@ function Question({ run, question, dialogue, dispatch }: {
               const selectable = Boolean(selectableSlot(snapshot, rack.id, index));
               return <li key={slot}>
                 <button aria-pressed={highlightedSlot === index} onClick={() => setHighlightedSlot(index)}>
+                  {run.mode === 'teacher' && item.image && <PackagePhoto image={item.image} />}
                   <strong>{item.brand || item.genericName}</strong>
                   {item.brand && <span>{item.genericName}</span>}
                   <span>{item.strength} · {formLabel(item.dosageFormId)}</span>
@@ -376,4 +389,9 @@ function MedicineLabel({ medicine, atLimit, onCancel, onConfirm, restoreFocus }:
       <button className="primary" disabled={atLimit} onClick={() => finish(onConfirm)}>確定選擇</button>
     </div>
   </dialog>;
+}
+
+function PackagePhoto({ image }: { image: string }) {
+  return <img key={image} className="operation-package-photo" src={image} alt="" loading="lazy" decoding="async"
+    onError={event => { event.currentTarget.hidden = true; }} />;
 }

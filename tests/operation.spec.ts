@@ -87,6 +87,27 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   expect(edition.pharmacy.racks.flatMap(({ placements }) => placements)).toHaveLength(5);
   const otcId = edition.pharmacy.racks.find(rack => rack.rackId === 'OTC-02')!.placements.find(slot => slot.slotIndex === 0)!.medicineId;
   const rxId = edition.pharmacy.racks.find(rack => rack.rackId === 'RX-01')!.placements.find(slot => slot.slotIndex === 0)!.medicineId;
+  // Synthetic image fixture: exact teaching identity feeds the package texture, without altering the assessment.
+  const otc = edition.pharmacy.medicines.find(medicine => medicine.id === otcId)!;
+  const packVersion = '4097d95a-274a-4040-b784-c8c56e81dcdf';
+  await page.route('**/teaching/versions/' + packVersion + '.json', route => route.fulfill({ json: {
+    schemaVersion: 1, version: packVersion, title: 'Photo fixture', medicines: [{
+      genericName: otc.genericName, strength: otc.strength, dosageFormId: otc.dosageFormId,
+      brand: 'OTCBrand', image: 'images/teacher-photo-fixture.png',
+    }],
+  } }));
+  const fixture = await sharp({ create: { width: 80, height: 120, channels: 3, background: '#118855' } }).png().toBuffer();
+  await page.route('**/teaching/images/teacher-photo-fixture.png', route => route.fulfill({ contentType: 'image/png', body: fixture }));
+  await page.evaluate(() => {
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    const urls: string[] = [];
+    Object.assign(window, { teacherPhotoDraws: urls });
+    CanvasRenderingContext2D.prototype.drawImage = function (...args: [CanvasImageSource, ...number[]]) {
+      const source = args[0];
+      if (source instanceof HTMLImageElement) urls.push(source.src);
+      Reflect.apply(draw, this, args);
+    };
+  });
   // Published legacy sidecar uses the same display-only presentation as the Google reader.
   await page.route('**/simulation/dialogue/teacher/demo-teacher-v1.json', route => route.fulfill({ json: {
     schemaVersion: 1, personalSourceVersion: '', teacherVersion: edition.version, cases: {},
@@ -126,6 +147,10 @@ test('teacher fixed order uses the five imported placements and rejects edit ope
   await expect(page.getByRole('button', { name: /藥局沒有賣|我要進貨/ })).toHaveCount(0);
   await pick(page, 'OTC-02', 0);
   await expect(page.getByRole('region', { name: '藥架目錄' }).getByRole('button', { name: /第 1 格/ })).toContainText('OTCBrand');
+  const photo = page.getByRole('region', { name: '藥架目錄' }).locator('img[src$="teacher-photo-fixture.png"]');
+  await expect(photo).toBeVisible();
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(80);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { teacherPhotoDraws: string[] }).teacherPhotoDraws.some(url => url.endsWith('teacher-photo-fixture.png')))).toBe(true);
   await expect(page.getByRole('list', { name: '已選品項' })).toContainText('OTCBrand');
   await expect.poll(() => page.evaluate(() => (window as unknown as {demoPngLines: string[]}).demoPngLines.join(''))).toContain('OTCBrand');
   await page.getByRole('list', { name: '已選品項' }).scrollIntoViewIfNeeded();

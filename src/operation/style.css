@@ -49,3 +49,6 @@
 .operation-explanation p { line-height: 1.65; }
 .operation-explanation ul { padding-inline-start: 1.25rem; }
 .operation-reference-note { font-size: .88rem; color: #58685f; }
+
+.operation-package-photo { width: min(100%, 7rem); height: 4.5rem; object-fit: contain; background: white; border-radius: .25rem; }
+.operation-package-photo[hidden] { display: none; }
