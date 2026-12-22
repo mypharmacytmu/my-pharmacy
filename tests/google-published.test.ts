@@ -11,7 +11,7 @@ const range = (name: string, headers: string[], rows: unknown[][]) => ({ range: 
 
 test('one batchGet reconstructs and caches a complete published assessment', async () => {
   const batchGet = vi.fn(async (_ranges: readonly string[]) => ({ valueRanges: [
-    range('publication_index', ['content_type', 'code', 'active', 'version_id', 'published_at', 'sha256'], [['assessment', 'CLASS1', true, 'v1', '2026-12-03', 'hash']]),
+    range('publication_index', ['content_type', 'code', 'active', 'version_id', 'published_at', 'sha256'], [['assessment', 'CLASS1', true, 'v1', '2026-12-03', 'hash'], ['teaching', 'PACK01', true, 'old', '', ''], ['teaching', 'PACK01', true, 'new', '', ''], ['teaching', 'PACK02', true, 'disabled', '', ''], ['teaching', 'PACK02', false, 'disabled', '', '']] ),
     range('assessment_versions', ['version_id', 'name', 'rules_version', 'schedule_kind', 'schedule_json', 'taxonomy_version', 'pharmacy_version_id', 'published_at', 'sha256'], [['v1', '課堂練習', 'phase2a-2', 'fixed', '{}', 'tax-v1', 'p1', '2026-12-03', 'hash']]),
     range('assessment_cases', ['version_id', 'position', 'case_id', 'revision_id', 'case_kind', 'title', 'prompt', 'explanation', 'target_seconds', 'allow_personal_practice', 'answer_json'], [['v1', 0, 'RX1', 'r1', 'prescription', 'RX', 'Pick', 'Why', 60, false, '{"answerMedicineIds":["MED1"]}']]),
     range('assessment_dialogues', ['version_id', 'case_id', 'patient_name', 'speech'], [['v1', 'RX1', '王先生', '您好']]),
@@ -23,7 +23,11 @@ test('one batchGet reconstructs and caches a complete published assessment', asy
     range('assessment_slots', ['version_id', 'rack_id', 'slot_index', 'medicine_id', 'selectable'], [['v1', 'RX-01', 0, 'MED1', true]]),
     range('assessment_taxonomy', ['version_id', 'kind', 'term_id', 'label'], [['v1', 'drug_class', 'CLASS', 'Class']]),
     range('teaching_versions', ['version_id', 'title', 'published_at', 'sha256'], []),
-    range('teaching_medicines', ['version_id', 'position'], []),
+    range('teaching_medicines', ['version_id', 'position', 'generic_name', 'strength', 'dosage_form_id', 'brand', 'image_url'], [
+      ['old', 0, 'Drug', '1 mg', 'tablet', 'Brand', 'images/old.webp'],
+      ['new', 0, 'Drug', '1 mg', 'tablet', 'Brand', 'teaching/images/new.webp'],
+      ['disabled', 0, 'Drug', '1 mg', 'tablet', 'Brand', 'images/disabled.webp'],
+    ]),
   ] }));
   const repository = new PublicSheetsRepository(config, { batchGet } as never);
   expect((await repository.simulationIndex()).codes.CLASS1.active).toBe(true);
@@ -35,6 +39,7 @@ test('one batchGet reconstructs and caches a complete published assessment', asy
   expect(await repository.teacherBrands('v1')).toEqual({ MED1: 'Brand' });
   expect(await repository.teacherBrands('v2')).toEqual({ MED1: 'Other brand' });
   expect(await repository.teacherBrands('missing')).toEqual({});
+  expect(await repository.teachingPhotoCandidates()).toEqual([{ genericName: 'Drug', strength: '1 mg', dosageFormId: 'tablet', brand: 'Brand', image: 'teaching/images/new.webp' }]);
   const mock = vi.spyOn(published, 'publicSheetsRepository').mockResolvedValue(repository);
   try {
     expect(await loadPatientDialogue('teacher', 'v1', new AbortController().signal)).toMatchObject({
