@@ -99,3 +99,14 @@ describe('Drive image filename matching', () => {
     ]));
   });
 });
+
+test('shared and exam-only classifications route correctly into the automatic pool', async () => {
+  const eligible = { ...bank, revisions: [
+    rev('SHARED', { ...otc('SHARED'), teaching: { modes: ['random-practice', 'personal-assessment'], diseaseTopic: '疼痛', difficulty: '中階', teachingCodes: ['AN2026'] } }),
+    rev('EXAM', { ...otc('EXAM', false), teaching: { modes: ['teacher-assessment'], diseaseTopic: '疼痛', difficulty: '進階', teachingCodes: ['AN2026'] } }),
+  ] };
+  const payload = await buildPersonalPracticePayload(eligible, 'mode-pool');
+  expect(personalPracticeCaseIds(eligible)).toEqual(['SHARED']);
+  expect(payload.rows.personal_practice_cases.map((row) => row[1])).toEqual(['SHARED']);
+  expect(JSON.parse(String(payload.rows.personal_practice_cases[0][9])).teaching.modes).toEqual(['random-practice', 'personal-assessment']);
+});

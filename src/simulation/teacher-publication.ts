@@ -1,4 +1,4 @@
-import type { SimulationCase, SimulationEdition } from './model';
+import { allowsPractice, type AssessmentMode, type SimulationCase, type SimulationEdition } from './model';
 import { SimulationValidationError, validateTeacherEdition } from './validation';
 
 type CaseKind = SimulationCase['kind'];
@@ -10,6 +10,7 @@ export type TeacherSchedule =
 
 export interface TeacherPublication {
   readonly edition: SimulationEdition;
+  readonly entryMode?: AssessmentMode;
   readonly schedule: TeacherSchedule;
   readonly review: {
     readonly taxonomyVersion: string;
@@ -121,7 +122,10 @@ function freezeTree<T>(value: T): T {
 /** Validate the whole published edition, then detach and freeze it before student use. */
 export function validateTeacherPublication(value: unknown, manifest?: string): ValidatedTeacherPublication {
   const publication = record(value, '$');
-  onlyFields(publication, ['edition', 'schedule', 'review'], '$');
+  onlyFields(publication, ['edition', 'schedule', 'review', 'entryMode'], '$');
+  const entryMode = publication.entryMode;
+  if (entryMode !== undefined && entryMode !== 'personal-assessment' && entryMode !== 'teacher-assessment')
+    issue('$.entryMode', 'mode', 'Invalid assessment entry mode');
   const edition = validateEdition(publication.edition, manifest);
   const cases = new Map(edition.cases.map((question) => [question.id, question]));
   const review = record(publication.review, '$.review');
@@ -135,11 +139,20 @@ export function validateTeacherPublication(value: unknown, manifest?: string): V
       issue(`$.edition.cases[${index}]`, 'unapproved_case', 'Case is missing teacher approval', question.id);
   }
   const schedule = validateSchedule(publication.schedule, cases);
+  if (entryMode !== undefined) for (const id of schedule.caseIds) {
+    if (!allowsPractice(cases.get(id)!, entryMode))
+      issue('$.entryMode', 'mode', 'Case is not enabled for this assessment mode', id);
+  }
   return freezeTree({
     edition: structuredClone(edition), schedule,
+    ...(entryMode !== undefined && { entryMode }),
     review: { taxonomyVersion: edition.taxonomy.taxonomyVersion, approvedCaseIds },
     [verifiedPublication]: true,
   });
+}
+
+export function assessmentEntryAllowed(publication: TeacherPublication, mode: AssessmentMode) {
+  return publication.entryMode === undefined || publication.entryMode === mode;
 }
 
 export function teacherScheduleCounts(publication: ValidatedTeacherPublication): TeacherCaseCounts {

@@ -4,16 +4,16 @@ import { activateC05 } from '../c05';
 import { loadTeacherVersion, type TeacherLoadResult } from '../simulation/teacher-loader';
 import { createPersonalSession } from '../simulation/personal-session';
 import { createTeacherSession } from '../simulation/teacher-session';
-import { selectTeacherSessionCaseIds } from '../simulation/teacher-publication';
+import { assessmentEntryAllowed, selectTeacherSessionCaseIds } from '../simulation/teacher-publication';
 import {
   browserTeacherReader, loadPersonalPractice, OperationReadError, planPublishedAssessment,
 } from './data';
 import { snapshotScene, type OperationRun } from './run';
 
-export function PersonalStart({ game, onStart, onBack }: {
-  game: Game; onStart: (run: OperationRun) => void; onBack: () => void;
+export function PersonalStart({ game, onStart, onBack, initialCode = '' }: {
+  game: Game; onStart: (run: OperationRun) => void; onBack: () => void; initialCode?: string;
 }) {
-  const [view, setView] = useState<'choice' | 'random' | 'assessment'>('choice');
+  const [view, setView] = useState<'choice' | 'random' | 'assessment'>(initialCode ? 'assessment' : 'choice');
   const [loaded, setLoaded] = useState<Extract<TeacherLoadResult, { status: 'loaded' }>>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -76,7 +76,10 @@ export function PersonalStart({ game, onStart, onBack }: {
       const result = await loadTeacherVersion(code, browserTeacherReader(request.signal));
       if (request.signal.aborted) return;
       pending.current = null; setBusy(false);
-      if (result.status === 'loaded') setLoaded(result);
+      if (result.status === 'loaded') {
+        if (!assessmentEntryAllowed(result.publication, 'personal-assessment')) setMessage('此代碼僅適用教師指定藥局，請從首頁進入。');
+        else setLoaded(result);
+      }
       else {
         console.debug('Personal assessment load failed', result);
         setMessage(result.status === 'load_failed' && result.stage === 'v2_index' &&
@@ -85,7 +88,7 @@ export function PersonalStart({ game, onStart, onBack }: {
       }
     }}>
       <p>只會載入已發布且啟用的考卷。考卷不會覆蓋你的藥架，也不會自動補進缺少的藥品。</p>
-      <label>考卷代碼<input required name="code" autoComplete="off" spellCheck={false} /></label>
+      <label>考卷代碼<input required name="code" autoComplete="off" spellCheck={false} defaultValue={initialCode} /></label>
       <button className="primary" disabled={busy}>{busy ? '載入中…' : '載入考卷'}</button>
       <button type="button" disabled={busy} onClick={() => reset('choice')}>返回選擇方式</button>
     </form>}
@@ -146,7 +149,8 @@ export function TeacherStart({ onStart, initialCode = '' }: { onStart: (run: Ope
       pending.current = null;
       setBusy(false);
       if (result.status === 'loaded') {
-        setLoaded(result);
+        if (!assessmentEntryAllowed(result.publication, 'teacher-assessment')) setMessage('此代碼僅適用個人藥局考卷，請進入我的藥局後開始營業。');
+        else setLoaded(result);
       } else {
         console.debug('Teacher operation load failed', result);
         setMessage(result.status === 'load_failed' && result.stage === 'v2_index' &&

@@ -35,6 +35,7 @@ const titles = {
 
 function App() {
   const sharedTeachingCode = new URLSearchParams(location.search).get('teaching') ?? '';
+  const sharedPersonalAssessmentCode = new URLSearchParams(location.search).get('personalAssessment') ?? '';
   const sharedAssessmentCode = new URLSearchParams(location.search).get('assessment') ?? '';
   const [page, setPage] = useState<Page>(sharedTeachingCode ? 'code' : sharedAssessmentCode ? 'teacher-start' : 'home');
   const [game, setGame] = useState(initialGame);
@@ -146,6 +147,7 @@ function App() {
                 <strong>先進貨，再開始上架吧！</strong>
                 <p>先到『管理藥品』新增或匯入藥品，再進入藥局開始擺放。</p>
               </div>
+              {sharedPersonalAssessmentCode && <p role="status">個人藥局考卷：{sharedPersonalAssessmentCode}。請先進貨、上架，再進入我的藥局開始營業，考卷代碼將自動帶入。</p>}
               <div className="actions home-actions">
                 <button onClick={() => navigate('management')}>
                   我要管理藥品
@@ -313,7 +315,7 @@ function App() {
                 )}
               </div>
             )}
-            {page === 'personal-start' && <PersonalStart game={game} onStart={startOperation} onBack={() => navigate('scene')} />}
+            {page === 'personal-start' && <PersonalStart game={game} initialCode={sharedPersonalAssessmentCode} onStart={startOperation} onBack={() => navigate('scene')} />}
             {page === 'teacher-start' && <TeacherStart onStart={startOperation} initialCode={sharedAssessmentCode} />}
             {page === 'operation' && operation && <Operation initial={operation}
               onExit={() => navigate(operation.mode === 'personal' ? 'scene' : 'home')}

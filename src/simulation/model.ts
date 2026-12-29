@@ -39,6 +39,29 @@ export interface PharmacySnapshot {
 
 export type AvailableInventory = ReadonlyMap<string, MedicineReference>;
 
+export const practiceModes = ['random-practice', 'personal-assessment', 'teacher-assessment'] as const;
+export type PracticeMode = typeof practiceModes[number];
+export type AssessmentMode = Exclude<PracticeMode, 'random-practice'>;
+export const practiceModeLabels: Record<PracticeMode, string> = {
+  'random-practice': '個人隨機練習',
+  'personal-assessment': '個人藥局考卷',
+  'teacher-assessment': '教師指定藥局',
+};
+export const difficultyLevels = ['基礎', '中階', '進階'] as const;
+export const diseaseTopics = ['過敏性鼻炎', '感冒', '疼痛', '胃腸道疾病', '皮膚炎', '肌肉疼痛', '傷口與痤瘡'] as const;
+export interface CaseTeachingMetadata {
+  readonly modes: readonly PracticeMode[];
+  readonly diseaseTopic: string;
+  readonly difficulty: '' | typeof difficultyLevels[number];
+  readonly teachingCodes: readonly string[];
+}
+/** Old data retains both exam entries and its original random-practice flag. */
+export function caseTeaching(question: SimulationCase): CaseTeachingMetadata {
+  return question.teaching ?? { modes: [...(question.allowPersonalPractice ? ['random-practice' as const] : []),
+    'personal-assessment', 'teacher-assessment'], diseaseTopic: '', difficulty: '', teachingCodes: [] };
+}
+export const allowsPractice = (question: SimulationCase, mode: PracticeMode) => caseTeaching(question).modes.includes(mode);
+
 interface CaseBase {
   readonly id: string;
   readonly title: string;
@@ -46,6 +69,7 @@ interface CaseBase {
   readonly explanation: string;
   readonly targetSeconds: number;
   readonly allowPersonalPractice: boolean;
+  readonly teaching?: CaseTeachingMetadata;
 }
 
 export interface OtcCase extends CaseBase {

@@ -1,3 +1,4 @@
+import { allowsPractice } from '../simulation/model';
 import type { Assessment, Bank, Revision } from './model';
 import { revisionKey } from './model';
 
@@ -59,7 +60,7 @@ export function caseEnabled(bank: Bank, revision: Revision) {
 /** Cases eligible for a newly started personal-practice run; stage is legacy workflow metadata. */
 export function personalPracticeCaseIds(bank: Bank, revisions: readonly Revision[] = bank.revisions) {
   return [...latestCases(revisions).values()]
-    .filter((revision) => caseEnabled(bank, revision) && revision.question.allowPersonalPractice)
+    .filter((revision) => caseEnabled(bank, revision) && allowsPractice(revision.question, 'random-practice'))
     .map(({ caseId }) => caseId);
 }
 

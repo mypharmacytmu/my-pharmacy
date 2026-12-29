@@ -1,3 +1,4 @@
+import { allowsPractice } from '../simulation/model';
 import { caseEnabled, latestCases } from '../case-bank/latest';
 import type { Bank } from '../case-bank/model';
 import { prescriptionAnswerIds } from '../simulation/model';
@@ -36,10 +37,11 @@ const asCell = (value: unknown) => typeof value === 'string' || typeof value ===
 
 function caseAnswer(question: SimulationCase) {
   if (question.kind === 'otc') return {
+    ...(question.teaching && { teaching: question.teaching }),
     requiredIndicationIds: question.requiredIndicationIds, allergyDrugClassIds: question.allergyDrugClassIds,
     pregnancy: question.pregnancy, maxDistinctMedicines: question.maxDistinctMedicines,
   };
-  return { answerMedicineIds: prescriptionAnswerIds(question) };
+  return { ...(question.teaching && { teaching: question.teaching }), answerMedicineIds: prescriptionAnswerIds(question) };
 }
 
 function taxonomyFor(bank: Bank): TeachingTaxonomy | undefined {
@@ -55,7 +57,7 @@ function taxonomyFor(bank: Bank): TeachingTaxonomy | undefined {
 export async function buildPersonalPracticePayload(bank: Bank, generation: string, imageUrls: ReadonlyMap<string, string> = new Map()): Promise<PersonalPracticePayload> {
   const current = latestCases(bank.revisions);
   const revisions = [...current.values()]
-    .filter((revision) => caseEnabled(bank, revision) && revision.question.allowPersonalPractice)
+    .filter((revision) => caseEnabled(bank, revision) && allowsPractice(revision.question, 'random-practice'))
     .sort((left, right) => left.caseId.localeCompare(right.caseId));
   const taxonomy = taxonomyFor(bank);
   if (revisions.length && !taxonomy) {

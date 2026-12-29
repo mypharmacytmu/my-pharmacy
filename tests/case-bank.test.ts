@@ -99,3 +99,47 @@ test('a new dictionary version retains readable drafts with the previous pinned 
   expect(validateBackup(bank, newer, [], registry).revisions[0].taxonomyVersion).toBe(dictionary.version);
   expect(() => prepareAssessment(bank, bank.assessments[0], newer, catalog)).toThrow('不相容');
 });
+
+test('mode-specific case metadata is persisted, shared across enabled modes, and legacy exams remain compatible', async () => {
+  const { caseTeaching, allowsPractice } = await import('../src/simulation/model');
+  const { assessmentEntryAllowed, validateTeacherPublication } = await import('../src/simulation/teacher-publication');
+  const { personalPracticeCaseIds } = await import('../src/case-bank/latest');
+  const { createTeacherSession } = await import('../src/simulation/teacher-session');
+  const old = await full();
+  expect(caseTeaching(old.revisions[0].question).modes).toContain('teacher-assessment');
+  const teaching = { modes: ['personal-assessment', 'random-practice'] as const, diseaseTopic: '感冒', difficulty: '中階' as const, teachingCodes: ['CC2026', 'AR2026'] };
+  const bank = { ...old, revisions: old.revisions.map((revision, i) => i ? revision :
+    { ...revision, question: { ...revision.question, teaching, allowPersonalPractice: true } }) };
+  expect(allowsPractice(bank.revisions[0].question, 'teacher-assessment')).toBe(false);
+  expect(personalPracticeCaseIds(bank)).toContain(bank.revisions[0].caseId);
+  const draft = bank.assessments[0];
+  expect(() => prepareAssessment(bank, { ...draft, entryMode: 'teacher-assessment' }, dictionary, catalog)).toThrow('未開放');
+  const personal = prepareAssessment(bank, { ...draft, entryMode: 'personal-assessment' }, dictionary, catalog);
+  expect(assessmentEntryAllowed(personal.publication, 'personal-assessment')).toBe(true);
+  expect(assessmentEntryAllowed(personal.publication, 'teacher-assessment')).toBe(false);
+  expect(() => createTeacherSession(personal.publication, 'Test', personal.publication.schedule.caseIds)).toThrow('個人藥局');
+  const payload = await assessmentPublicationPayload(personal);
+  expect(JSON.parse(String(payload.immutableRows.assessment_versions[0][4])).entryMode).toBe('personal-assessment');
+  expect(JSON.parse(String(payload.immutableRows.assessment_cases[0][10])).teaching).toEqual(teaching);
+  expect(validateBackup(JSON.parse(JSON.stringify(bank)), dictionary).revisions[0].question.teaching).toEqual(teaching);
+  const legacy = validateTeacherPublication(read('public/simulation/versions/demo-teacher-v1.json'));
+  expect(assessmentEntryAllowed(legacy, 'personal-assessment')).toBe(true);
+  expect(assessmentEntryAllowed(legacy, 'teacher-assessment')).toBe(true);
+});
+
+test('new incremental Excel accepts explicit classifications and legacy update preserves them', async () => {
+  const { teachingHeaders } = await import('../src/case-bank/workbook');
+  const sheets = (await readWorkbook(workbook)).slice(0, 2) as Sheet[];
+  const extended = structuredClone(sheets);
+  extended[0].data[0].push(...teachingHeaders);
+  for (const row of extended[0].data.slice(1)) {
+    row[7] = '否';
+    row.push('教師指定藥局;個人藥局考卷', '感冒', '中階', 'CC2026;AR2026');
+  }
+  const next = inspectWorkbook(extended, 'incremental', dictionary, blankBank).next!;
+  expect(next.revisions[0].question.teaching).toMatchObject({ modes: ['teacher-assessment', 'personal-assessment'], diseaseTopic: '感冒', difficulty: '中階', teachingCodes: ['CC2026', 'AR2026'] });
+  const updated = inspectWorkbook(sheets, 'incremental', dictionary, next, { updateExisting: true }).next!;
+  expect(updated.revisions[0].question.teaching?.teachingCodes).toEqual(['CC2026', 'AR2026']);
+  extended[0].data[1][15] = 'random-practice';
+  expect(inspectWorkbook(extended, 'incremental', dictionary, blankBank).issues.some((issue) => issue.field === '案例用途')).toBe(true);
+});

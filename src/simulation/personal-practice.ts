@@ -6,7 +6,7 @@ import type {
   FeasibilityResult, MedicineReference, PharmacySnapshot, SimulationCase, SimulationEdition,
 } from './model';
 import { SimulationValidationError, validateSimulationEdition } from './validation';
-import { resolveTeacherSessionCases, type ValidatedTeacherPublication } from './teacher-publication';
+import { assessmentEntryAllowed, resolveTeacherSessionCases, type ValidatedTeacherPublication } from './teacher-publication';
 
 /** Published teaching content. Contains no pharmacy or student stock. */
 export interface PersonalCaseSource extends Pick<SimulationEdition,
@@ -295,6 +295,7 @@ export function planPersonalAssessment(
   selectedCaseIds: readonly string[],
   mappings: PersonalMedicineMappings,
 ): PersonalPracticePlan {
+  if (!assessmentEntryAllowed(publication, 'personal-assessment')) throw new Error('此考卷僅供教師指定藥局使用。');
   const { edition } = publication;
   const source: PersonalCaseSource = {
     schemaVersion: edition.schemaVersion,
