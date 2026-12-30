@@ -22,7 +22,6 @@ import { publicSheetsRepository } from '../google/published';
 import { PrivateBankSavedPracticeSyncError } from '../google/private-bank';
 import { MedicineCatalogAdmin } from './medicine-admin';
 import { ReferenceRepairAdmin } from './reference-repair-admin';
-import OtcReviewAdmin from './otc-review-admin';
 import { missingMedicineReferences, validateBankForReferenceRepair } from './reference-repair';
 import { publishSlotDesign } from '../google/slot-design-publication';
 
@@ -254,12 +253,6 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
       }}>確認批次儲存用途</button>
     </details>
     <button className="primary" onClick={() => setEditor({ copy: false })}>新增案例</button>
-    <details className="bank-preview" open={location.hash === '#otc-review'}><summary>匯入既有疾病主題案例（個人隨機練習）</summary>
-      <OtcReviewAdmin bank={bank} dictionary={dictionary} published={history.published} onImport={(row) => void perform(async () => {
-        const next = { ...bank, revisions: [...bank.revisions, row] };
-        await persist(next, '疾病主題案例已儲存至共用題庫' + (googleSession() ? '，個人練習題庫已同步。' : '。'));
-      })} />
-    </details>
     {editor && <CaseEditor key={editor.row ? revisionKey(editor.row) + String(editor.copy) : 'new'} dictionary={dictionary}
       revision={editor.row} copy={editor.copy} bank={bank} publishedIds={history.published.map(({ caseId }) => caseId)}
       onCancel={() => setEditor(undefined)} onSave={(row) => void perform(async () => {
