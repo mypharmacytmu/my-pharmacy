@@ -1,6 +1,6 @@
 import { allowsPractice } from '../simulation/model';
 import { caseEnabled, latestCases } from '../case-bank/latest';
-import type { Bank } from '../case-bank/model';
+import type { Bank, Dictionary } from '../case-bank/model';
 import { prescriptionAnswerIds } from '../simulation/model';
 import type { MedicineReference, SimulationCase, TeachingTaxonomy } from '../simulation/model';
 import { validateSimulationEdition } from '../simulation/validation';
@@ -15,6 +15,7 @@ export type PracticeRows = Readonly<Record<string, readonly (readonly (string | 
 export interface PersonalPracticePayload {
   versionId: string;
   sha256: string;
+  taxonomyVersion: string;
   rows: PracticeRows;
   caseCount: number;
   medicineCount: number;
@@ -44,22 +45,38 @@ function caseAnswer(question: SimulationCase) {
   return { ...(question.teaching && { teaching: question.teaching }), answerMedicineIds: prescriptionAnswerIds(question) };
 }
 
-function taxonomyFor(bank: Bank): TeachingTaxonomy | undefined {
-  const dictionary = bank.dictionaryDraft?.dictionary;
-  if (!dictionary) return undefined;
+/** A practice snapshot may combine verified terms from different registered dictionaries.
+ * IDs retain their original meaning; never invent or drop a medicine classification.
+ * Historical case references must still exist in the dictionary pinned by that case. */
+function practiceDictionaries(bank: Bank, published: ReadonlyMap<string, Dictionary>) {
+  const dictionaries = new Map(published);
+  const draft = bank.dictionaryDraft?.dictionary;
+  if (draft) dictionaries.set(draft.version, draft);
+  return dictionaries;
+}
+
+function taxonomyFor(dictionaries: ReadonlyMap<string, Dictionary>, generation: string): TeachingTaxonomy | undefined {
+  const versions = [...dictionaries.values()];
+  if (!versions.length) return undefined;
+  const terms = (kind: 'indications' | 'drugClasses') =>
+    [...new Map(versions.flatMap((dictionary) => dictionary[kind].map(({ id, label }) =>
+      [id, { id, label }] as const))).values()];
   return {
-    taxonomyVersion: dictionary.version,
-    indications: dictionary.indications.map(({ id, label }) => ({ id, label })),
-    drugClasses: dictionary.drugClasses.map(({ id, label }) => ({ id, label })),
+    taxonomyVersion: versions.length === 1 ? versions[0].version : `practice-taxonomy-${generation}`,
+    indications: terms('indications'),
+    drugClasses: terms('drugClasses'),
   };
 }
 
-export async function buildPersonalPracticePayload(bank: Bank, generation: string, imageUrls: ReadonlyMap<string, string> = new Map()): Promise<PersonalPracticePayload> {
+export async function buildPersonalPracticePayload(bank: Bank, generation: string,
+  imageUrls: ReadonlyMap<string, string> = new Map(),
+  publishedDictionaries: ReadonlyMap<string, Dictionary> = new Map()): Promise<PersonalPracticePayload> {
   const current = latestCases(bank.revisions);
   const revisions = [...current.values()]
     .filter((revision) => caseEnabled(bank, revision) && allowsPractice(revision.question, 'random-practice'))
     .sort((left, right) => left.caseId.localeCompare(right.caseId));
-  const taxonomy = taxonomyFor(bank);
+  const dictionaries = practiceDictionaries(bank, publishedDictionaries);
+  const taxonomy = taxonomyFor(dictionaries, generation);
   if (revisions.length && !taxonomy) {
     throw new Error(`個人練習同步失敗：案例 ${revisions[0].caseId} 欄位 taxonomy_version 無可用分類字典。`);
   }
@@ -74,18 +91,23 @@ export async function buildPersonalPracticePayload(bank: Bank, generation: strin
     return { ...rest, answerMedicineIds: prescriptionAnswerIds(question) };
   });
   const medicineIds = new Set(medicines.map(({ id }) => id));
-  const taxonomyIds = new Set([...(taxonomy?.indications ?? []), ...(taxonomy?.drugClasses ?? [])].map(({ id }) => id));
+  const indicationIds = new Set(taxonomy?.indications.map(({ id }) => id));
+  const classIds = new Set(taxonomy?.drugClasses.map(({ id }) => id));
   const errors: string[] = [];
   for (const revision of revisions) {
     const { caseId, question } = revision;
-    if (taxonomy && revision.taxonomyVersion !== taxonomy.taxonomyVersion)
-      errors.push(`案例 ${caseId} 欄位 taxonomy_version（案例為 ${revision.taxonomyVersion || '空白'}，目前字典為 ${taxonomy.taxonomyVersion}）`);
+    const pinned = dictionaries.get(revision.taxonomyVersion);
+    if (!pinned) errors.push(`案例 ${caseId} 欄位 taxonomy_version（${revision.taxonomyVersion || '空白'}）無可驗證的字典版本`);
     if (question.kind === 'prescription') {
       for (const id of prescriptionAnswerIds(question)) if (!medicineIds.has(id)) errors.push(`案例 ${caseId} 欄位 answerMedicineId／answerMedicineIds 參照不存在的 medicine_id ${id}`);
     }
     if (question.kind === 'otc') {
-      for (const id of [...question.requiredIndicationIds, ...question.allergyDrugClassIds])
-        if (!taxonomyIds.has(id)) errors.push(`案例 ${caseId} 分類 ID ${id} 不存在於目前字典`);
+      if (pinned) {
+        for (const id of question.requiredIndicationIds) if (!pinned.indications.some((term) => term.id === id))
+          errors.push(`案例 ${caseId} 適應症 ID ${id} 不存在於案例的字典版本`);
+        for (const id of question.allergyDrugClassIds) if (!pinned.drugClasses.some((term) => term.id === id))
+          errors.push(`案例 ${caseId} 過敏分類 ID ${id} 不存在於案例的字典版本`);
+      }
     }
   }
   if (errors.length) throw new Error(`個人練習同步失敗：\n${[...new Set(errors)].join('\n')}`);
@@ -97,8 +119,9 @@ export async function buildPersonalPracticePayload(bank: Bank, generation: strin
         !medicine.dosageFormId.trim() && 'dosage_form_id',
       ].filter(Boolean);
       if (missing.length) errors.push(`藥品 ${medicine.id} 欄位 ${missing.join('、')}`);
-      if (medicine.drugClassId && !taxonomyIds.has(medicine.drugClassId)) errors.push(`藥品 ${medicine.id} 欄位 drug_class_id 參照分類不存在`);
-      if (medicine.indicationIds?.some((id) => !taxonomyIds.has(id))) errors.push(`藥品 ${medicine.id} 欄位 indication_ids_json 參照分類不存在`);
+      if (medicine.drugClassId && !classIds.has(medicine.drugClassId)) errors.push(`藥品 ${medicine.id} 欄位 drug_class_id 參照分類不存在：${medicine.drugClassId}`);
+      const unknownIndications = medicine.indicationIds?.filter((id) => !indicationIds.has(id)) ?? [];
+      if (unknownIndications.length) errors.push(`藥品 ${medicine.id} 欄位 indication_ids_json 參照分類不存在：${unknownIndications.join('、')}`);
     }
     for (const revision of revisions.filter(({ question }) => question.kind === 'otc')) {
       for (const medicine of medicines) {
@@ -146,6 +169,7 @@ export async function buildPersonalPracticePayload(bank: Bank, generation: strin
   return {
     versionId,
     sha256,
+    taxonomyVersion: taxonomy?.taxonomyVersion ?? '',
     rows,
     caseCount: revisions.length,
     medicineCount: medicines.length,
@@ -199,7 +223,10 @@ export async function syncPersonalPracticePool(bank: Bank, generation: string) {
   const grants: { fileId: string; permissionId: string; publishedUrl: string; created: boolean }[] = [];
   const publishedImages: { record: MedicineImageRecord; url: string }[] = [];
   try {
-    const seed = await buildPersonalPracticePayload(bank, generation);
+    // Use the same verified registry as the teacher workbench backup validation.
+    const { loadBankCatalog } = await import('../case-bank/catalog');
+    const catalog = await loadBankCatalog();
+    const seed = await buildPersonalPracticePayload(bank, generation, new Map(), catalog.dictionaries);
     const records = seed.caseCount ? await readMedicineImageRecords() : new Map<string, MedicineImageRecord>();
     const imageUrls = new Map<string, string>();
     for (const medicine of seed.caseCount ? bank.medicines : []) {
@@ -216,8 +243,8 @@ export async function syncPersonalPracticePool(bank: Bank, generation: string) {
       imageUrls.set(medicine.id, publishedUrl);
       publishedImages.push({ record, url: publishedUrl });
     }
-    const payload = seed.caseCount ? await buildPersonalPracticePayload(bank, generation, imageUrls) : seed;
-    const taxonomyVersion = taxonomyFor(bank)?.taxonomyVersion ?? '';
+    const payload = seed.caseCount ? await buildPersonalPracticePayload(bank, generation, imageUrls, catalog.dictionaries) : seed;
+    const taxonomyVersion = payload.taxonomyVersion;
     const indexRow = [payload.versionId, generation, bank.updatedAt, taxonomyVersion, new Date().toISOString(), payload.sha256,
       payload.caseCount, payload.medicineCount];
     await publishPersonalPracticeSnapshotAtomically({

@@ -11,7 +11,7 @@ import { packageAssessment, prepareAssessment } from './publication';
 import { readBank, saveBank } from './storage';
 import { headers, inspectWorkbook, sheetNames, teachingHeaders } from './workbook';
 import { DictionaryAdmin, readLimitedWorkbook } from './dictionary-admin';
-import { applyCaseUpdate, assessmentCaseIds, caseEnabled, latestCases, migrateBank } from './latest';
+import { applyCaseUpdate, assessmentCaseIds, caseEnabled, latestCases, migrateBank, setCasePracticeModes } from './latest';
 import { mergeLibraryMedicines, packageLibrary } from './library';
 import { inspectSlotDesignWorkbook, slotDesignWorkbook } from './placements';
 import { evaluateFeasibility, incompleteScoringMedicineIds, availableInventory } from '../simulation/engine';
@@ -187,12 +187,18 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
   const [page, setPage] = useState(0);
   const [editor, setEditor] = useState<{ row?: Revision; copy: boolean }>();
   const [syncNotice, setSyncNotice] = useState('');
+  const [batchIds, setBatchIds] = useState('');
+  const [batchModes, setBatchModes] = useState<PracticeMode[]>(['teacher-assessment']);
   const records = [...new Map([...bank.revisions, ...history.published].map((item) => [revisionKey(item), item])).values()];
   const latest = latestCases(records);
   const shown = [...latest.values()].filter((item) => (item.caseId + ' ' + item.question.title).toLowerCase().includes(query.toLowerCase()) &&
     (!kind || item.question.kind === kind) && (!status || caseEnabled(bank, item) === (status === 'active')) &&
     matchesClassification(item, mode, topic, difficulty, material));
   const currentPage = Math.min(page, Math.max(0, Math.ceil(shown.length / 30) - 1));
+  const ids = [...new Set(batchIds.split(/[\s,;、，；]+/).filter(Boolean))];
+  const missingIds = ids.filter((id) => !latest.has(id));
+  const counts = practiceModes.map((item) => [item, [...latest.values()].filter((row) =>
+    caseEnabled(bank, row) && allowsPractice(row.question, item)).length] as const);
   return <>
     <div className="bank-grid">
       <label>搜尋 ID 或標題<input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} /></label>
@@ -206,6 +212,28 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
     <CaseClassificationFilters rows={[...latest.values()]} mode={mode} setMode={(v) => { setMode(v); setPage(0); }}
       topic={topic} setTopic={(v) => { setTopic(v); setPage(0); }} difficulty={difficulty} setDifficulty={(v) => { setDifficulty(v); setPage(0); }}
       material={material} setMaterial={(v) => { setMaterial(v); setPage(0); }} />
+    <p>啟用中案例：{counts.map(([item, count]) => `${practiceModeLabels[item]} ${count} 題`).join(' · ')}（可複選，數量可能重疊）</p>
+    <details className="bank-preview"><summary>批次設定案例用途</summary>
+      <label>案例 ID（逗號、分號或換行分隔）<textarea value={batchIds} onChange={(event) => setBatchIds(event.target.value)}
+        placeholder="例如 OTC001, OTC002" /></label>
+      <fieldset><legend>指定用途（取代原本用途）</legend>{practiceModes.map((item) =>
+        <label key={item}><input type="checkbox" checked={batchModes.includes(item)} onChange={(event) =>
+          setBatchModes((old) => event.target.checked ? [...old, item] : old.filter((mode) => mode !== item))} /> {practiceModeLabels[item]}</label>)}</fieldset>
+      {missingIds.length > 0 && <p role="alert">找不到案例：{missingIds.join('、')}</p>}
+      {ids.filter((id) => latest.has(id)).length > 0 && <ul>{ids.flatMap((id) => {
+        const row = latest.get(id);
+        return row ? [<li key={id}>{id} · {row.question.title} · 原用途：{caseTeaching(row.question).modes.map((mode) =>
+          practiceModeLabels[mode]).join('、') || '無'}</li>] : [];
+      })}</ul>}
+      <p>只修改用途；答案、評分、原分類版本與歷史已發布考卷維持不變。</p>
+      <button disabled={!ids.length || missingIds.length > 0} onClick={() => {
+        if (!confirm(`確認將 ${ids.length} 題的用途改為：${batchModes.map((mode) => practiceModeLabels[mode]).join('、') || '無'}？`)) return;
+        void perform(async () => {
+          const next = setCasePracticeModes(bank, history.published, ids, batchModes, new Date().toISOString());
+          await persist(next, '案例用途已儲存；' + (googleSession() ? '個人練習題庫已同步。' : '本機草稿已更新。'));
+        });
+      }}>確認批次儲存用途</button>
+    </details>
     <button className="primary" onClick={() => setEditor({ copy: false })}>新增案例</button>
     {googleSession() && <button onClick={() => void perform(async () => {
       setSyncNotice('');
