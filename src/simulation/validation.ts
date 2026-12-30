@@ -192,7 +192,7 @@ export function validateSimulationEdition(value: unknown, manifest?: string): Si
     const question = object(item, path);
     const kind = enumeration(question.kind, ['otc', 'prescription'], path + '.kind');
     const specific = kind === 'otc'
-      ? ['requiredIndicationIds', 'allergyDrugClassIds', 'pregnancy', 'maxDistinctMedicines']
+      ? ['requiredIndicationIds', 'allergyDrugClassIds', 'pregnancy', 'maxDistinctMedicines', 'reviewedAnswerMedicineIds']
       : [rules === 'phase2a-2' ? 'answerMedicineIds' : 'answerMedicineId'];
     if (kind === 'prescription' && Object.hasOwn(question, 'answerMedicineId') && Object.hasOwn(question, 'answerMedicineIds'))
       fail(path + '.answerMedicineIds', 'ambiguous_answer', 'Specify only one RX answer field');
@@ -236,7 +236,15 @@ export function validateSimulationEdition(value: unknown, manifest?: string): Si
       } else reference(question.answerMedicineId, medicines, path + '.answerMedicineId');
     }
     else {
-      references(question.requiredIndicationIds, indications, path + '.requiredIndicationIds', true);
+      const reviewed = question.reviewedAnswerMedicineIds !== undefined;
+      references(question.requiredIndicationIds, indications, path + '.requiredIndicationIds', !reviewed);
+      if (reviewed) {
+        references(question.reviewedAnswerMedicineIds, medicines, path + '.reviewedAnswerMedicineIds', true);
+        const modes = (question.teaching as { modes?: unknown[] } | undefined)?.modes;
+        if ((question.requiredIndicationIds as unknown[]).length || question.maxDistinctMedicines !== 1 ||
+          !Array.isArray(modes) || modes.some((mode) => mode !== 'random-practice'))
+          fail(path + '.reviewedAnswerMedicineIds', 'mode', 'Reviewed single-product cases support personal random practice only');
+      }
       references(question.allergyDrugClassIds, classes, path + '.allergyDrugClassIds');
       enumeration(question.pregnancy, ['yes', 'no', 'unknown'], path + '.pregnancy');
       const limit = question.maxDistinctMedicines;
@@ -250,6 +258,8 @@ export function validateSimulationEdition(value: unknown, manifest?: string): Si
 /** Data-level gate for a teacher edition. Presentation and scheduling belong to work package C. */
 export function validateTeacherEdition(value: unknown, manifest?: string): SimulationEdition {
   const edition = validateSimulationEdition(value, manifest);
+  if (edition.cases.some((question) => question.kind === 'otc' && question.reviewedAnswerMedicineIds))
+    fail('$.cases', 'mode', 'Reviewed-product cases must be compiled into the personal practice pool, not an assessment');
   if (edition.pharmacy.source !== 'teacher')
     fail('$.pharmacy.source', 'mode', 'Teacher publication requires a teacher snapshot');
   const stock = availableInventory(edition.pharmacy);

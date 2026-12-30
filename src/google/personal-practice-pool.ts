@@ -1,4 +1,5 @@
 import { allowsPractice } from '../simulation/model';
+import { identity } from '../model';
 import { caseEnabled, latestCases } from '../case-bank/latest';
 import type { Bank, Dictionary } from '../case-bank/model';
 import { prescriptionAnswerIds } from '../simulation/model';
@@ -76,16 +77,16 @@ export async function buildPersonalPracticePayload(bank: Bank, generation: strin
     .filter((revision) => caseEnabled(bank, revision) && allowsPractice(revision.question, 'random-practice'))
     .sort((left, right) => left.caseId.localeCompare(right.caseId));
   const dictionaries = practiceDictionaries(bank, publishedDictionaries);
-  const taxonomy = taxonomyFor(dictionaries, generation);
+  let taxonomy = taxonomyFor(dictionaries, generation);
   if (revisions.length && !taxonomy) {
     throw new Error(`個人練習同步失敗：案例 ${revisions[0].caseId} 欄位 taxonomy_version 無可用分類字典。`);
   }
   const versionId = `practice-${generation}`;
-  const medicines: MedicineReference[] = bank.medicines.map((medicine) => ({
+  let medicines: MedicineReference[] = bank.medicines.map((medicine) => ({
     ...medicine,
     ...(imageUrls.get(medicine.id) && { image: imageUrls.get(medicine.id) }),
   }));
-  const cases: SimulationCase[] = revisions.map(({ question }) => {
+  let cases: SimulationCase[] = revisions.map(({ question }) => {
     if (question.kind !== 'prescription') return question;
     const { answerMedicineId: _legacyAnswerId, ...rest } = question;
     return { ...rest, answerMedicineIds: prescriptionAnswerIds(question) };
@@ -102,6 +103,14 @@ export async function buildPersonalPracticePayload(bank: Bank, generation: strin
       for (const id of prescriptionAnswerIds(question)) if (!medicineIds.has(id)) errors.push(`案例 ${caseId} 欄位 answerMedicineId／answerMedicineIds 參照不存在的 medicine_id ${id}`);
     }
     if (question.kind === 'otc') {
+      if (question.reviewedAnswerMedicineIds) {
+        if (!question.reviewedAnswerMedicineIds.length || question.requiredIndicationIds.length || question.maxDistinctMedicines !== 1 ||
+          new Set(question.reviewedAnswerMedicineIds).size !== question.reviewedAnswerMedicineIds.length ||
+          question.teaching?.modes.some((mode) => mode !== 'random-practice'))
+          errors.push(`案例 ${caseId} 單品答案或用途格式不正確`);
+        for (const id of question.reviewedAnswerMedicineIds) if (!medicineIds.has(id))
+          errors.push(`案例 ${caseId} 參照不存在的已核對答案藥品 ${id}`);
+      }
       if (pinned) {
         for (const id of question.requiredIndicationIds) if (!pinned.indications.some((term) => term.id === id))
           errors.push(`案例 ${caseId} 適應症 ID ${id} 不存在於案例的字典版本`);
@@ -111,6 +120,31 @@ export async function buildPersonalPracticePayload(bank: Bank, generation: strin
     }
   }
   if (errors.length) throw new Error(`個人練習同步失敗：\n${[...new Set(errors)].join('\n')}`);
+
+  // Compile teacher-approved products into an isolated virtual answer category in the
+  // immutable practice snapshot. The ordinary OTC accuracy/time engine remains unchanged.
+  // No clinical indication or pharmacy master record is modified.
+  const virtual = new Map<string, Set<string>>();
+  cases = cases.map((question) => {
+    if (question.kind !== 'otc' || !question.reviewedAnswerMedicineIds) return question;
+    const marker = 'PRACTICE_ANSWER_' + question.id;
+    if (indicationIds.has(marker) || classIds.has(marker))
+      throw new Error('個人練習專用答案分類與既有字典衝突：' + marker);
+    indicationIds.add(marker);
+    const accepted = new Set(question.reviewedAnswerMedicineIds);
+    virtual.set(marker, new Set(medicines.filter(({ id }) => accepted.has(id)).map(identity)));
+    const { reviewedAnswerMedicineIds: _answers, ...rest } = question;
+    return { ...rest, requiredIndicationIds: [marker] };
+  });
+  if (virtual.size && taxonomy) {
+    taxonomy = { ...taxonomy, taxonomyVersion: `practice-taxonomy-${generation}`,
+      indications: [...taxonomy.indications, ...[...virtual.keys()].map((id) => ({ id, label: '本題合適的單一產品' }))] };
+    medicines = medicines.map((medicine) => {
+      const markers = [...virtual.entries()].filter(([, keys]) => keys.has(identity(medicine))).map(([marker]) => marker);
+      return markers.length && medicine.indicationIds !== undefined
+        ? { ...medicine, indicationIds: [...medicine.indicationIds, ...markers] } : medicine;
+    });
+  }
 
   if (revisions.length) {
     for (const medicine of medicines) {
@@ -146,10 +180,12 @@ export async function buildPersonalPracticePayload(bank: Bank, generation: strin
     }
   }
 
-  const caseRows = revisions.map(({ caseId, revisionId, question }) => [
+  const caseRows = revisions.map(({ caseId, revisionId }, index) => {
+    const question = cases[index];
+    return [
     versionId, caseId, revisionId, question.kind, question.title, question.prompt, question.explanation,
     question.targetSeconds, true, JSON.stringify(caseAnswer(question)),
-  ]);
+  ]; });
   const dialogueRows = revisions.flatMap(({ caseId, dialogue }) => dialogue ? [[versionId, caseId, dialogue.name, dialogue.speech]] : []);
   const medicineRows = medicines.map((medicine) => [versionId, medicine.id, medicine.genericName, medicine.strength,
     medicine.dosageFormId, medicine.drugClassId ?? '', JSON.stringify(medicine.indicationIds ?? []), medicine.pregnancyStatus ?? '', medicine.image ?? '']);

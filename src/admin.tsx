@@ -37,10 +37,9 @@ import type { MedicineReference } from './simulation/model';
 import { bundled2026Codes, mergeBundledTeachingDraft } from './bundled-teaching-draft';
 
 const CaseBankAdmin = lazy(() => import('./case-bank/admin'));
-const OtcReviewAdmin = lazy(() => import('./case-bank/otc-review-admin'));
-const sections = [['overview', '總覽'], ['catalog', '藥品與字典'], ['cases', '案例題庫'], ['slots', '組卷格位'], ['assessments', '教師評量'], ['teaching', '藥品教案'], ['otc-review', '疾病主題案例庫']] as const;
+const sections = [['overview', '總覽'], ['catalog', '藥品與字典'], ['cases', '案例題庫'], ['slots', '組卷格位'], ['assessments', '教師評量'], ['teaching', '藥品教案']] as const;
 const legacySections: ReadonlyMap<string, (typeof sections)[number][0]> = new Map([['#medicine', 'teaching'], ['#import', 'cases'], ['#release', 'assessments'],
-  ['#dictionary', 'catalog'], ['#publish', 'cases']] as const);
+  ['#dictionary', 'catalog'], ['#publish', 'cases'], ['#otc-review', 'cases']] as const);
 const activeSection = () => sections.find(([key]) => location.hash === '#' + key)?.[0] ?? legacySections.get(location.hash) ?? 'overview';
 
 interface Theme {
@@ -222,10 +221,10 @@ function Admin() {
             {sections.slice(1).map(([key, name], index) => <a key={key} className="dashboard-card" href={'#' + key}>
               <strong>{index + 1}. {name}</strong><span>{key === 'catalog' ? '維護共用藥品 ID、適應症、分類與圖片' :
                 key === 'cases' ? '新增、編輯或以 Excel 匯入案例' : key === 'slots' ? '依組卷編號設定 C-05 藥架格位' :
-                key === 'assessments' ? '選題、檢查可作答性並發布代碼' : key === 'otc-review' ? '依疾病主題查看待核准案例、產品判定與評分試算' : '以共用藥品建立獨立教材與 QR code'}</span>
+                key === 'assessments' ? '選題、檢查可作答性並發布代碼' : '以共用藥品建立獨立教材與 QR code'}</span>
             </a>)}</div>
           <p><a href={`${import.meta.env.BASE_URL}CASE_BANK_GUIDE.html`}>開啟題庫操作手冊</a> · <a href={`${import.meta.env.BASE_URL}ADMIN_GUIDE.html`}>開啟藥品教案手冊</a></p>
-        </section> : section === 'otc-review' ? <Suspense fallback={<p role="status">正在載入疾病主題案例庫…</p>}><OtcReviewAdmin /></Suspense> : section !== 'teaching' ? <Suspense fallback={<p role="status">正在載入題庫功能…</p>}>
+        </section> : section !== 'teaching' ? <Suspense fallback={<p role="status">正在載入題庫功能…</p>}>
           <CaseBankAdmin tab={section as BankTab} />
         </Suspense> : <>
         <h1>藥品教案</h1>

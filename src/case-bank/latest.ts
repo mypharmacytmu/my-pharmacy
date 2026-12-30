@@ -104,6 +104,8 @@ export function setCasePracticeModes(bank: Bank, published: readonly Revision[],
   let next = bank;
   for (const id of ids) {
     const previous = latest.get(id)!;
+    if (previous.question.kind === 'otc' && previous.question.reviewedAnswerMedicineIds && modes.some((mode) => mode !== 'random-practice'))
+      throw new Error(id + ' 為單品案例，僅支援個人隨機練習。');
     const meta = caseTeaching(previous.question);
     const question = { ...previous.question, allowPersonalPractice: modes.includes('random-practice'),
       teaching: { ...meta, modes: [...modes] } };

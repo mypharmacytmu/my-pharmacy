@@ -75,6 +75,8 @@ interface CaseBase {
 export interface OtcCase extends CaseBase {
   readonly kind: 'otc';
   readonly requiredIndicationIds: readonly string[];
+  /** Teacher-confirmed single-product alternatives for personal practice; compiled to a practice-only answer label at publication. */
+  readonly reviewedAnswerMedicineIds?: readonly string[];
   readonly allergyDrugClassIds: readonly string[];
   readonly pregnancy: 'yes' | 'no' | 'unknown';
   readonly maxDistinctMedicines: number;

@@ -22,6 +22,7 @@ import { publicSheetsRepository } from '../google/published';
 import { PrivateBankSavedPracticeSyncError } from '../google/private-bank';
 import { MedicineCatalogAdmin } from './medicine-admin';
 import { ReferenceRepairAdmin } from './reference-repair-admin';
+import OtcReviewAdmin from './otc-review-admin';
 import { missingMedicineReferences, validateBankForReferenceRepair } from './reference-repair';
 import { publishSlotDesign } from '../google/slot-design-publication';
 
@@ -253,6 +254,12 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
       }}>確認批次儲存用途</button>
     </details>
     <button className="primary" onClick={() => setEditor({ copy: false })}>新增案例</button>
+    <details className="bank-preview" open={location.hash === '#otc-review'}><summary>匯入既有疾病主題案例（個人隨機練習）</summary>
+      <OtcReviewAdmin bank={bank} dictionary={dictionary} published={history.published} onImport={(row) => void perform(async () => {
+        const next = { ...bank, revisions: [...bank.revisions, row] };
+        await persist(next, '疾病主題案例已儲存至共用題庫' + (googleSession() ? '，個人練習題庫已同步。' : '。'));
+      })} />
+    </details>
     {editor && <CaseEditor key={editor.row ? revisionKey(editor.row) + String(editor.copy) : 'new'} dictionary={dictionary}
       revision={editor.row} copy={editor.copy} bank={bank} publishedIds={history.published.map(({ caseId }) => caseId)}
       onCancel={() => setEditor(undefined)} onSave={(row) => void perform(async () => {
@@ -320,7 +327,7 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
 function caseContent(revision: Revision) {
   const question = revision.question;
   const answers = question.kind === 'prescription' ? prescriptionAnswerIds(question) :
-    [...question.requiredIndicationIds, '過敏：' + question.allergyDrugClassIds.join('、'),
+    [...(question.reviewedAnswerMedicineIds ?? question.requiredIndicationIds), '過敏：' + question.allergyDrugClassIds.join('、'),
       '懷孕：' + question.pregnancy, '上限：' + question.maxDistinctMedicines];
   return [question.title, question.prompt, question.explanation, revision.dialogue?.speech,
     answers.join('、'), question.targetSeconds + ' 秒'].filter(Boolean).join(' · ');
@@ -377,6 +384,27 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const get = (key: string) => String(data.get(key) ?? '');
+    if (revision && question?.kind === 'otc' && question.reviewedAnswerMedicineIds) {
+      const answers = [...new Set(get('reviewedAnswers').split(/[;\s,、]+/).filter(Boolean))];
+      if (!answers.length || answers.some((id) => !bank.medicines.some((medicine) => medicine.id === id && medicine.drugClassId &&
+        medicine.indicationIds !== undefined && medicine.pregnancyStatus))) { setError('請選擇資料完整的共用藥品 ID。'); return; }
+      const codes = [...new Set(get('teachingCodes').toUpperCase().split(';').map((item) => item.trim()).filter(Boolean))];
+      if (codes.some((item) => !/^[A-Z0-9]{6}$/.test(item))) { setError('教材代碼須為六位英數。'); return; }
+      if (!confirm('確認已核對單品答案與解析？此變更將影響未來個人練習。')) return;
+      const now = new Date().toISOString();
+      const updated = { ...question, title: get('title').trim(), prompt: get('prompt').trim(), explanation: get('explanation').trim(),
+        targetSeconds: Number(get('seconds')), pregnancy: get('reviewPregnancy') as 'yes' | 'no' | 'unknown', reviewedAnswerMedicineIds: answers, allowPersonalPractice: data.has('personal'),
+        teaching: { modes: data.has('personal') ? ['random-practice' as const] : [], diseaseTopic: get('diseaseTopic').trim(),
+          difficulty: get('difficulty') as '' | typeof difficultyLevels[number], teachingCodes: codes } };
+      if (!updated.title || !updated.prompt || !updated.explanation || !Number.isFinite(updated.targetSeconds) || updated.targetSeconds <= 0) {
+        setError('請填寫完整標題、題目、解析與目標時間。'); return;
+      }
+      const patient = get('patient').trim(), speech = get('speech').trim();
+      if (Boolean(patient) !== Boolean(speech)) { setError('病人稱呼與對話須同時填寫。'); return; }
+      onSave({ ...revision, question: updated, ...(patient && speech ? { dialogue: { name: patient, speech } } : { dialogue: undefined }),
+        stage: 'draft', revisionId: crypto.randomUUID(), createdAt: now, updatedAt: now });
+      return;
+    }
     const preview = inspectWorkbook([
       { sheet: sheetNames[0], data: [[...headers[0], ...teachingHeaders], [
         get('id'), kind, get('patient'), get('speech'), get('prompt'), get('explanation'), Number(get('seconds')),
@@ -395,31 +423,33 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
     onSave(row);
   }
   const otc = question?.kind === 'otc' ? question : undefined;
+  const reviewedCase = Boolean(otc?.reviewedAnswerMedicineIds);
   return <form className="bank-editor" onSubmit={submit}>
     <h2>{revision ? copy ? '建立新修訂' : '編輯草稿' : '新增案例'}</h2>
     <div className="bank-grid">
       <label>案例 ID<input name="id" required readOnly={Boolean(revision)} defaultValue={revision?.caseId} /></label>
-      <label>題型<select value={kind} onChange={(event) => setKind(event.target.value)}><option>OTC</option><option>RX</option></select></label>
+      <label>題型<select value={kind} disabled={reviewedCase} onChange={(event) => setKind(event.target.value)}><option>OTC</option><option>RX</option></select></label>
       <label>案例標題<input name="title" required defaultValue={question?.title} /></label>
       <label>目標秒數<input name="seconds" type="number" min="0.01" step="any" required defaultValue={question?.targetSeconds ?? 60} /></label>
       <label>病人稱呼<input name="patient" defaultValue={revision?.dialogue?.name} /></label>
       <label>病人對話<textarea name="speech" defaultValue={revision?.dialogue?.speech} /></label>
       <label>題目／處方內容<textarea name="prompt" required defaultValue={question?.prompt} /></label>
       <label>教師解析<textarea name="explanation" required defaultValue={question?.explanation} /><small>建議包含選藥理由、安全性、衛教及依據。文獻另起一行：參考文獻：文獻名稱 | https://網址（學生詳解自動顯示連結）。</small></label>
-      {kind === 'RX' ? <label>RX 正確藥品 ID（半形分號分隔）<input name="rx" required list="bank-medicines"
+      {reviewedCase ? <label>單品可接受答案 ID（半形分號分隔）<input name="reviewedAnswers" required list="bank-medicines" defaultValue={otc?.reviewedAnswerMedicineIds?.join(';')} /></label> : kind === 'RX' ? <label>RX 正確藥品 ID（半形分號分隔）<input name="rx" required list="bank-medicines"
         defaultValue={question?.kind === 'prescription' ? prescriptionAnswerIds(question).join(';') : ''} /></label> : <>
         <label>OTC 需求 ID（半形分號分隔）<input name="needs" required list="bank-indications" defaultValue={otc?.requiredIndicationIds.join(';')} /></label>
         <label>OTC 過敏分類 ID（半形分號分隔）<input name="allergy" list="bank-classes" defaultValue={otc?.allergyDrugClassIds.join(';')} /></label>
         <label>懷孕狀態<select name="pregnancy" defaultValue={otc?.pregnancy === 'yes' ? '是' : otc?.pregnancy === 'no' ? '否' : '未知'}><option>未知</option><option>否</option><option>是</option></select></label>
         <label>OTC 最大種類數<input name="cap" type="number" min="1" required defaultValue={otc?.maxDistinctMedicines ?? 1} /></label>
       </>}
+      {reviewedCase && <label>懷孕狀態<select name="reviewPregnancy" defaultValue={otc?.pregnancy}><option value="unknown">未知</option><option value="no">否</option><option value="yes">是</option></select></label>}
     </div>
     <datalist id="bank-medicines">{bank.medicines.map((item) => <option key={item.id} value={item.id}>{item.genericName}</option>)}</datalist>
     <datalist id="bank-indications">{dictionary.indications.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</datalist>
     <datalist id="bank-classes">{dictionary.drugClasses.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</datalist>
     <fieldset><legend>案例用途（可複選）</legend>
       <label><input type="checkbox" name="personal" defaultChecked={metadata.modes.includes('random-practice')} /> 可加入學生個人練習題庫（儲存後自動同步；不等於發布教師評量）</label>
-      {(['personal-assessment', 'teacher-assessment'] as const).map((mode) =>
+      {!reviewedCase && (['personal-assessment', 'teacher-assessment'] as const).map((mode) =>
         <label key={mode}><input type="checkbox" name="examMode" value={mode} defaultChecked={metadata.modes.includes(mode)} /> {practiceModeLabels[mode]}</label>)}
     </fieldset>
     <div className="bank-grid">

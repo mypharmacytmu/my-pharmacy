@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 test('teacher can filter clinical review drafts and simulate scores without publishing', async ({page}) => {
   await page.goto('./admin/#otc-review');
-  await expect(page.getByRole('heading', { name: '疾病主題案例庫' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '匯入疾病主題案例' })).toBeVisible();
   await expect(page.getByText('顯示 10 / 10 題草稿')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: '教材管理入口' }).getByText('疾病主題案例庫')).toHaveCount(0);
   await page.getByLabel('疾病主題', {exact:true}).selectOption('Allergic Rhinitis / 過敏性鼻炎');
   await expect(page.getByText('顯示 1 / 10 題草稿')).toBeVisible();
   await page.getByText('駕車族的季節性鼻過敏', {exact:true}).click();
