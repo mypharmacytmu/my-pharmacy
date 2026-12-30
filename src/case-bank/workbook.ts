@@ -139,6 +139,8 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
     // compatibility. Its value is intentionally ignored.
     if (Boolean(value(patient)) !== Boolean(value(speech))) error(cn, row, '病人對話', 'format', '病人稱呼與對話須同時填寫。', '兩欄一起填寫或一起留空。');
     const previous = existing.get(id)?.question;
+    if (previous?.kind === 'otc' && previous.reviewedAnswerMedicineIds)
+      error(cn, row, '案例編號', 'format', '單品核對案例不可由通用 Excel 覆寫。', '請在案例題庫直接編輯單品答案。');
     let teaching: CaseTeachingMetadata | undefined;
     if (extended) {
       const modeValues = value(modesCell) === '無' ? [] : value(modesCell).split(';').map((entry) => entry.trim());

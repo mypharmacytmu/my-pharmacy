@@ -82,6 +82,8 @@ function invalid(path: string, code: string, message: string): never {
 export function validatePersonalCaseSource(source: PersonalCaseSource): PersonalCaseSource {
   if (!source || typeof source !== 'object')
     invalid('$.source', 'type', 'Expected reviewed case source');
+  if (source.cases?.some((question) => question.kind === 'otc' && question.reviewedAnswerMedicineIds))
+    invalid('$.source.cases', 'uncompiled_answer', 'Reviewed-product cases must be compiled before student practice');
   const { medicines, ...edition } = source;
   validateSimulationEdition({
     ...edition,

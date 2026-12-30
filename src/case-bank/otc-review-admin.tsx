@@ -1,27 +1,45 @@
 import { useState } from 'react';
+import type { Bank, Dictionary, Revision } from './model';
+import { latestCases } from './latest';
+import { createReviewedPracticeCase, matchReviewProduct, reviewAnswerCandidates } from './otc-review-import';
 import { reviewCases, verdictLabels, previewReviewScore, draftExplanation, type Verdict, type ReviewCase } from './otc-review';
 
 const themes = [...new Set(reviewCases.map((row) => row.theme))];
 
-export default function OtcReviewAdmin() {
+export default function OtcReviewAdmin({ bank, dictionary, published, onImport }: {
+  bank: Bank; dictionary: Dictionary; published: readonly Revision[]; onImport: (row: Revision) => void;
+}) {
   const [theme, setTheme] = useState('');
   const [search, setSearch] = useState('');
-  const shown = reviewCases.filter((row) => (!theme || row.theme === theme) &&
+  const known = latestCases([...bank.revisions, ...published]);
+  const remaining = reviewCases.filter(({ id }) => !known.has(id));
+  const shown = remaining.filter((row) => (!theme || row.theme === theme) &&
     (row.title + row.id + row.code + row.prompt).toLowerCase().includes(search.toLowerCase().trim()));
-  return <section className="bank-workspace">
-    <h1>疾病主題案例庫</h1>
-    <p role="note" className="cloud-warning">教師審查草稿・未核准、未發布。僅供教學設計及計分試算，不供實際用藥決策或學生正式評量。產品分類沿用現有教材，仍須逐項核對 TFDA 仿單；沒有自動判定未分類產品為 OTC。</p>
-    <p>既有示範病人案例請至 <a href="#cases">案例題庫</a> 查看；學生示範考卷代碼 DEMO31 不受影響。</p>
+  return <section className="bank-preview" aria-label="匯入疾病主題案例">
+    <h2>匯入疾病主題案例</h2>
+    <p role="note" className="cloud-warning">原始教材草稿未核准。教師逐題核對答案及產品分類後，可匯入個人隨機練習。學生沿用選藥準確率與時間計分，不採用下方臨床評估試算。</p>
+    <p>已匯入 {reviewCases.length - remaining.length} / {reviewCases.length} 題；已匯入案例直接在上方共用題庫編輯，避免重複。</p>
     <div className="bank-grid">
-      <label>疾病主題<select aria-label="疾病主題" value={theme} onChange={e => setTheme(e.target.value)}><option value="">全部疾病主題</option>{themes.map(t => <option key={t}>{t}</option>)}</select></label>
+      <label>草稿疾病主題<select aria-label="草稿疾病主題" value={theme} onChange={e => setTheme(e.target.value)}><option value="">全部疾病主題</option>{themes.map(t => <option key={t}>{t}</option>)}</select></label>
       <label>搜尋主題案例<input placeholder="案例名稱、ID 或進貨代碼" value={search} onChange={e => setSearch(e.target.value)} /></label>
     </div>
-    <p role="status">顯示 {shown.length} / {reviewCases.length} 題草稿</p>
-    {shown.map(row => <ReviewCard key={row.id} row={row} />)}
+    <p role="status">顯示 {shown.length} / {remaining.length} 題草稿</p>
+    {shown.map(row => <ReviewCard key={row.id} row={row} bank={bank} dictionary={dictionary} published={published} onImport={onImport} />)}
     {!shown.length && <p>沒有符合條件的案例。</p>}
   </section>;
 }
-function ReviewCard({row}: {row: ReviewCase}) {
+function ReviewCard({row, bank, dictionary, published, onImport}: {
+  row: ReviewCase; bank: Bank; dictionary: Dictionary; published: readonly Revision[]; onImport: (row: Revision) => void;
+}) {
+  const candidates = reviewAnswerCandidates(row);
+  const [accepted, setAccepted] = useState<string[]>(candidates.filter((item) => item.verdict === 'preferred').map(({ id }) => id));
+  const [confirmed, setConfirmed] = useState(false);
+  const [pregnancy, setPregnancy] = useState<'yes' | 'no' | 'unknown'>(row.id === 'WA-D02' ? 'unknown' : 'no');
+  const [importError, setImportError] = useState('');
+  const missing = accepted.filter((id) => {
+    const item = matchReviewProduct(bank, candidates.find((candidate) => candidate.id === id)!);
+    return !item || item.indicationIds === undefined || !item.drugClassId || !item.pregnancyStatus;
+  });
   const [verdict,setVerdict] = useState<Verdict | ''>('');
   const [chosen,setChosen] = useState('');
   const [assessment,setAssessment] = useState(false);
@@ -43,7 +61,23 @@ function ReviewCard({row}: {row: ReviewCase}) {
         <td>{p.classification}</td><td>{verdictLabels[p.verdict]}</td><td>{p.reason}</td>
       </tr>)}</tbody>
     </table></div>
-    <h3>評分依據與試算（滿分 100）</h3>
+    <h3>匯入個人隨機練習</h3>
+    <p>此題限選一項。依既有成分、劑量、劑型辨識合格答案，同三欄的不同品牌視為等價；若等價品牌仍待核對，須逐一確認後一併選入。RX 與不適合品項不能選入。若未進貨合格品項，沿用「無法供應」判定。目標時間暫定 60 秒，可在匯入後編輯。</p>
+    <fieldset><legend>確認可接受答案（多選代表任一項可作答）</legend>
+      {candidates.map((item) => <label key={item.id}><input type="checkbox" checked={accepted.includes(item.id)} onChange={(event) => {
+        setAccepted((old) => event.target.checked ? [...old, item.id] : old.filter((id) => id !== item.id)); setConfirmed(false);
+      }} /> {item.brand} · {item.id} · {item.classification} · {verdictLabels[item.verdict]}{matchReviewProduct(bank, item) && ' → 共用藥品 ' + matchReviewProduct(bank, item)?.id}</label>)}
+    </fieldset>
+    {missing.length > 0 && <p role="alert">以下答案尚未在共用藥品字典確認完整成分、劑量、分類及安全資料：{missing.join('、')}。請先到 <a href="#catalog">藥品與字典</a> 核對。</p>}
+    <label>案例懷孕狀態<select value={pregnancy} onChange={(event) => { setPregnancy(event.target.value as typeof pregnancy); setConfirmed(false); }}><option value="no">否</option><option value="yes">是</option><option value="unknown">未知</option></select></label>
+    <label><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /> 我已核對題目、產品分類（含未分類品項）、答案及解析，確認可供學生個人練習。</label>
+    {importError && <p role="alert" className="error">{importError}</p>}
+    <button className="primary" disabled={!confirmed || !accepted.length || missing.length > 0} onClick={() => {
+      setImportError('');
+      try { onImport(createReviewedPracticeCase(bank, row, accepted, dictionary, new Date().toISOString(), crypto.randomUUID(), published, pregnancy)); }
+      catch (error) { setImportError(error instanceof Error ? error.message : String(error)); }
+    }}>確認匯入個人練習</button>
+    <h3>原草稿評分試算（不套用至學生）</h3>
     <p>本題採單一主要產品選擇：優先 50 分、條件式 25 分、不適合 0 分、安全警訊 0 分且安全項目不得分（總分上限 40）。待核對品項不計分，須人工審查。其餘項目由教師核對。</p>
     <label>試算選擇商品<select aria-label="試算選擇商品" value={chosen} onChange={e=>setChosen(e.target.value)}><option value="">請選一項</option>{row.products.map(p=><option key={p.id} value={p.id}>{p.brand} — {p.strength}</option>)}</select></label>
     <p><label><input type="checkbox" checked={assessment} onChange={e=>setAssessment(e.target.checked)}/> Assessment（20 分）：{row.assessment}</label></p>

@@ -72,6 +72,7 @@ export function validateLibraryRevision(revision: Revision, dictionary: Dictiona
   const allIndications = new Map(dictionary.indications.map((term) => [term.id, term.status]));
   const allClasses = new Map(dictionary.drugClasses.map((term) => [term.id, term.status]));
   const question = revision.question;
+  if (question.kind === 'otc' && question.reviewedAnswerMedicineIds) throw new Error('單品案例須由教師管理頁同步個人練習，不支援舊式案例發布包。');
   if (question.kind === 'otc' && (question.requiredIndicationIds.some((id) => allIndications.get(id) !== 'active') ||
       question.allergyDrugClassIds.some((id) => allClasses.get(id) !== 'active')))
     throw new Error('案例引用未知或停用分類：' + revision.caseId);

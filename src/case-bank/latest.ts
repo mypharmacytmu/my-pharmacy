@@ -1,4 +1,4 @@
-import { allowsPractice } from '../simulation/model';
+import { allowsPractice, caseTeaching, practiceModes, type PracticeMode } from '../simulation/model';
 import type { Assessment, Bank, Revision } from './model';
 import { revisionKey } from './model';
 
@@ -90,4 +90,29 @@ export function resolveAssessment(bank: Bank, assessment: Assessment) {
     if (!caseEnabled(bank, revision)) throw new Error('案例已停用：' + id);
     return revisionKey(revision);
   }) };
+}
+
+/** Update only usage metadata, preserving the pinned taxonomy and clinical content. */
+export function setCasePracticeModes(bank: Bank, published: readonly Revision[], ids: readonly string[],
+  modes: readonly PracticeMode[], now: string, newId: () => string = () => crypto.randomUUID()): Bank {
+  if (!ids.length || new Set(ids).size !== ids.length) throw new Error('請提供不重複的案例 ID。');
+  if (modes.some((mode) => !practiceModes.includes(mode)) || new Set(modes).size !== modes.length)
+    throw new Error('案例用途不正確。');
+  const latest = latestCases([...bank.revisions, ...published]);
+  const missing = ids.filter((id) => !latest.has(id));
+  if (missing.length) throw new Error('找不到案例：' + missing.join('、'));
+  let next = bank;
+  for (const id of ids) {
+    const previous = latest.get(id)!;
+    if (previous.question.kind === 'otc' && previous.question.reviewedAnswerMedicineIds && modes.some((mode) => mode !== 'random-practice'))
+      throw new Error(id + ' 為單品案例，僅支援個人隨機練習。');
+    const meta = caseTeaching(previous.question);
+    const question = { ...previous.question, allowPersonalPractice: modes.includes('random-practice'),
+      teaching: { ...meta, modes: [...modes] } };
+    if (previous.question.teaching && JSON.stringify(question) === JSON.stringify(previous.question)) continue;
+    const row = { ...previous, question, stage: 'draft' as const, revisionId: newId(), createdAt: now, updatedAt: now };
+    const update = applyCaseUpdate(next, row, previous);
+    next = { ...next, revisions: update.revisions };
+  }
+  return next;
 }

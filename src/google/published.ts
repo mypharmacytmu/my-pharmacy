@@ -38,7 +38,7 @@ export type PublishedTables = ReadonlyMap<string, RecordRow[]>;
 
 export class PublicSheetsRepository {
   private pending?: Promise<PublishedTables>;
-  private dictionaryPending?: Promise<Dictionary | undefined>;
+  private dictionaryPending?: Promise<Map<string, Dictionary>>;
   constructor(readonly config: GoogleCloudConfig, private readonly client = new SheetsClient(config.publicSpreadsheetId, { apiKey: config.apiKey })) {}
 
   readAll(signal?: AbortSignal) {
@@ -48,33 +48,49 @@ export class PublicSheetsRepository {
 
   clearPageCache() { this.pending = undefined; this.dictionaryPending = undefined; }
 
-  publishedDictionary(signal?: AbortSignal) {
+  /** Read all previously activated immutable versions, not just CURRENT.
+   * Cases may remain pinned to a historical dictionary after a new term is published. */
+  publishedDictionaries(signal?: AbortSignal) {
     this.dictionaryPending ??= this.readAll(signal).then(async (tables) => {
-      const rows = tables.get('publication_index') ?? [];
-      const current = [...rows].reverse().find((row) => text(row, 'content_type') === 'taxonomy' &&
+      const entries = (tables.get('publication_index') ?? []).filter((row) => text(row, 'content_type') === 'taxonomy' &&
         text(row, 'code') === 'CURRENT' && bool(row, 'active'));
-      if (!current) return undefined;
-      const version = text(current, 'version_id');
+      const indexed = new Map<string, RecordRow>();
+      for (const entry of entries) {
+        const version = text(entry, 'version_id');
+        if (indexed.has(version) && text(indexed.get(version)!, 'sha256') !== text(entry, 'sha256'))
+          throw new Error('分類字典索引含互相衝突的版本：' + version);
+        indexed.delete(version);
+        indexed.set(version, entry);
+      }
+      const dictionaries = new Map<string, Dictionary>();
+      if (!indexed.size) return dictionaries;
       const result = recordsByRange(await this.client.batchGet(['taxonomy_versions!A:F', 'taxonomy_terms!A:E'], signal));
-      const header = (result.get('taxonomy_versions') ?? []).find((row) => text(row, 'version_id') === version);
-      if (!header || text(header, 'sha256') !== text(current, 'sha256'))
-        throw new Error('目前正式分類字典版本資料不完整。');
-      const terms = (result.get('taxonomy_terms') ?? []).filter((row) => text(row, 'version_id') === version);
-      const dictionary = validateDictionary({
-        schemaVersion: 1,
-        version,
-        indications: terms.filter((row) => text(row, 'kind') === 'indication')
-          .map((row) => ({ id: text(row, 'term_id'), label: text(row, 'label'), status: text(row, 'status') })),
-        drugClasses: terms.filter((row) => text(row, 'kind') === 'drug_class')
-          .map((row) => ({ id: text(row, 'term_id'), label: text(row, 'label'), status: text(row, 'status') })),
-      });
-      if (dictionary.indications.length !== integer(header, 'indication_count') ||
-          dictionary.drugClasses.length !== integer(header, 'drug_class_count'))
-        throw new Error('目前正式分類字典項目數量不符。');
-      if (await sha256(dictionary) !== text(header, 'sha256')) throw new Error('目前正式分類字典內容雜湊不符。');
-      return dictionary;
+      for (const [version, entry] of indexed) {
+        const header = (result.get('taxonomy_versions') ?? []).find((row) => text(row, 'version_id') === version);
+        if (!header || text(header, 'sha256') !== text(entry, 'sha256'))
+          throw new Error('正式分類字典版本資料不完整：' + version);
+        const terms = (result.get('taxonomy_terms') ?? []).filter((row) => text(row, 'version_id') === version);
+        const dictionary = validateDictionary({
+          schemaVersion: 1,
+          version,
+          indications: terms.filter((row) => text(row, 'kind') === 'indication')
+            .map((row) => ({ id: text(row, 'term_id'), label: text(row, 'label'), status: text(row, 'status') })),
+          drugClasses: terms.filter((row) => text(row, 'kind') === 'drug_class')
+            .map((row) => ({ id: text(row, 'term_id'), label: text(row, 'label'), status: text(row, 'status') })),
+        });
+        if (dictionary.indications.length !== integer(header, 'indication_count') ||
+            dictionary.drugClasses.length !== integer(header, 'drug_class_count'))
+          throw new Error('正式分類字典項目數量不符：' + version);
+        if (await sha256(dictionary) !== text(header, 'sha256')) throw new Error('正式分類字典內容雜湊不符：' + version);
+        dictionaries.set(version, dictionary);
+      }
+      return dictionaries;
     }).catch((error) => { this.dictionaryPending = undefined; throw error; });
     return this.dictionaryPending;
+  }
+
+  async publishedDictionary(signal?: AbortSignal) {
+    return [...(await this.publishedDictionaries(signal)).values()].at(-1);
   }
 
   async readSlotDesignVersion(versionId: string, signal?: AbortSignal) {

@@ -53,13 +53,14 @@ b.save(sys.argv[3])
   await expect(rx.locator('details')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('phase2-cases.png') });
   await page.getByRole('button', { name: '新增案例' }).click();
-  await page.getByLabel('案例 ID').fill('WEB_OTC_CASE');
-  await page.getByLabel('案例標題').fill('驗收 OTC 題');
-  await page.getByLabel('題目／處方內容').fill('OTC 驗收題目');
-  await page.getByLabel('教師解析').fill('OTC 驗收解析');
-  await page.getByLabel('OTC 需求 ID', { exact: false }).fill('HEAD_ACHE');
-  await page.getByLabel('OTC 過敏分類 ID', { exact: false }).fill('CLS_BASIC');
-  await page.getByRole('button', { name: '儲存案例' }).click();
+  const editor = page.locator('form.bank-editor').filter({ has: page.getByRole('heading', { name: '新增案例', exact: true }) });
+  await editor.getByLabel('案例 ID', { exact: true }).fill('WEB_OTC_CASE');
+  await editor.getByLabel('案例標題').fill('驗收 OTC 題');
+  await editor.getByLabel('題目／處方內容').fill('OTC 驗收題目');
+  await editor.getByLabel('教師解析').fill('OTC 驗收解析');
+  await editor.getByLabel('OTC 需求 ID', { exact: false }).fill('HEAD_ACHE');
+  await editor.getByLabel('OTC 過敏分類 ID', { exact: false }).fill('CLS_BASIC');
+  await editor.getByRole('button', { name: '儲存案例' }).click();
   await expect(page.getByText('驗收 OTC 題', { exact: true })).toBeVisible();
 
   await nav.getByRole('link', { name: '組卷格位' }).click();
@@ -176,4 +177,39 @@ b.save(sys.argv[3])
   expect(medicinesProposal.cases).toEqual([]);
   expect(medicinesProposal.medicineCatalog).toBeDefined();
   expect(Object.keys(medicinesZip).some((path) => path.includes('/revisions/'))).toBe(false);
+});
+
+test('teacher repairs an orphan medicine classification without editing source files', async ({ page }) => {
+  await page.goto('./admin/#cases');
+  await expect(page.getByRole('heading', { name: '題庫資料檢查與修正' })).toBeVisible();
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('my-pharmacy-case-bank-v1', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction('drafts', 'readwrite');
+        transaction.objectStore('drafts').put({ schemaVersion: 1, caseBankPhase: 2, updatedAt: '2026-12-30T00:00:00.000Z',
+          revisions: [], assessments: [], brands: { TESTMED: 'Test Brand' }, medicines: [{ id: 'TESTMED', genericName: 'Test Medicine',
+            strength: '1mg', dosageFormId: 'tablet', drugClassId: 'CLS_BASIC', indicationIds: ['TYPO'], pregnancyStatus: 'unknown' }] }, 'bank');
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+      });
+    } finally { db.close(); }
+  });
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('發現 1 筆');
+  await expect(page.getByRole('button', { name: '新增案例' })).toHaveCount(0);
+  const save = page.getByRole('button', { name: '確認修正並儲存' });
+  await expect(save).toBeDisabled();
+  await page.getByLabel('TESTMED TYPO 修正分類').selectOption('HEAD_ACHE');
+  await expect(save).toBeEnabled();
+  page.once('dialog', (dialog) => dialog.accept());
+  await save.click();
+  await expect(page.getByRole('button', { name: '新增案例' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('目前未發現無法對應的藥品分類。', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: '新增案例' })).toBeVisible();
 });

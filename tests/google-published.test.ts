@@ -137,3 +137,26 @@ test('latest slot design for a code overlays newly loaded student sessions witho
   const historical = await repository.assessment('v1');
   expect(historical.edition.pharmacy.racks).toEqual([{ rackId: 'OTC-01', placements: [{ slotIndex: 0, medicineId: 'OLD', selectable: true }] }]);
 });
+
+test('dictionary registry keeps historical activated versions and ignores staged-only dictionary versions', async () => {
+  const old = { schemaVersion: 1, version: 'taxonomy-old', indications: [{ id: 'PAIN', label: '疼痛', status: 'active' }], drugClasses: [] };
+  const current = { ...old, version: 'taxonomy-new', indications: [...old.indications, { id: 'COUGH', label: '咳嗽', status: 'active' }] };
+  const digest = async (value: unknown) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value))))]
+    .map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const [oldHash, newHash] = await Promise.all([digest(old), digest(current)]);
+  const batchGet = vi.fn(async (ranges: readonly string[]) => ({ valueRanges: ranges[0].startsWith('publication_index') ? [
+    range('publication_index', ['content_type', 'code', 'active', 'version_id', 'published_at', 'sha256'],
+      [['taxonomy', 'CURRENT', true, old.version, '2026-12-01', oldHash], ['taxonomy', 'CURRENT', true, current.version, '2026-12-02', newHash]]),
+    ...Array.from({ length: 8 }, (_, index) => range(`unused-${index}`, [], [])),
+  ] : [
+    range('taxonomy_versions', ['version_id', 'base_version', 'published_at', 'sha256', 'indication_count', 'drug_class_count'],
+      [[old.version, 'base', '2026-12-01', oldHash, 1, 0], [current.version, old.version, '2026-12-02', newHash, 2, 0],
+        ['staged-only', old.version, '2026-12-03', 'not-activated', 0, 0]]),
+    range('taxonomy_terms', ['version_id', 'kind', 'term_id', 'label', 'status'], [old, current].flatMap((dictionary) =>
+      dictionary.indications.map(({ id, label, status }) => [dictionary.version, 'indication', id, label, status]))),
+  ] }));
+  const repository = new PublicSheetsRepository(config, { batchGet } as never);
+  expect([...await repository.publishedDictionaries()]).toEqual([[old.version, old], [current.version, current]]);
+  expect(await repository.publishedDictionary()).toEqual(current);
+  expect(batchGet).toHaveBeenCalledTimes(2);
+});

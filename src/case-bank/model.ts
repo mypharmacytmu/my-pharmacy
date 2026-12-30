@@ -228,7 +228,10 @@ export function validateBackup(value: unknown, dictionary: Dictionary, publicRev
     const indicationIds = new Set(version.indications.map(({ id }) => id));
     const medicines = bank.medicines.filter((item) => (!item.drugClassId || classIds.has(item.drugClassId)) &&
       (!item.indicationIds || item.indicationIds.every((id) => indicationIds.has(id))));
-    validateDraftCases(revisions, medicines, version);
+    const ordinary = revisions.filter(({ question }) => question.kind !== 'otc' || !question.reviewedAnswerMedicineIds);
+    validateDraftCases(ordinary, medicines, version);
+    for (const revision of revisions.filter(({ question }) => question.kind === 'otc' && question.reviewedAnswerMedicineIds))
+      validateDraftCases([revision], bank.medicines, { ...version, indications: terms('indications'), drugClasses: terms('drugClasses') });
   }
   const medicineIds = new Set(bank.medicines.map(({ id }) => id));
   for (const [id, brand] of Object.entries(bank.brands)) {
