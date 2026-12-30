@@ -177,3 +177,38 @@ b.save(sys.argv[3])
   expect(medicinesProposal.medicineCatalog).toBeDefined();
   expect(Object.keys(medicinesZip).some((path) => path.includes('/revisions/'))).toBe(false);
 });
+
+test('teacher repairs an orphan medicine classification without editing source files', async ({ page }) => {
+  await page.goto('./admin/#cases');
+  await expect(page.getByRole('heading', { name: '題庫資料檢查與修正' })).toBeVisible();
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('my-pharmacy-case-bank-v1', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction('drafts', 'readwrite');
+        transaction.objectStore('drafts').put({ schemaVersion: 1, caseBankPhase: 2, updatedAt: '2026-12-30T00:00:00.000Z',
+          revisions: [], assessments: [], brands: { TESTMED: 'Test Brand' }, medicines: [{ id: 'TESTMED', genericName: 'Test Medicine',
+            strength: '1mg', dosageFormId: 'tablet', drugClassId: 'CLS_BASIC', indicationIds: ['TYPO'], pregnancyStatus: 'unknown' }] }, 'bank');
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+      });
+    } finally { db.close(); }
+  });
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('發現 1 筆');
+  await expect(page.getByRole('button', { name: '新增案例' })).toHaveCount(0);
+  const save = page.getByRole('button', { name: '確認修正並儲存' });
+  await expect(save).toBeDisabled();
+  await page.getByLabel('TESTMED TYPO 修正分類').selectOption('HEAD_ACHE');
+  await expect(save).toBeEnabled();
+  page.once('dialog', (dialog) => dialog.accept());
+  await save.click();
+  await expect(page.getByRole('button', { name: '新增案例' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('目前未發現無法對應的藥品分類。', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: '新增案例' })).toBeVisible();
+});

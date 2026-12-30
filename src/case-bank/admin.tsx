@@ -19,9 +19,10 @@ import './style.css';
 import { googleSession } from '../google/session';
 import { publishPreparedAssessment } from '../google/google-publication-store';
 import { publicSheetsRepository } from '../google/published';
-import { syncPersonalPracticePool } from '../google/personal-practice-pool';
 import { PrivateBankSavedPracticeSyncError } from '../google/private-bank';
 import { MedicineCatalogAdmin } from './medicine-admin';
+import { ReferenceRepairAdmin } from './reference-repair-admin';
+import { missingMedicineReferences, validateBankForReferenceRepair } from './reference-repair';
 import { publishSlotDesign } from '../google/slot-design-publication';
 
 export type BankTab = 'catalog' | 'cases' | 'slots' | 'assessments';
@@ -55,6 +56,7 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
   const [workingSlotDesign, setWorkingSlotDesign] = useState<SlotDesign>();
   const publishedAssessments = useMemo(() => Object.fromEntries(Object.entries(catalog?.index.codes ?? {})
     .map(([code, entry]) => [code, entry.manifest])), [catalog]);
+  const repairRequired = catalog && missingMedicineReferences(state, catalog.dictionaries).length > 0;
   const effective = catalog && (usableDictionaryDraft(state, catalog.dictionary)?.dictionary ?? catalog.dictionary);
   useEffect(() => {
     let detached = false;
@@ -65,11 +67,18 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
       let conflict = '';
       try { merged = { ...stored, ...mergeLibraryMedicines(publicLibrary, stored) }; }
       catch (failure) { conflict = message(failure) + '。已保留本機資料，送審前請處理同 ID 藥品衝突。'; }
-      const verified = merged.updatedAt ? validateBackup(merged, loaded.dictionary, published, loaded.dictionaries) : merged;
+      const needsRepair = missingMedicineReferences(merged, loaded.dictionaries).length > 0;
+      const verified = merged.updatedAt ? needsRepair
+        ? validateBankForReferenceRepair(merged, loaded.dictionary, published, loaded.dictionaries)
+        : validateBackup(merged, loaded.dictionary, published, loaded.dictionaries) : merged;
       let migrated = migrateBank(verified, published);
-      if (stored.updatedAt && stored.caseBankPhase !== 2 && !conflict && !detached) {
+      if (stored.updatedAt && stored.caseBankPhase !== 2 && !conflict && !needsRepair && !detached) {
         migrated = { ...migrated, updatedAt: new Date(Math.max(Date.now(), Date.parse(stored.updatedAt) + 1)).toISOString() };
-        await saveBank(migrated, stored.updatedAt);
+        try { await saveBank(migrated, stored.updatedAt); }
+        catch (failure) {
+          if (!(failure instanceof PrivateBankSavedPracticeSyncError)) throw failure;
+          conflict = message(failure); // migration persisted; keep the recovery/retry UI available
+        }
       }
       if (!detached) {
         setState(migrated); setCatalog(loaded); setHistory({ ...snapshots, published }); setLibrary(publicLibrary);
@@ -115,16 +124,26 @@ export default function CaseBankAdmin({ tab }: { tab: BankTab }) {
     {catalog && <>
       <fieldset className="bank-panel" disabled={busy}>
         <legend>{tab === 'catalog' ? '共用主資料' : tab === 'cases' ? '案例、修訂與匯入' : tab === 'slots' ? '依組卷編號維護格位' : '選題、檢查與發布'}</legend>
-        {tab === 'catalog' && effective && <><MedicineCatalogAdmin bank={state} dictionary={effective} perform={perform} persist={persist} />
+        {effective && (repairRequired || tab === 'cases' || tab === 'catalog') && <ReferenceRepairAdmin bank={state}
+          dictionary={effective} official={catalog.dictionary} dictionaries={catalog.dictionaries} perform={perform}
+          onCatalogUpdated={(next) => {
+            const verified = validateBankForReferenceRepair(state, next.dictionary, history.published, next.dictionaries);
+            setState(verified); setCatalog(next);
+          }}
+          onRepair={async (next) => {
+            const verified = validateBackup(next, catalog.dictionary, history.published, catalog.dictionaries);
+            await persist(verified, '藥品分類已修正並儲存。');
+          }} />}
+        {!repairRequired && tab === 'catalog' && effective && <><MedicineCatalogAdmin bank={state} dictionary={effective} perform={perform} persist={persist} />
           <DictionaryAdmin bank={state} catalog={catalog} perform={perform} persist={persist} onPublished={(next) => setCatalog(next)} /></>}
-        {tab === 'cases' && effective && library && <><CaseList library={library} bank={state} history={history} dictionary={effective} perform={perform} persist={persist} />
+        {!repairRequired && tab === 'cases' && effective && library && <><CaseList library={library} bank={state} history={history} dictionary={effective} perform={perform} persist={persist} />
           <details className="bank-preview" open={location.hash === '#import'}><summary>Excel 批次匯入案例與共用藥品</summary>
             <ImportForm bank={state} catalog={catalog} history={history} perform={perform} persist={persist} /></details>
           {!googleSession() && <details className="bank-preview" open={location.hash === '#publish'}><summary>舊案例庫發布包相容流程</summary>
             <LibraryRelease bank={state} library={library} history={history} perform={perform} persist={persist} /></details>}</>}
-        {tab === 'slots' && catalog && <SlotManagement bank={state}
+        {!repairRequired && tab === 'slots' && catalog && <SlotManagement bank={state}
           publishedAssessments={publishedAssessments} perform={perform} onDesignChange={setWorkingSlotDesign} />}
-        {tab === 'assessments' && <><ReleaseForm bank={state} catalog={catalog} history={history} perform={perform} persist={persist} workingSlotDesign={workingSlotDesign} />
+        {!repairRequired && tab === 'assessments' && <><ReleaseForm bank={state} catalog={catalog} history={history} perform={perform} persist={persist} workingSlotDesign={workingSlotDesign} />
           {googleSession() && <CloudPublicationOverview />}</>}
       </fieldset>
     </>}
@@ -186,7 +205,6 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
   const [archive, setArchive] = useState<Revision[]>([]);
   const [page, setPage] = useState(0);
   const [editor, setEditor] = useState<{ row?: Revision; copy: boolean }>();
-  const [syncNotice, setSyncNotice] = useState('');
   const [batchIds, setBatchIds] = useState('');
   const [batchModes, setBatchModes] = useState<PracticeMode[]>(['teacher-assessment']);
   const records = [...new Map([...bank.revisions, ...history.published].map((item) => [revisionKey(item), item])).values()];
@@ -235,14 +253,6 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
       }}>確認批次儲存用途</button>
     </details>
     <button className="primary" onClick={() => setEditor({ copy: false })}>新增案例</button>
-    {googleSession() && <button onClick={() => void perform(async () => {
-      setSyncNotice('');
-      const latestBank = await readBank();
-      const synced = await syncPersonalPracticePool(latestBank, crypto.randomUUID());
-      // A retry reads the authoritative saved bank and makes a fresh immutable pool version.
-      setSyncNotice(`個人練習題庫同步完成：${synced.cases} 題、${synced.medicines} 種藥品。`);
-    })}>重試同步個人練習題庫</button>}
-    {syncNotice && <p role="status">{syncNotice}</p>}
     {editor && <CaseEditor key={editor.row ? revisionKey(editor.row) + String(editor.copy) : 'new'} dictionary={dictionary}
       revision={editor.row} copy={editor.copy} bank={bank} publishedIds={history.published.map(({ caseId }) => caseId)}
       onCancel={() => setEditor(undefined)} onSave={(row) => void perform(async () => {
