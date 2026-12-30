@@ -53,13 +53,14 @@ b.save(sys.argv[3])
   await expect(rx.locator('details')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('phase2-cases.png') });
   await page.getByRole('button', { name: '新增案例' }).click();
-  await page.getByLabel('案例 ID').fill('WEB_OTC_CASE');
-  await page.getByLabel('案例標題').fill('驗收 OTC 題');
-  await page.getByLabel('題目／處方內容').fill('OTC 驗收題目');
-  await page.getByLabel('教師解析').fill('OTC 驗收解析');
-  await page.getByLabel('OTC 需求 ID', { exact: false }).fill('HEAD_ACHE');
-  await page.getByLabel('OTC 過敏分類 ID', { exact: false }).fill('CLS_BASIC');
-  await page.getByRole('button', { name: '儲存案例' }).click();
+  const editor = page.locator('form.bank-editor').filter({ has: page.getByRole('heading', { name: '新增案例', exact: true }) });
+  await editor.getByLabel('案例 ID', { exact: true }).fill('WEB_OTC_CASE');
+  await editor.getByLabel('案例標題').fill('驗收 OTC 題');
+  await editor.getByLabel('題目／處方內容').fill('OTC 驗收題目');
+  await editor.getByLabel('教師解析').fill('OTC 驗收解析');
+  await editor.getByLabel('OTC 需求 ID', { exact: false }).fill('HEAD_ACHE');
+  await editor.getByLabel('OTC 過敏分類 ID', { exact: false }).fill('CLS_BASIC');
+  await editor.getByRole('button', { name: '儲存案例' }).click();
   await expect(page.getByText('驗收 OTC 題', { exact: true })).toBeVisible();
 
   await nav.getByRole('link', { name: '組卷格位' }).click();
