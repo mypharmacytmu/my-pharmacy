@@ -2,7 +2,7 @@ import { c05Positions } from '../c05';
 import { forms, positions, slots } from '../model';
 import { normalizeCode, safeManifest, type CodeIndex } from '../teaching';
 import { availableInventory, evaluateFeasibility, incompleteScoringMedicineIds } from './engine';
-import { prescriptionAnswerIds } from './model';
+import { prescriptionAnswerIds, practiceModes, difficultyLevels } from './model';
 import type { SimulationEdition } from './model';
 
 export interface SimulationIndex {
@@ -123,7 +123,7 @@ export function validateSimulationIndex(value: unknown, legacyIndex: CodeIndex):
   return value as SimulationIndex;
 }
 
-const caseFields = ['id', 'kind', 'title', 'prompt', 'explanation', 'targetSeconds', 'allowPersonalPractice'];
+const caseFields = ['id', 'kind', 'title', 'prompt', 'explanation', 'targetSeconds', 'allowPersonalPractice', 'teaching'];
 
 export function validateSimulationEdition(value: unknown, manifest?: string): SimulationEdition {
   const edition = object(value, '$');
@@ -203,6 +203,23 @@ export function validateSimulationEdition(value: unknown, manifest?: string): Si
     if (typeof target !== 'number' || !Number.isFinite(target) || target <= 0)
       fail(path + '.targetSeconds', 'time', 'Expected finite target seconds greater than zero');
     boolean(question.allowPersonalPractice, path + '.allowPersonalPractice');
+    if (question.teaching !== undefined) {
+      const meta = object(question.teaching, path + '.teaching');
+      fields(meta, ['modes', 'diseaseTopic', 'difficulty', 'teachingCodes'], path + '.teaching');
+      const modes = list(meta.modes, path + '.teaching.modes');
+      const modeSet = new Set<string>();
+      for (const mode of modes) unique(modeSet, enumeration(mode, practiceModes, path + '.teaching.modes'), path + '.teaching.modes');
+      if (modeSet.has('random-practice') !== question.allowPersonalPractice)
+        fail(path + '.teaching.modes', 'mode', 'Random practice flag and mode must agree');
+      if (typeof meta.diseaseTopic !== 'string' || meta.diseaseTopic.length > 100 || meta.diseaseTopic.trim() !== meta.diseaseTopic)
+        fail(path + '.teaching.diseaseTopic', 'format', 'Expected a topic of at most 100 characters');
+      enumeration(meta.difficulty, ['', ...difficultyLevels], path + '.teaching.difficulty');
+      const codes = new Set<string>();
+      for (const code of list(meta.teachingCodes, path + '.teaching.teachingCodes')) {
+        if (typeof code !== 'string' || !/^[A-Z0-9]{6}$/.test(code)) fail(path + '.teaching.teachingCodes', 'format', 'Expected six-character teaching code');
+        unique(codes, code, path + '.teaching.teachingCodes');
+      }
+    }
     if (kind === 'prescription') {
       if (rules === 'phase2a-2') {
         const answerPath = path + '.answerMedicineIds';

@@ -16,6 +16,14 @@ for sheet in book.worksheets:
     ]
 for key in ("FormIDs", "ClassIDs", "IndicationIDs"):
     book.defined_names.pop(key, None)
+case_sheet = book.worksheets[0]
+from copy import copy
+from openpyxl.utils import get_column_letter
+for i, title in enumerate(["案例用途", "疾病主題", "難易度", "教材關聯"], 16):
+    cell = case_sheet.cell(1, i, title)
+    cell._style = copy(case_sheet.cell(1, 15)._style)
+    case_sheet.column_dimensions[get_column_letter(i)].width = 28
+case_sheet.auto_filter.ref = "A1:S1"
 folder = root / "public/templates"
 folder.mkdir(parents=True, exist_ok=True)
 book.save(folder / "新增案例模板.xlsx")

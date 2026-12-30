@@ -7,15 +7,17 @@ export type ReturnTypeOfPrepareAssessment = ReturnType<typeof prepareAssessment>
 export async function assessmentPublicationPayload(result: ReturnTypeOfPrepareAssessment, imageUrls: ReadonlyMap<string, string> = new Map()): Promise<PublicationPayload> {
   const { publication, dialogue, metadata, proposal, version } = result;
   const answer = (question: typeof publication.edition.cases[number]) => {
+    const teaching = question.teaching ? { teaching: question.teaching } : {};
     if (question.kind === 'otc') return {
+      ...teaching,
       requiredIndicationIds: question.requiredIndicationIds, allergyDrugClassIds: question.allergyDrugClassIds,
       pregnancy: question.pregnancy, maxDistinctMedicines: question.maxDistinctMedicines,
     };
-    return question.answerMedicineIds ? { answerMedicineIds: question.answerMedicineIds } : { answerMedicineId: question.answerMedicineId };
+    return question.answerMedicineIds ? { ...teaching, answerMedicineIds: question.answerMedicineIds } : { ...teaching, answerMedicineId: question.answerMedicineId };
   };
   const immutableRows = {
     assessment_versions: [[version, metadata.name, publication.edition.rulesVersion, publication.schedule.kind,
-      publication.schedule.kind === 'pool' ? JSON.stringify(publication.schedule.counts) : '{}', publication.edition.taxonomy.taxonomyVersion,
+      JSON.stringify({ ...(publication.schedule.kind === 'pool' ? publication.schedule.counts : {}), ...(publication.entryMode && { entryMode: publication.entryMode }) }), publication.edition.taxonomy.taxonomyVersion,
       version, new Date().toISOString(), '']],
     assessment_cases: publication.edition.cases.map((question, position) => [version, position, question.id,
       result.revisions.find((revision) => revision.caseId === question.id)?.revisionId ?? '', question.kind, question.title, question.prompt,

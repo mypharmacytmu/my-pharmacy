@@ -1,6 +1,6 @@
 import { aggregateScores, scoreAnswer } from './engine';
 import type { ScoredQuestion, ScoringResult, SimulationCase, SimulationEdition, StudentAnswer } from './model';
-import { resolveTeacherSessionCases, type ValidatedTeacherPublication } from './teacher-publication';
+import { assessmentEntryAllowed, resolveTeacherSessionCases, type ValidatedTeacherPublication } from './teacher-publication';
 import { SimulationValidationError } from './validation';
 
 export interface TeacherVersionReference {
@@ -50,6 +50,7 @@ export function createTeacherSession(
   studentName: string,
   selectedCaseIds: readonly string[],
 ): TeacherSession {
+  if (!assessmentEntryAllowed(publication, 'teacher-assessment')) throw new SimulationValidationError('$.entryMode', 'mode', '此考卷僅供個人藥局使用。');
   const name = studentName.trim();
   if (!name) throw new SimulationValidationError('$.session.studentName', 'required', 'Student name is required');
   const cases = resolveTeacherSessionCases(publication, selectedCaseIds);

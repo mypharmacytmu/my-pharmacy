@@ -1,3 +1,4 @@
+import { allowsPractice } from '../simulation/model';
 import { resolveAssessment } from './latest';
 import { strToU8, zipSync } from 'fflate';
 import { validateDialogue } from '../operation/dialogue';
@@ -24,6 +25,8 @@ export function prepareAssessment(bank: Bank, assessment: Assessment, dictionary
     const revision = bank.revisions.find((item) => revisionKey(item) === key);
     if (!revision || (assessment.selectedCaseIds === undefined && (bank.inactiveKeys?.includes(key) || revision.status !== 'active')) || revision.taxonomyVersion !== dictionary.version)
       throw new Error('選題含已停用或不相容的案例修訂：' + key);
+    if (assessment.entryMode && !allowsPractice(revision.question, assessment.entryMode))
+      throw new Error('案例未開放此考卷用途：' + revision.caseId);
     return revision;
   });
   const cases = revisions.map(({ question }) => question);
@@ -31,6 +34,7 @@ export function prepareAssessment(bank: Bank, assessment: Assessment, dictionary
   const caseIds = cases.map(({ id }) => id);
   const snapshot = taxonomy(dictionary);
   const publication = validateTeacherPublication({
+    ...(assessment.entryMode && { entryMode: assessment.entryMode }),
     edition: {
       schemaVersion: 2, rulesVersion: 'phase2a-2', version, taxonomy: snapshot,
       pharmacy: { source: 'teacher', layoutVersion: 'c05', medicines: bank.medicines, racks: assessment.racks },

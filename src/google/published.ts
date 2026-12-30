@@ -203,12 +203,14 @@ export class PublicSheetsRepository {
       drugClasses: terms.filter((row) => text(row, 'kind') === 'drug_class').map((row) => ({ id: text(row, 'term_id'), label: text(row, 'label') })),
     };
     const scheduleKind = text(header, 'schedule_kind');
+    const scheduleData = json<{ otc?: number; prescription?: number; entryMode?: 'personal-assessment' | 'teacher-assessment' }>(header, 'schedule_json');
     const schedule = scheduleKind === 'pool'
-      ? { kind: 'pool' as const, caseIds: rows.map((row) => text(row, 'case_id')), counts: json<{ otc: number; prescription: number }>(header, 'schedule_json') }
+      ? { kind: 'pool' as const, caseIds: rows.map((row) => text(row, 'case_id')), counts: { otc: scheduleData.otc!, prescription: scheduleData.prescription! } }
       : { kind: 'fixed' as const, caseIds: rows.map((row) => text(row, 'case_id')) };
     return {
       edition: { schemaVersion: 2 as const, rulesVersion: text(header, 'rules_version') as 'phase2a-1' | 'phase2a-2', version, taxonomy,
         pharmacy: { source: 'teacher' as const, layoutVersion: 'c05' as const, medicines, racks: [...racks].map(([rackId, placements]) => ({ rackId, placements })) }, cases },
+      ...(scheduleData.entryMode !== undefined && { entryMode: scheduleData.entryMode }),
       schedule, review: { taxonomyVersion: taxonomy.taxonomyVersion, approvedCaseIds: cases.map(({ id }) => id) },
     };
   }

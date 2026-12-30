@@ -3,13 +3,13 @@ import { c05Positions } from '../c05';
 import { download } from '../download';
 import { slots } from '../model';
 import { validateTeacherPublication } from '../simulation/teacher-publication';
-import { prescriptionAnswerIds } from '../simulation/model';
+import { prescriptionAnswerIds, caseTeaching, allowsPractice, practiceModes, practiceModeLabels, difficultyLevels, diseaseTopics, type PracticeMode, type AssessmentMode } from '../simulation/model';
 import { SimulationValidationError } from '../simulation/validation';
 import { loadBankCatalog, loadPublishedHistory, loadLibrary, readLibraryRevision, readPublic } from './catalog';
 import { blankBank, revisionKey, usableDictionaryDraft, validateBackup, type Assessment, type Bank, type Dictionary, type Revision, type SlotDesign } from './model';
 import { packageAssessment, prepareAssessment } from './publication';
 import { readBank, saveBank } from './storage';
-import { headers, inspectWorkbook, sheetNames } from './workbook';
+import { headers, inspectWorkbook, sheetNames, teachingHeaders } from './workbook';
 import { DictionaryAdmin, readLimitedWorkbook } from './dictionary-admin';
 import { applyCaseUpdate, assessmentCaseIds, caseEnabled, latestCases, migrateBank } from './latest';
 import { mergeLibraryMedicines, packageLibrary } from './library';
@@ -29,7 +29,7 @@ type Catalog = Awaited<ReturnType<typeof loadBankCatalog>>;
 type History = Awaited<ReturnType<typeof loadPublishedHistory>>;
 const base = import.meta.env.BASE_URL;
 const emptyHistory: History = { published: [], usage: new Map() };
-const emptyAssessment = (): Assessment => ({ name: '', code: '', version: '', selected: [], selectedCaseIds: [], racks: [], active: true, schedule: { kind: 'fixed' } });
+const emptyAssessment = (): Assessment => ({ name: '', entryMode: 'teacher-assessment', code: '', version: '', selected: [], selectedCaseIds: [], racks: [], active: true, schedule: { kind: 'fixed' } });
 function message(error: unknown) {
   if (error instanceof SimulationValidationError) {
     const context = error.caseId ? '案例 ' + error.caseId + '。' : '';
@@ -140,10 +140,46 @@ type Actions = {
   persist: (next: Bank, feedback: string) => Promise<void>;
 };
 
+function CaseClassificationFilters({ rows, mode, setMode, showMode = true, topic, setTopic, difficulty, setDifficulty, material, setMaterial }: {
+  rows: readonly Revision[]; mode: string; setMode: (value: string) => void; showMode?: boolean;
+  topic: string; setTopic: (value: string) => void; difficulty: string; setDifficulty: (value: string) => void;
+  material: string; setMaterial: (value: string) => void;
+}) {
+  const topics = [...new Set([...diseaseTopics, ...rows.map(({ question }) => caseTeaching(question).diseaseTopic).filter(Boolean)])];
+  const codes = [...new Set(rows.flatMap(({ question }) => caseTeaching(question).teachingCodes))].sort();
+  return <div className="bank-grid">
+    {showMode && <label>案例用途<select value={mode} onChange={(e) => setMode(e.target.value)}>
+      <option value="">全部用途</option>{practiceModes.map((item) => <option key={item} value={item}>{practiceModeLabels[item]}</option>)}
+      <option value="none">尚未開放用途</option></select></label>}
+    <label>疾病主題<select value={topic} onChange={(e) => setTopic(e.target.value)}>
+      <option value="">全部主題</option><option value="none">未分類</option>{topics.map((item) => <option key={item}>{item}</option>)}</select></label>
+    <label>難易度<select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
+      <option value="">全部難易度</option><option value="none">未設定</option>{difficultyLevels.map((item) => <option key={item}>{item}</option>)}</select></label>
+    <label>教材關聯<select value={material} onChange={(e) => setMaterial(e.target.value)}>
+      <option value="">全部教材</option><option value="none">未關聯</option>{codes.map((item) => <option key={item}>{item}</option>)}</select></label>
+  </div>;
+}
+function matchesClassification(row: Revision, mode: string, topic: string, difficulty: string, material: string) {
+  const meta = caseTeaching(row.question);
+  return (!mode || (mode === 'none' ? !meta.modes.length : meta.modes.includes(mode as PracticeMode))) &&
+    (!topic || (topic === 'none' ? !meta.diseaseTopic : meta.diseaseTopic === topic)) &&
+    (!difficulty || (difficulty === 'none' ? !meta.difficulty : meta.difficulty === difficulty)) &&
+    (!material || (material === 'none' ? !meta.teachingCodes.length : meta.teachingCodes.includes(material)));
+}
+function classificationSummary(row: Revision) {
+  const meta = caseTeaching(row.question);
+  return [meta.modes.map((mode) => practiceModeLabels[mode]).join('、') || '尚未開放用途',
+    meta.diseaseTopic || '未分類', meta.difficulty || '未設定難易度', meta.teachingCodes.join('、') || '未關聯教材'].join(' · ');
+}
+
 function CaseList({ bank, history, dictionary, library, persist, perform }: Actions & {
   dictionary: Dictionary; library: Awaited<ReturnType<typeof loadLibrary>>;
 }) {
   const [query, setQuery] = useState('');
+  const [mode, setMode] = useState('');
+  const [topic, setTopic] = useState('');
+  const [difficulty, setDifficulty] = useState('');
+  const [material, setMaterial] = useState('');
   const [kind, setKind] = useState('');
   const [status, setStatus] = useState('');
   const [detail, setDetail] = useState('');
@@ -154,7 +190,8 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
   const records = [...new Map([...bank.revisions, ...history.published].map((item) => [revisionKey(item), item])).values()];
   const latest = latestCases(records);
   const shown = [...latest.values()].filter((item) => (item.caseId + ' ' + item.question.title).toLowerCase().includes(query.toLowerCase()) &&
-    (!kind || item.question.kind === kind) && (!status || caseEnabled(bank, item) === (status === 'active')));
+    (!kind || item.question.kind === kind) && (!status || caseEnabled(bank, item) === (status === 'active')) &&
+    matchesClassification(item, mode, topic, difficulty, material));
   const currentPage = Math.min(page, Math.max(0, Math.ceil(shown.length / 30) - 1));
   return <>
     <div className="bank-grid">
@@ -166,6 +203,9 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
         <option value="">全部狀態</option><option value="active">啟用</option><option value="inactive">停用</option>
       </select></label>
     </div>
+    <CaseClassificationFilters rows={[...latest.values()]} mode={mode} setMode={(v) => { setMode(v); setPage(0); }}
+      topic={topic} setTopic={(v) => { setTopic(v); setPage(0); }} difficulty={difficulty} setDifficulty={(v) => { setDifficulty(v); setPage(0); }}
+      material={material} setMaterial={(v) => { setMaterial(v); setPage(0); }} />
     <button className="primary" onClick={() => setEditor({ copy: false })}>新增案例</button>
     {googleSession() && <button onClick={() => void perform(async () => {
       setSyncNotice('');
@@ -201,6 +241,7 @@ function CaseList({ bank, history, dictionary, library, persist, perform }: Acti
         return <li key={id}>
           <strong>{item.question.title}</strong>
           <p>{id} · {item.question.kind === 'otc' ? 'OTC' : 'RX'} · {active ? '啟用' : '停用'} · {status} · {date(item.updatedAt)}</p>
+          <p>{classificationSummary(item)}</p>
           <div className="actions">
             <button onClick={() => {
               if (detail === id) { setDetail(''); return; }
@@ -276,7 +317,7 @@ function LibraryRelease({ bank, history, library, perform, persist }: Actions & 
           const checked = event.currentTarget.checked;
           setSelected((previous) => checked ? [...previous, row.caseId] : previous.filter((id) => id !== row.caseId));
         }} />
-        {row.question.title}（{row.caseId}）
+        {row.question.title}（{row.caseId}） · {classificationSummary(row)}
       </label>)}
       <button disabled={!selected.length} onClick={() => void perform(() => publish(selected))}>檢查並產生案例發布包</button>{' '}
       <button disabled={Boolean(selected.length)} onClick={() => void perform(() => publish([]))}>只匯出共用藥品更新包</button>
@@ -291,6 +332,7 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
   onCancel: () => void; onSave: (item: Revision) => void;
 }) {
   const question = revision?.question;
+  const metadata = question ? caseTeaching(question) : { modes: ['personal-assessment', 'teacher-assessment'], diseaseTopic: '', difficulty: '', teachingCodes: [] };
   const [kind, setKind] = useState(question?.kind === 'prescription' ? 'RX' : 'OTC');
   const [error, setError] = useState('');
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -298,10 +340,12 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
     const data = new FormData(event.currentTarget);
     const get = (key: string) => String(data.get(key) ?? '');
     const preview = inspectWorkbook([
-      { sheet: sheetNames[0], data: [headers[0], [
+      { sheet: sheetNames[0], data: [[...headers[0], ...teachingHeaders], [
         get('id'), kind, get('patient'), get('speech'), get('prompt'), get('explanation'), Number(get('seconds')),
         data.has('personal') ? '是' : '否', get('needs'), get('allergy'), get('pregnancy'), kind === 'OTC' ? Number(get('cap')) : null,
         get('rx'), '', get('title'),
+        [ ...(data.has('personal') ? ['random-practice'] : []), ...data.getAll('examMode').map(String)].join(';') || '無',
+        get('diseaseTopic'), get('difficulty'), get('teachingCodes'),
       ]] },
       { sheet: sheetNames[1], data: [headers[1]] },
     ], 'incremental', dictionary, { ...bank, revisions: [] }, { publishedIds, createRevisions: Boolean(revision) });
@@ -335,7 +379,17 @@ function CaseEditor({ bank, publishedIds, dictionary, revision, copy, onCancel, 
     <datalist id="bank-medicines">{bank.medicines.map((item) => <option key={item.id} value={item.id}>{item.genericName}</option>)}</datalist>
     <datalist id="bank-indications">{dictionary.indications.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</datalist>
     <datalist id="bank-classes">{dictionary.drugClasses.filter((item) => item.status === 'active').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</datalist>
-    <label><input type="checkbox" name="personal" defaultChecked={question?.allowPersonalPractice} /> 可加入學生個人練習題庫（儲存後自動同步；不等於發布教師評量）</label>
+    <fieldset><legend>案例用途（可複選）</legend>
+      <label><input type="checkbox" name="personal" defaultChecked={metadata.modes.includes('random-practice')} /> 可加入學生個人練習題庫（儲存後自動同步；不等於發布教師評量）</label>
+      {(['personal-assessment', 'teacher-assessment'] as const).map((mode) =>
+        <label key={mode}><input type="checkbox" name="examMode" value={mode} defaultChecked={metadata.modes.includes(mode)} /> {practiceModeLabels[mode]}</label>)}
+    </fieldset>
+    <div className="bank-grid">
+      <label>疾病主題<input name="diseaseTopic" list="case-topic-options" maxLength={100} defaultValue={metadata.diseaseTopic} /></label>
+      <datalist id="case-topic-options">{[...new Set([...diseaseTopics, ...bank.revisions.map(({ question }) => caseTeaching(question).diseaseTopic).filter(Boolean)])].map((topic) => <option key={topic}>{topic}</option>)}</datalist>
+      <label>難易度<select name="difficulty" defaultValue={metadata.difficulty}><option value="">未設定</option>{difficultyLevels.map((level) => <option key={level}>{level}</option>)}</select></label>
+      <label>教材關聯（代碼以半形分號分隔）<input name="teachingCodes" placeholder="AR2026;CC2026" defaultValue={metadata.teachingCodes.join(';')} /></label>
+    </div>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="actions"><button className="primary">儲存案例</button><button type="button" onClick={onCancel}>取消</button></div>
   </form>;
@@ -355,7 +409,7 @@ function ImportForm({ bank, history, catalog, persist, perform }: Actions & { ca
     <label>Excel 工作簿<input type="file" accept=".xlsx" onChange={(event) => { setFile(event.target.files?.[0]); event.currentTarget.value = ''; setPreview(undefined); }} /></label>
     {file && <p>目前選擇 {file.name}</p>}
     <p><a download href={base + 'templates/新增案例模板.xlsx'}>下載兩表案例 Excel</a></p>
-    <p>工作簿包含 {sheetNames[0]} 和 {sheetNames[1]}。新增案例時可稍後配置藥架。</p>
+    <p>工作簿包含 {sheetNames[0]} 和 {sheetNames[1]}。新增案例時可稍後配置藥架。新版新增用途、疾病主題、難易度及教材關聯；舊版仍可匯入。教材關聯與用途多值使用半形分號分隔。</p>
     <details>
       <summary>查看目前可用分類 ID</summary>
       <p>適應症：{dictionary.indications.filter(({ status }) => status === 'active')
@@ -547,6 +601,9 @@ function ReleaseForm({ bank, history, catalog, persist, perform, workingSlotDesi
   const [checked, setChecked] = useState('');
   const [diagnostics, setDiagnostics] = useState<{ ok: number; errors: string[] }>();
   const [filter, setFilter] = useState('');
+  const [topic, setTopic] = useState('');
+  const [difficulty, setDifficulty] = useState('');
+  const [material, setMaterial] = useState('');
   const [kind, setKind] = useState('');
   const [publicDetails, setPublicDetails] = useState('');
   const [published, setPublished] = useState<{ code: string; version: string; url: string }>();
@@ -572,8 +629,9 @@ function ReleaseForm({ bank, history, catalog, persist, perform, workingSlotDesi
   const ids = assessmentCaseIds(draft);
   const candidates = [...latestById.values()].filter((item) => caseEnabled(bank, item) &&
     (catalog.dictionaries.has(item.taxonomyVersion) || localDictionary?.version === item.taxonomyVersion) &&
-    (!kind || item.question.kind === kind) && (item.caseId + ' ' + item.question.title).toLowerCase().includes(filter.toLowerCase()));
-  const signature = JSON.stringify([draft.name, draft.code, draft.version, effectiveDraft.racks, draft.active, draft.schedule,
+    (!kind || item.question.kind === kind) && (item.caseId + ' ' + item.question.title).toLowerCase().includes(filter.toLowerCase()) &&
+    matchesClassification(item, draft.entryMode ?? '', topic, difficulty, material));
+  const signature = JSON.stringify([draft.name, draft.code, draft.version, effectiveDraft.racks, draft.active, draft.schedule, draft.entryMode,
     ids.map((id) => [id, latestById.get(id), latestById.get(id) && caseEnabled(bank, latestById.get(id)!)]), bank.medicines, bank.brands,
     bank.dictionaryDraft, catalog.dictionary.version]);
   function change(value: Assessment) { setDraft(value); setChecked(''); setDiagnostics(undefined); }
@@ -585,7 +643,7 @@ function ReleaseForm({ bank, history, catalog, persist, perform, workingSlotDesi
     let ok = 0;
     for (const id of ids) {
       const row = rowFor(id);
-      if (!row || !caseEnabled(bank, row)) { errors.push(id + ' 缺少案例或已停用，請重新選題。'); continue; }
+      if (!row || !caseEnabled(bank, row) || (draft.entryMode && !allowsPractice(row.question, draft.entryMode))) { errors.push(id + ' 缺少案例或已停用，請重新選題。'); continue; }
       const result = evaluateFeasibility(row.question, snapshot);
       const incomplete = incompleteScoringMedicineIds(row.question, stock);
       if (result.status === 'solvable' && !incomplete.length) ok++;
@@ -625,6 +683,9 @@ function ReleaseForm({ bank, history, catalog, persist, perform, workingSlotDesi
       <label>教師代碼<input value={draft.code} maxLength={6} onChange={(event) => change({ ...draft, code: event.target.value })} /></label>
       <label>教師版本 ID<input value={draft.version} onChange={(event) => change({ ...draft, version: event.target.value })} /></label>
       <label><input type="checkbox" checked={draft.active} onChange={(event) => change({ ...draft, active: event.target.checked })} /> 發布後啟用代碼</label>
+      <label>考卷適用入口<select value={draft.entryMode ?? 'teacher-assessment'} onChange={(event) => {
+        change({ ...draft, entryMode: event.target.value as AssessmentMode, selectedCaseIds: [], selected: [] });
+      }}><option value="teacher-assessment">教師指定藥局</option><option value="personal-assessment">個人藥局考卷</option></select></label>
       <label>出題方式<select value={draft.schedule?.kind ?? 'fixed'} onChange={(event) => change({ ...draft,
         schedule: event.target.value === 'pool' ? { kind: 'pool', counts: { otc: 1, prescription: 1 } } : { kind: 'fixed' } })}>
         <option value="fixed">固定題序</option><option value="pool">題庫抽題</option></select></label>
@@ -641,6 +702,8 @@ function ReleaseForm({ bank, history, catalog, persist, perform, workingSlotDesi
       <label>篩選題型<select value={kind} onChange={(event) => setKind(event.target.value)}>
         <option value="">全部</option><option value="otc">OTC</option><option value="prescription">RX</option>
       </select></label></div>
+    <CaseClassificationFilters rows={[...latestById.values()]} mode={draft.entryMode ?? ''} setMode={() => {}} showMode={false}
+      topic={topic} setTopic={setTopic} difficulty={difficulty} setDifficulty={setDifficulty} material={material} setMaterial={setMaterial} />
     <p>已選 {ids.length} 題。搜尋結果一次最多顯示 50 筆。</p>
     <button onClick={() => change({ ...draft, selectedCaseIds: [] })}>全部取消</button>
     {candidates.slice(0, 50).map((row) => <label key={row.caseId}>
@@ -663,6 +726,7 @@ function ReleaseForm({ bank, history, catalog, persist, perform, workingSlotDesi
       </li>;
     })}</ol>
     <h3>套用組卷格位</h3>
+    {draft.entryMode === 'personal-assessment' && <p>個人藥局考卷仍需配置教師參考格位以驗證案例有完整解；學生作答時只使用自己的藥架，不套用參考格位。</p>}
     <p>組卷編號 <strong>{draft.code || '尚未輸入'}</strong> · 已套用 {effectiveDraft.racks.reduce((sum, item) => sum + item.placements.length, 0)} 個格位。
       格位只能在<a href="#slots">組卷格位</a>頁編輯。</p>
     {!effectiveDraft.racks.some(({ placements }) => placements.length) && <p role="alert">尚未建立此組卷編號的格位設定。請到「組卷格位」新增或匯入後直接發布；未完成前無法通過組卷檢查。</p>}
@@ -683,7 +747,7 @@ function ReleaseForm({ bank, history, catalog, persist, perform, workingSlotDesi
         if (session) {
           const publication = await publishPreparedAssessment(result, session.email);
           const url = new URL(import.meta.env.BASE_URL, location.origin);
-          url.searchParams.set('assessment', publication.code);
+          url.searchParams.set(draft.entryMode === 'personal-assessment' ? 'personalAssessment' : 'assessment', publication.code);
           await persist({ ...bank, exportedCases: [...new Set([...(bank.exportedCases ?? []), ...result.revisions.map(revisionKey)])] },
             '評量已發布；案例發布狀態已同步。');
           setPublished({ code: publication.code, version: publication.versionId, url: url.href });

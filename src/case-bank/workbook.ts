@@ -2,7 +2,7 @@ import { applyCaseUpdate, latestCases } from './latest';
 import { evaluateFeasibility } from '../simulation/engine';
 import { c05Positions } from '../c05';
 import { forms, slots } from '../model';
-import type { MedicineReference, PharmacySnapshot, SimulationCase } from '../simulation/model';
+import { caseTeaching, practiceModes, practiceModeLabels, difficultyLevels, type PracticeMode, type CaseTeachingMetadata, type MedicineReference, type PharmacySnapshot, type SimulationCase } from '../simulation/model';
 import { validateDraftCases, stableId, type Assessment, type Bank, type Dictionary, type Revision } from './model';
 import { normalizeCode, safeManifest } from '../teaching';
 
@@ -13,6 +13,8 @@ export const headers = [
   '教師版本名稱|藥架|格位|藥品|是否可選',
   '設定|內容|案例編號|個人順序|教師順序',
 ].map((row) => row.split('|'));
+
+export const teachingHeaders = ['案例用途', '疾病主題', '難易度', '教材關聯'];
 
 type Cell = string | number | boolean | Date | null | undefined;
 export type Sheet = { sheet: string; data: Cell[][] };
@@ -67,7 +69,13 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
   const brands = { ...bank.brands };
   const inputMedicineById = new Map<string, MedicineReference>();
   const importedMedicines = rowValues(byName.get(mn), headers[1].length);
-  const importedCases = rowValues(byName.get(cn), headers[0].length);
+  const originalWidth = headers[0].length;
+  const extraHeaders = byName.get(cn)?.data[0]?.slice(originalWidth, originalWidth + teachingHeaders.length) ?? [];
+  const extended = extraHeaders.some((cell) => !empty(cell));
+  if (extended && (mode !== 'incremental' || teachingHeaders.some((title, index) => extraHeaders[index] !== title)))
+    error(cn, 1, '案例分類欄位', 'format', '新增欄位表頭不符。', '下載新版兩表範本或保留舊版欄位。');
+  const importedCases = rowValues(byName.get(cn), originalWidth + (extended ? teachingHeaders.length : 0));
+  const existing = latestCases([...bank.revisions, ...(options.publishedRevisions ?? [])]);
   const inputCaseIds = new Set<string>();
   const existingCaseIds = new Set([...bank.revisions.map(({ caseId }) => caseId), ...(options.publishedIds ?? []), ...(options.publishedRevisions ?? []).map(({ caseId }) => caseId)]);
 
@@ -115,7 +123,7 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
   const located = new Map<string, { row: number; question: SimulationCase }>();
   for (const { row, cells } of importedCases) {
     const before = issues.length;
-    const [key, type, patient, speech, prompt, explanation, seconds, open, needs, allergies, pregnancy, cap, rx, _legacyReview, title] = cells;
+    const [key, type, patient, speech, prompt, explanation, seconds, open, needs, allergies, pregnancy, cap, rx, _legacyReview, title, modesCell, topicCell, difficultyCell, codesCell] = cells;
     const id = value(key);
     if (!stableId.test(id)) error(cn, row, '案例編號', 'format', '案例 ID 格式不正確。', '填寫英數、底線或連字號。');
     if (inputCaseIds.has(id) || (!options.updateExisting && !options.createRevisions && existingCaseIds.has(id)))
@@ -130,7 +138,30 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
     // The legacy case review column remains in old workbooks for positional
     // compatibility. Its value is intentionally ignored.
     if (Boolean(value(patient)) !== Boolean(value(speech))) error(cn, row, '病人對話', 'format', '病人稱呼與對話須同時填寫。', '兩欄一起填寫或一起留空。');
-    const common = { id, title: rawText(title), prompt: rawText(prompt), explanation: rawText(explanation), targetSeconds: Number(seconds), allowPersonalPractice: value(open) === '是' };
+    const previous = existing.get(id)?.question;
+    let teaching: CaseTeachingMetadata | undefined;
+    if (extended) {
+      const modeValues = value(modesCell) === '無' ? [] : value(modesCell).split(';').map((entry) => entry.trim());
+      const modes = modeValues.map((entry) => practiceModes.find((mode) => mode === entry || practiceModeLabels[mode] === entry));
+      if (modes.some((mode) => !mode) || new Set(modes).size !== modes.length || !value(modesCell))
+        error(cn, row, '案例用途', 'format', '用途無效、重複或空白。', '填寫三種用途名稱，半形分號分隔，或填無。');
+      const difficulty = value(difficultyCell);
+      if (difficulty && !difficultyLevels.includes(difficulty as typeof difficultyLevels[number]))
+        error(cn, row, '難易度', 'format', '難易度無效。', '填基礎、中階、進階或留空。');
+      const codes = value(codesCell) ? value(codesCell).split(';').map((code) => code.trim().toUpperCase()) : [];
+      if (codes.some((code) => !/^[A-Z0-9]{6}$/.test(code)) || new Set(codes).size !== codes.length)
+        error(cn, row, '教材關聯', 'format', '教材代碼無效或重複。', '填六位英數代碼，半形分號分隔。');
+      if (modes.includes('random-practice') !== (value(open) === '是'))
+        error(cn, row, '案例用途', 'format', '與個人練習開放不一致。', '若包含個人隨機練習，個人練習開放須填是。');
+      teaching = { modes: modes.filter((mode): mode is PracticeMode => !!mode), diseaseTopic: value(topicCell),
+        difficulty: difficulty as CaseTeachingMetadata['difficulty'], teachingCodes: codes };
+    } else if (previous?.teaching) {
+      // Older import templates must not erase the newer classification or exam routing.
+      const metadata = caseTeaching(previous);
+      teaching = { ...metadata, modes: [...metadata.modes.filter((mode) => mode !== 'random-practice'),
+        ...(value(open) === '是' ? ['random-practice' as const] : [])] };
+    }
+    const common = { id, title: rawText(title), prompt: rawText(prompt), explanation: rawText(explanation), targetSeconds: Number(seconds), allowPersonalPractice: value(open) === '是', ...(teaching && { teaching }) };
     let question: SimulationCase;
     if (kind === 'RX') {
       if ([needs, allergies, pregnancy, cap].some((cell) => !empty(cell))) error(cn, row, 'OTC 欄位', 'answer', 'RX 不使用 OTC 答案欄。', '清空 OTC 答案欄。');
@@ -237,7 +268,7 @@ export function inspectWorkbook(sheets: Sheet[], mode: Mode, dictionary: Diction
     updated = result.revisions;
     const labels: Record<string, string> = {
       title: '標題', prompt: '題目', explanation: '教師解析', targetSeconds: '目標秒數',
-      allowPersonalPractice: '個人練習', kind: '題型', pregnancy: '懷孕', maxDistinctMedicines: '品項上限',
+      allowPersonalPractice: '個人練習', teaching: '案例用途／疾病主題／難易度／教材關聯', kind: '題型', pregnancy: '懷孕', maxDistinctMedicines: '品項上限',
       requiredIndicationIds: '適應症', allergyDrugClassIds: '過敏分類',
       answerMedicineId: 'RX 正確藥品（舊）', answerMedicineIds: 'RX 正確藥品',
     };

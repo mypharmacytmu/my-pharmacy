@@ -1,6 +1,6 @@
 import type { PatientDialogue } from '../operation/dialogue';
 import { validateDialogue } from '../operation/dialogue';
-import type { MedicineReference, PharmacySnapshot, SimulationCase, TeachingTaxonomy } from '../simulation/model';
+import type { AssessmentMode, MedicineReference, PharmacySnapshot, SimulationCase, TeachingTaxonomy } from '../simulation/model';
 import { validateSimulationEdition } from '../simulation/validation';
 import { normalizeCode, safeManifest } from '../teaching';
 
@@ -29,6 +29,7 @@ export interface Revision {
 }
 export interface Assessment {
   name: string;
+  entryMode?: AssessmentMode;
   code: string;
   version: string;
   selected: string[];

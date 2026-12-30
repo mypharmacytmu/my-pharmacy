@@ -12,8 +12,8 @@ const range = (name: string, headers: string[], rows: unknown[][]) => ({ range: 
 test('one batchGet reconstructs and caches a complete published assessment', async () => {
   const batchGet = vi.fn(async (_ranges: readonly string[]) => ({ valueRanges: [
     range('publication_index', ['content_type', 'code', 'active', 'version_id', 'published_at', 'sha256'], [['assessment', 'CLASS1', true, 'v1', '2026-12-03', 'hash'], ['teaching', 'PACK01', true, 'old', '', ''], ['teaching', 'PACK01', true, 'new', '', ''], ['teaching', 'PACK02', true, 'disabled', '', ''], ['teaching', 'PACK02', false, 'disabled', '', '']] ),
-    range('assessment_versions', ['version_id', 'name', 'rules_version', 'schedule_kind', 'schedule_json', 'taxonomy_version', 'pharmacy_version_id', 'published_at', 'sha256'], [['v1', '課堂練習', 'phase2a-2', 'fixed', '{}', 'tax-v1', 'p1', '2026-12-03', 'hash']]),
-    range('assessment_cases', ['version_id', 'position', 'case_id', 'revision_id', 'case_kind', 'title', 'prompt', 'explanation', 'target_seconds', 'allow_personal_practice', 'answer_json'], [['v1', 0, 'RX1', 'r1', 'prescription', 'RX', 'Pick', 'Why', 60, false, '{"answerMedicineIds":["MED1"]}']]),
+    range('assessment_versions', ['version_id', 'name', 'rules_version', 'schedule_kind', 'schedule_json', 'taxonomy_version', 'pharmacy_version_id', 'published_at', 'sha256'], [['v1', '課堂練習', 'phase2a-2', 'fixed', '{"entryMode":"teacher-assessment"}', 'tax-v1', 'p1', '2026-12-03', 'hash']]),
+    range('assessment_cases', ['version_id', 'position', 'case_id', 'revision_id', 'case_kind', 'title', 'prompt', 'explanation', 'target_seconds', 'allow_personal_practice', 'answer_json'], [['v1', 0, 'RX1', 'r1', 'prescription', 'RX', 'Pick', 'Why', 60, false, '{"answerMedicineIds":["MED1"],"teaching":{"modes":["teacher-assessment"],"diseaseTopic":"糖尿病","difficulty":"中階","teachingCodes":[]}}']]),
     range('assessment_dialogues', ['version_id', 'case_id', 'patient_name', 'speech'], [['v1', 'RX1', '王先生', '您好']]),
     range('assessment_medicines', ['version_id', 'medicine_id', 'generic_name', 'strength', 'dosage_form_id', 'drug_class_id', 'indication_ids_json', 'pregnancy_status', 'brand_name', 'image_url'], [
       ['v1', 'MED1', 'Drug', '1 mg', 'tablet', 'CLASS', '[]', 'allowed', 'Brand', 'https://lh3.googleusercontent.com/d/file123'],
@@ -32,7 +32,8 @@ test('one batchGet reconstructs and caches a complete published assessment', asy
   const repository = new PublicSheetsRepository(config, { batchGet } as never);
   expect((await repository.simulationIndex()).codes.CLASS1.active).toBe(true);
   const publication = await repository.assessment('v1');
-  expect(publication.edition.cases[0]).toMatchObject({ id: 'RX1', answerMedicineIds: ['MED1'] });
+  expect(publication.entryMode).toBe('teacher-assessment');
+  expect(publication.edition.cases[0]).toMatchObject({ id: 'RX1', answerMedicineIds: ['MED1'], teaching: { modes: ['teacher-assessment'], diseaseTopic: '糖尿病', difficulty: '中階' } });
   expect(publication.edition.pharmacy.medicines[0]).toMatchObject({ id: 'MED1', image: 'https://lh3.googleusercontent.com/d/file123' });
   expect(publication.edition.pharmacy.medicines[1]).not.toHaveProperty('image');
   expect(await repository.dialogue('v1')).toEqual({ RX1: { name: '王先生', speech: '您好' } });
