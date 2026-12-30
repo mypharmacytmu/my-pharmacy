@@ -1,20 +1,18 @@
 import { expect, test } from '@playwright/test';
-test('teacher can filter clinical review drafts and simulate scores without publishing', async ({page}) => {
+
+test('teacher manages cases and medicines without the retired one-time import panels', async ({ page }) => {
   await page.goto('./admin/#otc-review');
-  const review = page.getByRole('region', { name: '匯入疾病主題案例', exact: true });
-  await expect(review.getByRole('heading', { name: '匯入疾病主題案例' })).toBeVisible();
-  await expect(review.getByText('顯示 10 / 10 題草稿')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: '教材管理入口' }).getByText('疾病主題案例庫')).toHaveCount(0);
-  await review.getByLabel('草稿疾病主題', { exact: true }).selectOption('Allergic Rhinitis / 過敏性鼻炎');
-  await expect(review.getByText('顯示 1 / 10 題草稿')).toBeVisible();
-  await review.getByText('駕車族的季節性鼻過敏', {exact:true}).click();
-  await review.getByLabel('試算選擇商品', { exact: true }).selectOption('AR2026:5');
-  await review.getByRole('checkbox', { name: /Assessment（20 分）/ }).check();
-  await review.getByRole('checkbox', { name: /Medication Safety（20 分）/ }).check();
-  await review.getByRole('checkbox', { name: /Patient Counseling（10 分）/ }).check();
-  await expect(review.getByText(/試算：100 \/ 100/)).toBeVisible();
-  await review.getByLabel('試算選擇商品', { exact: true }).selectOption('AR2026:4');
-  await expect(review.getByText(/試算：30 \/ 100/)).toBeVisible();
-  await review.getByLabel('試算選擇商品', { exact: true }).selectOption('AR2026:10');
-  await expect(review.getByText('此品項待核對，暫不產生分數。')).toBeVisible();
+  const nav = page.getByRole('navigation', { name: '教材管理入口' });
+  await expect(nav.getByRole('link', { name: '案例題庫', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('button', { name: '新增案例', exact: true })).toBeVisible();
+  await expect(page.getByText('匯入既有疾病主題案例（個人隨機練習）', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '匯入疾病主題案例', exact: true })).toHaveCount(0);
+  await page.getByText('Excel 批次匯入案例與共用藥品', { exact: true }).click();
+  await expect(page.getByLabel('Excel 工作簿', { exact: true })).toBeVisible();
+
+  await nav.getByRole('link', { name: '藥品與字典', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '共用藥品字典', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '新增藥品', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: '使用 Excel 批次匯入', exact: true })).toBeVisible();
+  await expect(page.getByText('一次登錄七組 2026 教材至共用藥品字典', { exact: true })).toHaveCount(0);
 });
