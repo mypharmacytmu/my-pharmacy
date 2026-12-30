@@ -9,8 +9,11 @@ export function bundledCatalogPlan(bank: Bank) {
   return products.map((product) => {
     const id = product.id.replace(':', '-');
     const existing = bank.medicines.find((medicine) => medicine.id.toLowerCase() === id.toLowerCase());
+    // Review classification is a display label (including 未分類), not part of branded identity.
+    const productKey = productIdentity({ genericName: product.genericName, strength: product.strength,
+      dosageFormId: product.dosageFormId, brand: product.brand });
     const matches = (medicine: Bank['medicines'][number]) =>
-      productIdentity({ ...medicine, brand: bank.brands[medicine.id] ?? '' }) === productIdentity(product);
+      productIdentity({ ...medicine, brand: bank.brands[medicine.id] ?? '' }) === productKey;
     if (existing) return { product, id, status: matches(existing) ? 'existing' as const : 'conflict' as const, existingId: existing.id };
     const same = bank.medicines.filter(matches);
     if (same.length === 1) return { product, id, status: 'existing' as const, existingId: same[0].id };
