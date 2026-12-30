@@ -22,7 +22,7 @@ export function ReferenceRepairAdmin({ bank, dictionary, official, dictionaries,
   const [newLabel, setNewLabel] = useState('');
   const choices = [...new Map(issues.map((issue) => [JSON.stringify([issue.kind, issue.id]), issue])).entries()];
   const choice = choices.find(([key]) => key === newTerm)?.[1];
-  async function inspect(sync: boolean) {
+  async function inspect(sync: boolean, skipMissingImages = false) {
     setStatus(''); setCheckError('');
     try {
       await clearPublicSheetsCache();
@@ -30,8 +30,8 @@ export function ReferenceRepairAdmin({ bank, dictionary, official, dictionaries,
       if (latest.updatedAt !== bank.updatedAt) throw new Error('其他教師已更新資料；請重新整理本頁。');
       const payload = await buildPersonalPracticePayload(latest, crypto.randomUUID(), new Map(), catalog.dictionaries);
       if (sync) {
-        const result = await syncPersonalPracticePool(latest, crypto.randomUUID());
-        setStatus(`同步完成：${result.cases} 題、${result.medicines} 種藥品。`);
+        const result = await syncPersonalPracticePool(latest, crypto.randomUUID(), { skipMissingImages });
+        setStatus(`同步完成：${result.cases} 題、${result.medicines} 種藥品。` + (result.skippedImages.length ? '\n下列 Drive 圖片找不到或無權存取，本次學生版本不顯示照片；私人原始紀錄未變更：\n' + result.skippedImages.map(({ medicineId, fileId }) => medicineId + '：' + fileId).join('\n') : ''));
       } else setStatus(`資料檢查通過：${payload.caseCount} 題、${payload.medicineCount} 種藥品。尚未發布；仍須通過圖片與雲端寫入驗證。`);
     } catch (error) { setCheckError(error instanceof Error ? error.message : String(error)); }
   }
@@ -80,9 +80,10 @@ export function ReferenceRepairAdmin({ bank, dictionary, official, dictionaries,
       {googleSession() && <div className="actions">
         <button onClick={() => void perform(() => inspect(false))}>檢查個人練習題庫</button>
         <button onClick={() => void perform(() => inspect(true))}>重試同步個人練習題庫</button>
+        <button onClick={() => { if (confirm('僅略過 Drive 回報找不到（404）的照片，並以無照片版本發布個人練習。私人照片紀錄不變，其他同步錯誤仍會中止。確認繼續？')) void perform(() => inspect(true, true)); }}>重試同步（略過找不到的照片）</button>
       </div>}
     </>}
-    {status && <p role="status">{status}</p>}
+    {status && <p role="status" style={{ whiteSpace: 'pre-line' }}>{status}</p>}
     {checkError && <><p className="error" role="alert" style={{ whiteSpace: 'pre-line' }}>{checkError}</p>
       <p>如藥品安全或必填資料缺漏，請至<a href="#catalog">藥品與字典</a>編輯對應藥品；若 Google 授權失效，請重新登入。既有公開題庫不會因檢查失敗而被替換。</p></>}
   </section>;

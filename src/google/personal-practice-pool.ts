@@ -9,6 +9,7 @@ import { googleSession } from './session';
 import { recordsByRange, SheetsClient } from './sheets';
 import { headersFor, publicSheetSchema } from './schema';
 import { publishDriveImage, revokePublishedImage } from './drive';
+import { GoogleApiError } from './http';
 import { markMedicineImagePublished, readMedicineImageRecords, type MedicineImageRecord } from './case-images';
 import { GooglePublicationStore } from './google-publication-store';
 
@@ -252,12 +253,13 @@ async function isPublicImage(url: string) {
  * read back before the index pointer is appended, so failures leave the prior
  * pool available to students.
  */
-export async function syncPersonalPracticePool(bank: Bank, generation: string) {
+export async function syncPersonalPracticePool(bank: Bank, generation: string, options: { skipMissingImages?: boolean } = {}) {
   const session = googleSession();
   if (!session) throw new Error('請先使用已授權的教師 Google 帳號登入，才能同步個人練習題庫。');
   const publicClient = new SheetsClient(session.config.publicSpreadsheetId, { accessToken: session.accessToken });
   const grants: { fileId: string; permissionId: string; publishedUrl: string; created: boolean }[] = [];
   const publishedImages: { record: MedicineImageRecord; url: string }[] = [];
+  const skippedImages: { medicineId: string; fileId: string }[] = [];
   try {
     // Use the same verified registry as the teacher workbench backup validation.
     const { loadBankCatalog } = await import('../case-bank/catalog');
@@ -270,16 +272,28 @@ export async function syncPersonalPracticePool(bank: Bank, generation: string) {
       if (!record?.fileId || record.status === 'removed') continue;
       let publishedUrl = record.publishedUrl;
       if (record.status !== 'published' || !publishedUrl || !(await isPublicImage(publishedUrl))) {
-        const grant = await publishDriveImage(record.fileId);
-        grants.push({ fileId: record.fileId, ...grant });
-        publishedUrl = grant.publishedUrl;
+        try {
+          const grant = await publishDriveImage(record.fileId);
+          grants.push({ fileId: record.fileId, ...grant });
+          publishedUrl = grant.publishedUrl;
+        } catch (error) {
+          if (!options.skipMissingImages || !(error instanceof GoogleApiError) || error.status !== 404) throw error;
+          skippedImages.push({ medicineId: medicine.id, fileId: record.fileId });
+          continue;
+        }
       }
       if (!publishedUrl || !(await isPublicImage(publishedUrl)))
         throw new Error(`藥品 ${medicine.id} 的圖片無法由學生端匿名讀取；個人練習題庫維持上一個版本。`);
       imageUrls.set(medicine.id, publishedUrl);
       publishedImages.push({ record, url: publishedUrl });
     }
-    const payload = seed.caseCount ? await buildPersonalPracticePayload(bank, generation, imageUrls, catalog.dictionaries) : seed;
+    const omitted = new Set(skippedImages.map(({ medicineId }) => medicineId));
+    const publicationBank = omitted.size ? { ...bank, medicines: bank.medicines.map(medicine => {
+      if (!omitted.has(medicine.id)) return medicine;
+      const { image: _image, ...withoutImage } = medicine;
+      return withoutImage;
+    }) } : bank;
+    const payload = seed.caseCount ? await buildPersonalPracticePayload(publicationBank, generation, imageUrls, catalog.dictionaries) : seed;
     const taxonomyVersion = payload.taxonomyVersion;
     const indexRow = [payload.versionId, generation, bank.updatedAt, taxonomyVersion, new Date().toISOString(), payload.sha256,
       payload.caseCount, payload.medicineCount];
@@ -304,7 +318,7 @@ export async function syncPersonalPracticePool(bank: Bank, generation: string) {
     }, payload);
     const checkedAt = new Date().toISOString();
     await Promise.allSettled(publishedImages.map(({ record, url }) => markMedicineImagePublished(record, url, checkedAt)));
-    return { versionId: payload.versionId, cases: payload.caseCount, medicines: payload.medicineCount };
+    return { versionId: payload.versionId, cases: payload.caseCount, medicines: payload.medicineCount, skippedImages };
   } catch (error) {
     const store = new GooglePublicationStore();
     await Promise.allSettled(grants.filter(({ created }) => created).map(async ({ fileId, permissionId, publishedUrl }) => {
